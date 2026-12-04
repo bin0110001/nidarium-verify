@@ -9,7 +9,7 @@
 - Destination module: `src/node-tap-summary.js`.
 - Test source: pure summary/interruption cases from `test/verify-local.test.js`, copied to `test/node-tap-summary.test.js`.
 - External dependencies: none.
-- Source-associated requirement: REQ-QA-008 is linked only as related context, not claimed fulfilled.
+- UID ownership review assigns REQ-QA-008 to Verify and copies its exact proposed statement. The parser covers Node cancellation/timeouts but does not claim the full requirement is implemented or accepted.
 
 ## Slice 2: release SBOM and provenance builder
 
@@ -18,7 +18,9 @@
 - Source tests: `test/release-sbom.test.js` (3/3 pass against the frozen source). Destination tests retain the same behavior scenarios using a small synthetic npm lockfile fixture.
 - Runtime dependencies: Node built-ins `crypto`; no external packages. The `redactLog` helper has no dependencies.
 - Coverage: npm lockfile component extraction and SRI hash conversion; container image pin classification; deterministic CycloneDX 1.5 generation; digest verification; URL credential and configured-env secret redaction.
-- Related requirements named by source tests: REQ-DEPLOY-006, REQ-QA-004 and REQ-IDN-029. These are context for this utility only; this slice does not claim to fulfill those complete requirements or establish their acceptance.
+- Related requirements named by source tests: REQ-DEPLOY-006, REQ-QA-004 and REQ-IDN-029. These are context for this utility only; this slice does not claim to fulfill those complete requirements. REQ-QA-004 remains canonically owned by Nidarium.
 - Excluded: release-candidate policy/gates, installation/deployment behavior, general logging, publication bundle scanning, evidence registry, orchestration, persistence and history.
 
 Nidarium remains the live owner of both slices and all consumers. These private local copies have no consumer adapter, published package or state transfer. Rollback is to keep using the unchanged Nidarium source implementation; no authority has moved. Source checkout lacks a root LICENSE file, so no license was selected for this unpublished prototype. Do not redistribute or publish until the owner resolves licensing.
+
+UID routing for the quality and artifact candidate sets is recorded in [the ownership review](uid-ownership-review.md), checked against the pinned source with `node scripts/check-requirement-handoff.js D:/Projects/Nidarium`.

@@ -1,0 +1,691 @@
+{
+  "schema_version": 1,
+  "source_repository": "Nidarium",
+  "source_revision": "8cea5d6f09716850c87401f44365d7bb27512e6d",
+  "source_file_blobs": {
+    "requirements/quality.sdoc": "7432917f9716e8947f51a63077f1865af21ca70b",
+    "requirements/artifacts.sdoc": "ea1b5cc7e6a967e61b2d1219efdbe22e84d93a40",
+    "docs/acceptance-record.md": "e9d6df9303ff573bf84c1de1169cf482735d8058",
+    "docs/requirements-evidence.md": "c6274ccaebc4c46d939e7f49bda25c7728c1813e",
+    "docs/production-plan/requirements-matrix.md": "afd3e86e647445c893eab7ddc760ffd156273fa6",
+    "docs/roadmap/10-quality-review-security.md": "1823f91b541cf02bb5ab6b4dc8326f73b5f5c119",
+    "docs/roadmap/11-artifacts-traceability.md": "0613e926d55af1679ee34e02ed69ba1467c6c9b1"
+  },
+  "quality_bundle_candidate_owners": [
+    "nidarium-verify",
+    "nidarium"
+  ],
+  "parent_uid_candidate_owner": "nidarium",
+  "records": [
+    {
+      "uid": "REQ-ART-001",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Logical artifacts with immutable revisions",
+      "statement_sha256": "4d3d0182c74a2e0b8048066f18554bc73615a66221a4a98ceb08897875733763",
+      "source_status": "Accepted",
+      "release_scope": "Release scope; build/verify",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "accepted_as_written",
+        "decision_date": "2026-11-25",
+        "record": "docs/acceptance-record.md, §Additional acceptance: artifact foundation",
+        "source_blob": "ea1b5cc7e6a967e61b2d1219efdbe22e84d93a40"
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/artifact-contract.js",
+        "extensions/artifacts/registry/provider.js",
+        "test/artifact-registry.test.js",
+        "docs/architecture/artifact-registry-foundation.md"
+      ],
+      "ownership_reason": "Stable artifact identities, immutable revisions, metadata and retention are the canonical artifact-registry state owned by Nidarium.",
+      "title_sha256": "22af6b1f8be5c0f749498d5bc2c6e2c081fe564f2ba9c1326546c6bfb0d5a3a6",
+      "comment_sha256": "ac9d24a08fac367c570613ef0d00f7db4ab3bd9d6bd0cab3efce5e6575399036",
+      "matrix_line": 105,
+      "requirements_evidence_lines": [
+        3,
+        177,
+        179,
+        183,
+        189,
+        195,
+        197,
+        377,
+        379
+      ]
+    },
+    {
+      "uid": "REQ-ART-002",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Storage-independent identity",
+      "statement_sha256": "bcfbaa72c9ef9674ca88279e2e7107a12539256a339035a44e835ced4671aa84",
+      "source_status": "Accepted",
+      "release_scope": "Release scope; build/verify",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "accepted_as_written",
+        "decision_date": "2026-11-25",
+        "record": "docs/acceptance-record.md, §Additional acceptance: artifact foundation",
+        "source_blob": "ea1b5cc7e6a967e61b2d1219efdbe22e84d93a40"
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/artifact-contract.js",
+        "src/artifact-storage-router.js",
+        "extensions/artifacts/database/provider.js",
+        "extensions/artifacts/git/provider.js",
+        "test/artifact-registry.test.js"
+      ],
+      "ownership_reason": "Storage-independent identity and replica registration span the core artifact contract and storage providers; Verify only emits evidence artifacts.",
+      "title_sha256": "a768d26ed2320e466b18d645d7e7738b2a38004887b89d7d98f03f4da685ae77",
+      "comment_sha256": "fbd125b4ca2b956b74e1e33b9256d81cb2e73372027f8af5801aa5f41603c6d2",
+      "matrix_line": 106,
+      "requirements_evidence_lines": [
+        3,
+        181,
+        183,
+        189,
+        199,
+        381,
+        399,
+        401,
+        403
+      ]
+    },
+    {
+      "uid": "REQ-ART-003",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Typed evidence links and anchors",
+      "statement_sha256": "a168d58f61542363a34670390d03772445fe74ddf017fc5ea2dc215213c7d25e",
+      "source_status": "Accepted",
+      "release_scope": "Release scope; build/verify",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "accepted_as_written",
+        "decision_date": "2026-11-25",
+        "record": "docs/acceptance-record.md, §Additional acceptance: artifact foundation",
+        "source_blob": "ea1b5cc7e6a967e61b2d1219efdbe22e84d93a40"
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "extensions/artifacts/registry/provider.js",
+        "extensions/artifacts/registry/requirement-subject.js",
+        "test/artifact-registry.test.js",
+        "test/requirement-artifact-source.test.js"
+      ],
+      "ownership_reason": "Typed links, subject authorities and source anchors are shared factory evidence relations across requirement, work, test and release domains.",
+      "title_sha256": "cc8eca2784e90a8ea18435273031aeac6634e5448c067ffc1dca0dad34138388",
+      "comment_sha256": "6e0d7a9312944ef05f94fd716afbd63034a50db7df7040fa14737fdf761ec339",
+      "matrix_line": 107,
+      "requirements_evidence_lines": [
+        3,
+        175,
+        179,
+        183,
+        185,
+        189,
+        195,
+        199,
+        207,
+        211,
+        213,
+        215,
+        217,
+        219,
+        221,
+        223,
+        229,
+        239,
+        241,
+        375,
+        381,
+        397
+      ]
+    },
+    {
+      "uid": "REQ-ART-004",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Authenticity is not inferred from a URL",
+      "statement_sha256": "92e41428803aef302a2b04ba5addcc86ccda5dc3bb774dc29045c808bb1ac31e",
+      "source_status": "Accepted",
+      "release_scope": "Release scope; build/verify",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "accepted_as_written",
+        "decision_date": "2026-12-02",
+        "record": "docs/acceptance-record.md, §Additional acceptance: owner acceptance of the remaining-decisions recommendations",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "extensions/artifacts/registry/SKILL.md",
+        "extensions/artifacts/git/provider.js",
+        "docs/architecture/artifact-registry-foundation.md"
+      ],
+      "ownership_reason": "Authenticity decisions require the artifact/source authority and link validation; a Verify SBOM or scan output cannot make an unversioned external URL authoritative.",
+      "title_sha256": "975c78128ac75d4cdc489cff217e761fe27f62f25c410f5a1534052730c9d05b",
+      "comment_sha256": "3cc733e60d8893236621799b40bae55309a77fb0f262e9f000d5b7c91d802cdf",
+      "matrix_line": 108,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-ART-005",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Sources remain authoritative",
+      "statement_sha256": "6d61a209a4fa2605336c9af308f2a5020eecfe229fc6c0572fbc9e3e77ed628b",
+      "source_status": "Accepted",
+      "release_scope": "Release scope; build/verify",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "accepted_as_written",
+        "decision_date": "2026-12-02",
+        "record": "docs/acceptance-record.md, §Additional acceptance: owner acceptance of the remaining-decisions recommendations",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/strictdoc.js",
+        "docs/migration/README.md",
+        "docs/roadmap/11-artifacts-traceability.md"
+      ],
+      "ownership_reason": "StrictDoc source and the knowledge center belong to the factory’s source-of-truth/document boundary; Verify is a consumer and must not own authoritative requirements.",
+      "title_sha256": "09c498b649b6750ca6c7cce89be6e4be9723d107f01ca96b71195d6e2fba36d0",
+      "comment_sha256": "3cc733e60d8893236621799b40bae55309a77fb0f262e9f000d5b7c91d802cdf",
+      "matrix_line": 109,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-ART-006",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "End-to-end traceability",
+      "statement_sha256": "b2e1543a11b92a686005e6b13fc2feb3f712d47c5d02c246508493900ece22e8",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [
+        "REQ-REQ-003"
+      ],
+      "source_evidence": [
+        "docs/roadmap/11-artifacts-traceability.md",
+        "src/artifact-contract.js",
+        "src/work-management.js",
+        "src/release-candidate-gate.js"
+      ],
+      "ownership_reason": "End-to-end requirement-to-release traceability crosses factory-owned work, source, tests and release records; Verify contributes test evidence but cannot own the complete trace.",
+      "title_sha256": "3a08b8d965482491b6bd493ced8494c5f4f455de14082a700c05449c264b15a6",
+      "comment_sha256": "844b02a4244251d578fb860aac2d4868fe86fe9f22fc365893926f44fac79684",
+      "matrix_line": 110,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-ART-007",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Access control follows links",
+      "statement_sha256": "498dec62bd09721fce5ad201c7356055fadccc230ac33f738c1bee428a6c4fb9",
+      "source_status": "Accepted",
+      "release_scope": "Release scope; build/verify",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "accepted_as_written",
+        "decision_date": "2026-11-25",
+        "record": "docs/acceptance-record.md, §Additional acceptance: artifact foundation",
+        "source_blob": "ea1b5cc7e6a967e61b2d1219efdbe22e84d93a40"
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "extensions/artifacts/registry/provider.js",
+        "src/authorization.js",
+        "test/artifact-registry.test.js",
+        "docs/requirements-evidence.md"
+      ],
+      "ownership_reason": "Evidence-link authorization and read-time permission checks depend on the shared factory identity/policy and artifact registry, not on check execution.",
+      "title_sha256": "524eebd572b16bf2fdcc04f0305e8c41ba82ae9ab1292023528de3357d964226",
+      "comment_sha256": "33dea5d0b000959d667b835e44b798cf5ab5c97ee064e4d3c9f577b68f6656b8",
+      "matrix_line": 111,
+      "requirements_evidence_lines": [
+        3,
+        77,
+        175,
+        177,
+        179,
+        181,
+        183,
+        185,
+        187,
+        193,
+        197,
+        201,
+        203,
+        205,
+        207,
+        209,
+        211,
+        213,
+        215,
+        217,
+        219,
+        221,
+        229,
+        233,
+        235,
+        237,
+        239,
+        241,
+        343,
+        373,
+        375,
+        377,
+        379,
+        381,
+        397,
+        399,
+        401,
+        403,
+        405,
+        407
+      ]
+    },
+    {
+      "uid": "REQ-ART-008",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Reference integrity",
+      "statement_sha256": "796f07a089529eb4d9fa767a41fe60df4da1fb6e823f82de16375e1eaf5d1543",
+      "source_status": "Accepted",
+      "release_scope": "Release scope; build/verify",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "accepted_as_written",
+        "decision_date": "2026-12-02",
+        "record": "docs/acceptance-record.md, §Additional acceptance: owner acceptance of the remaining-decisions recommendations",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "extensions/artifacts/registry/requirement-subject.js",
+        "extensions/artifacts/registry/strictdoc-source.js",
+        "test/requirement-artifact-source.test.js"
+      ],
+      "ownership_reason": "Source-anchor validation and retention of broken evidence links are responsibilities of the registry and registered source authority; no independent Verify service owns link state.",
+      "title_sha256": "845b0cd026f575cf7a437f62f8b536bc9e66ea9a8e51015cf896bec149e0db9a",
+      "comment_sha256": "8e717c14ef5c684cf6c41b93ce2ab31a70ef4d0eccd900eb9959548e555573c9",
+      "matrix_line": 112,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-ART-009",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Drift reporting without rewriting",
+      "statement_sha256": "4fa66cf6d032a69c3737c384b74fa71ab80b9379e786d5928c8b50cd9df22c37",
+      "source_status": "Accepted",
+      "release_scope": "Release scope; build/verify",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "accepted_as_written",
+        "decision_date": "2026-12-02",
+        "record": "docs/acceptance-record.md, §Additional acceptance: owner acceptance of the remaining-decisions recommendations",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/strictdoc.js",
+        "docs/roadmap/11-artifacts-traceability.md",
+        "docs/requirements-evidence.md"
+      ],
+      "ownership_reason": "Deterministic link validation, optional drift findings and the no-rewrite rule are requirements-governance responsibilities; Verify can supply an evaluator result but cannot alter source authority.",
+      "title_sha256": "dd7cb61212e19bde79f581bb1a6b78c44911226cd858ddae7f1eea69fc67e971",
+      "comment_sha256": "bb1f6d3a0ce9e6e7caa7c97a26d3daa482eda0c810794eb391a8019ec4744c4d",
+      "matrix_line": 113,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-ART-010",
+      "source_file": "requirements/artifacts.sdoc",
+      "title": "Pinned migration evidence",
+      "statement_sha256": "a7be0083d90c1e9827a65569882fe7c8ddecc61cbf33616a34c4a50a15348d48",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [
+        "REQ-MIG-001"
+      ],
+      "source_evidence": [
+        "scripts/migration.js",
+        "docs/migration/README.md",
+        "requirements/migration.sdoc"
+      ],
+      "ownership_reason": "Pinned legacy-source references are owned by Nidarium’s migration importer and preserved migration inventory, not by Verify’s release SBOM builder.",
+      "title_sha256": "1912135c796694483f5a9b2a7f1198d6a49d468e48e05316914d5482e96d6c31",
+      "comment_sha256": "c025def8a3b31a5450565f98d89b2c60cba755b8e419bccd17ac345b7e2d38aa",
+      "matrix_line": 114,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-001",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Review, scan and test through common capabilities",
+      "statement_sha256": "ee390bab2620a7cf437e3810e1581fdfb17810943facaf5b654961daa2e042c0",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "docs/roadmap/10-quality-review-security.md",
+        "src/capability-registry.js",
+        "src/capability-contracts.js"
+      ],
+      "ownership_reason": "Factory-owned replaceable capabilities and provider selection belong to Nidarium; Verify supplies one consumer implementation, not the common registry.",
+      "title_sha256": "9d7f8e57f5b4b07b2fbe8b2900b374c8f45201c29500330cd8e972a52e7a9e81",
+      "comment_sha256": "e6dc004981c255f79bbb80a2b0b3a6209f54730e271c5c65e0b9bfe985ae1480",
+      "matrix_line": 467,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-002",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Normalized findings preserve source detail",
+      "statement_sha256": "ea961b7c861729044402c97cb1cc4fa1da0f83abe2c1f3566aa21f7715cca944",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/findings-registry.js",
+        "extensions/skills/finding-adapter/adapter.js",
+        "test/findings-registry.test.js"
+      ],
+      "ownership_reason": "The immutable canonical finding record and source-detail preservation are owned by Nidarium’s findings registry; Verify produces check results.",
+      "title_sha256": "c8d6389a1462599dcf6ab3914ead3b5bdd5c452dd9c70640c68a7cab8a2a5488",
+      "comment_sha256": "c68c81d4c55244a363511a480fc9f0299a99e43d4ec18d54770c7b654b0c78f6",
+      "matrix_line": 468,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-003",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Scanner failure is not a finding",
+      "statement_sha256": "265587a1daaa1d8558353e9b3d9d69105b1a755ff92deac847a328055d9d4a74",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium-verify",
+      "transfer": "copy-exact-statement",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [
+        "REQ-TEL-009"
+      ],
+      "source_evidence": [
+        "extensions/skills/skillspector-scanner/provider.js",
+        "test/skillspector-scanner.test.js",
+        "scripts/verify-local.js"
+      ],
+      "ownership_reason": "Distinguishing execution failure from reported findings is check-result semantics at the Verify boundary; scanner providers and downstream policy remain external consumers. Existing scanner providers demonstrate partial outcome distinction, not the full cross-provider requirement.",
+      "title_sha256": "a0f2c993fd81925d15fce5a2669265e07b8c82d7597dafad21f1373618e67da0",
+      "comment_sha256": "05f059d3a7f7b89eddcd5670cfb79b95a57b852ad8cea49eb83982aa50841342",
+      "matrix_line": 469,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-004",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Review composition",
+      "statement_sha256": "0260c477122005b97d376fa2907dcfc364f6d1aafa627a94b1b7ac94ec616f61",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/workflow-activities.js",
+        "src/workflow-engine.js",
+        "src/release-candidate-gate.js",
+        "docs/roadmap/10-quality-review-security.md"
+      ],
+      "ownership_reason": "The statement composes reviewer selection, repair in an agent session, policy, rechecks and factory release gating; that project workflow belongs to Nidarium.",
+      "title_sha256": "ce7cda551c12015735b40a90215c64ca99e65f158823444c44e769ecc2eb54f2",
+      "comment_sha256": "ba6b6246b695f9e9888e1a4698a539ca1b88134ae66e99c01b966087456922bc",
+      "matrix_line": 470,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-005",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Quality policy classification",
+      "statement_sha256": "ff0bef6a033c2a778e9b3e6ef114f973f956b97066407046572017c2077025a0",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/release-candidate-gate.js",
+        "docs/roadmap/10-quality-review-security.md"
+      ],
+      "ownership_reason": "Severity, baseline, exception and threshold decisions determine factory remediation and release policy, not verification execution. No complete quality-classification implementation was found.",
+      "title_sha256": "408099094e17f736e2c44ce19351b8b7e634a7716b490764e40f65d291e55454",
+      "comment_sha256": "cc6d5c6970454f78451291e83e86c5e28dbaa2518225aa4692307dc3084e1d30",
+      "matrix_line": 471,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-006",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Explicit baselines",
+      "statement_sha256": "b3acfb89505c54212be2c6e3ba713524cd0451edb50df74bf748b4ac16258202",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/release-candidate-gate.js",
+        "docs/roadmap/10-quality-review-security.md"
+      ],
+      "ownership_reason": "Grandfathering is a factory quality-policy decision that changes whether findings stay actionable; Verify can report observations but must not own that policy.",
+      "title_sha256": "4325fe98ddf51ce0503467868bcc7fad69f101fc8b87111a97570240abd29589",
+      "comment_sha256": "bf44db06b03b06a6da0d4c8c0a805561c497ee1af2e3409912340c005f59d697",
+      "matrix_line": 472,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-007",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Deduplicated findings across providers",
+      "statement_sha256": "5ca86fc50b93f1f548ba868d364b7a26d95191619b621478ca4cc00111243ed1",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [
+        "REQ-REC-003"
+      ],
+      "source_evidence": [
+        "src/findings-registry.js",
+        "src/work-management.js",
+        "docs/roadmap/10-quality-review-security.md"
+      ],
+      "ownership_reason": "Cross-provider finding identity and deciding whether to file or combine work belongs to the factory intake/reconciliation flow; Work Items owns resulting records, while Verify reports source occurrences.",
+      "title_sha256": "211b5eb5c10842d37f8a8dfe62b282de912aedfe13be4e0f708307812ca97b89",
+      "comment_sha256": "40ba981dd975b3bd8f20be89395a884413080a1eb2193f69b9c0d33e5c98a936",
+      "matrix_line": 473,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-008",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Known runner errors are modeled",
+      "statement_sha256": "ee05342a08b6f8255746ce16b7fd235fd21f890c05169a237d7659969cf927d2",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium-verify",
+      "transfer": "copy-exact-statement",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "scripts/verify-local.js",
+        "test/verify-local.test.js"
+      ],
+      "ownership_reason": "Known unusual test-runner errors must be classified where runner output and interruption are normalized; Nidarium consumes the resulting status. The current parser covers Node cancellation/timeouts but not every runner error policy.",
+      "destination_evidence": [
+        "src/node-tap-summary.js",
+        "test/node-tap-summary.test.js"
+      ],
+      "title_sha256": "ceebc55987c702df51ab4e504e8806548ab3388481d547e1678e41971d811d85",
+      "comment_sha256": "90a4adb553b624b7eb56d566b0d958646700cfa70da436a3dde978a7238dd63d",
+      "matrix_line": 474,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-009",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Bounded repair rounds",
+      "statement_sha256": "a5448e3c6781055edcbce9b2d6a7d1297f04f51b562b8e673150ca1ecac7bc18",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "src/workflow-activities.js",
+        "src/workflow-engine.js",
+        "docs/roadmap/10-quality-review-security.md"
+      ],
+      "ownership_reason": "Repair rounds are a project-level same-session workflow bound; generic Verify execution and generic Workflow checkpoints do not choose or own that repair policy.",
+      "title_sha256": "8852169e453d3c062503cd11f2a18d823f232eb575dfa089afdc82b4cc08d19b",
+      "comment_sha256": "0ce1539424076a0ce0222946c2ce09b61b75aa272ce9d7e3771f6c467c40ea6d",
+      "matrix_line": 475,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-010",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Scanner containment",
+      "statement_sha256": "1bc57f9bf83fd29eafa1b68bcdc5eecf14e629d0be8e5fda45f2d30b3184f3e4",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium-runner",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [],
+      "source_evidence": [
+        "extensions/skills/skillspector-scanner/provider.js",
+        "extensions/runtime/podman-session/provider.js",
+        "src/runtime-operations.js"
+      ],
+      "ownership_reason": "Credential scope and privileged mounts are properties of the process/session isolation boundary owned by Runner; Verify requests checks and receives outcomes, but should not provision the scanner’s authority.",
+      "title_sha256": "304fd5332615c6091a7316e1eccf6c0c23486982137b0dffc475fca8d7897a41",
+      "comment_sha256": "b971446d76a79d672b80eb3924432e1ec5bf4f265bc84b77d2e83cf94d860f71",
+      "matrix_line": 476,
+      "requirements_evidence_lines": []
+    },
+    {
+      "uid": "REQ-QA-011",
+      "source_file": "requirements/quality.sdoc",
+      "title": "Self-contained review and security extensions",
+      "statement_sha256": "40a56c78040d7a87863dbb1969446a6e1de839cea72db01ec48e9f284aea1010",
+      "source_status": "Proposed",
+      "release_scope": "Deferred from release",
+      "canonical_owner": "nidarium",
+      "transfer": "external-context-only",
+      "acceptance": {
+        "state": "not_accepted",
+        "decision_date": null,
+        "record": "No accepted UID entry for this requirement in docs/acceptance-record.md",
+        "source_blob": null
+      },
+      "relation_targets": [
+        "REQ-SKILL-001"
+      ],
+      "source_evidence": [
+        "src/extension-package.js",
+        "src/capability-registry.js",
+        "extensions/skills/skillspector-scanner/extension.yaml",
+        "extensions/skills/skillspector-scanner/SKILL.md"
+      ],
+      "ownership_reason": "The invariant spans extension manifests, documentation, skills, health and cost reporting; Nidarium owns the extension contract and validation, with individual provider repositories responsible for their own assets.",
+      "title_sha256": "30a62635a274d958d491634e0e5976725fcdd87ca8a78b782400e92ae20355c7",
+      "comment_sha256": "98371daaab8e89e8892d927046f01a1974ee3319e13e6e102416407911a55db1",
+      "matrix_line": 477,
+      "requirements_evidence_lines": []
+    }
+  ]
+}

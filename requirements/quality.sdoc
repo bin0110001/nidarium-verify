@@ -1,0 +1,14 @@
+[DOCUMENT]
+TITLE: Code review, security and testing requirements (proposed)
+
+[REQUIREMENT]
+UID: REQ-QA-003
+TITLE: Scanner failure is not a finding
+STATEMENT: The product shall distinguish a scanner execution failure from a completed scan that reports vulnerabilities, including a nonzero exit status that accompanies findings.
+COMMENT: Source plan 10 (quality policy, QA-04). Metric semantics in REQ-TEL-009.
+
+[REQUIREMENT]
+UID: REQ-QA-008
+TITLE: Known runner errors are modeled
+STATEMENT: A known unusual test-runner error shall be handled by structured error policy and shall not be silently ignored.
+COMMENT: Source plan 10 (existing integrations).
