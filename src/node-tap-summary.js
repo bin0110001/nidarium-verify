@@ -11,12 +11,12 @@ function tapCount(tap, name) {
 function tapCancelled(tap) {
   const titles = [];
   let title = null;
-  for (const line of tap.split(/\\r?\\n/)) {
-    const entry = /^\\s*not ok \\d+ - (.+)$/.exec(line),
-      failure = /^\\s*failureType: '([^']+)'$/.exec(line);
+  for (const line of tap.split(/\r?\n/)) {
+    const entry = /^\s*not ok \d+ - (.+)$/.exec(line),
+      failure = /^\s*failureType: '([^']+)'$/.exec(line);
     if (entry) title = entry[1];
     else if (failure && title && cancellationTypes.test(failure[1])) titles.push(title);
-    else if (/^\\s*\\.\\.\\.\\s*$/.test(line)) title = null;
+    else if (/^\s*\.\.\.\\s*$/.test(line)) title = null;
   }
   return titles;
 }
@@ -46,3 +46,4 @@ export function interruption(result) {
   if (result.error?.code === 'ENOBUFS') return 'the run printed more than the capture buffer holds';
   return result.signal ? `the run was killed by ${result.signal}` : '';
 }
+
