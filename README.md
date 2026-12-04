@@ -4,6 +4,8 @@ Private, unpublished local extraction prototype for concrete verification utilit
 
 ## Current slices
 
+- `src/repository-scan.js` exposes the existing bounded pattern scanner and local image-reference inspector. The caller supplies input text and paths, traverses Git, decides fixture classification and triage, and owns release policy. These patterns have known false positives and omissions; they do not validate credentials or prove an image safe. The transfer preserves source behavior from Nidarium `5e7c074c3327851a4de83807030f6030ab0f8998`, including redacted samples and its 4,000-character line cutoff.
+
 - `src/command-check.js` exports a bounded synchronous command probe and a required-TAP-case checker. The caller owns command selection, secrets, logging, fixture lifecycle and policy; output is returned unsanitized and must be handled accordingly. These helpers are consumed by Nidarium's existing local verifier, not an independent release gate.
 
 - `src/node-tap-summary.js` parses Node TAP summaries, detects named per-test timeout/cancellation entries, reconciles cancellation counts and marks incomplete or nonzero runs as failed. Copied from `scripts/verify-local.js` at Nidarium source revision `8cea5d6f09716850c87401f44365d7bb27512e6d`.
