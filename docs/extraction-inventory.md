@@ -32,3 +32,6 @@ UID routing for the quality and artifact candidate sets is recorded in [the owne
 ## Suite output capture
 
 `captureSuite` is transferred exactly from Nidarium `479f4104f53d9b029ffafa7deeaf4346e307e2cd` and added to `@nidarium/verify/command-check/v1`. It streams child stdout and stderr to a newly created file and records exit status, signal and error code in a companion file. The caller owns the output path, redaction, lifecycle, fixture policy and release decision; partial TAP survives an interrupted caller but a missing exit file is not success. Focused tests preserve failure and timeout behavior.
+
+
+File-backed process logging and log-tail helpers are transferred from Nidarium `08ef0c9` through `@nidarium/verify/command-check/v1`. Callers retain fixture lifecycle, output confidentiality and release policy. The destination checks append, command errors, timeouts and missing logs; no verification authority moves.

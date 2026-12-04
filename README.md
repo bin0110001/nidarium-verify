@@ -20,3 +20,5 @@ Host lifecycle orchestration, PostgreSQL fixture ownership, Podman and StrictDoc
 The per-UID ownership review preserves the exact Proposed statements for REQ-QA-003 and REQ-QA-008 and routes every other quality/artifact UID externally with reason and evidence. See [source inventory](docs/extraction-inventory.md), [requirement continuity](docs/requirements-index.md), and the [UID ownership review](docs/uid-ownership-review.md). The source checkout has no root LICENSE file, so this private prototype makes no licensing claim; do not redistribute or publish until the owner resolves licensing.
 
 The command-check export includes file-backed suite capture; callers own fixture setup, output handling and release decisions.
+
+The command-check export also supports appended file-backed process logging and a short log tail; callers control the destination and must protect its contents.

@@ -27,3 +27,16 @@ export function captureSuite(command, args, file, {env = process.env, timeout = 
   fs.writeFileSync(`${file}.exit`, `${result.status === null ? 'null' : result.status}\n${result.signal ?? ''}\n${result.error?.code ?? ''}\n`, {flag: 'wx'});
   return result;
 }
+
+// File-backed process logging; callers retain fixture lifecycle and error policy.
+export function spawnLogged(command, args, file, {env = process.env, timeout = 0} = {}) {
+  const fd = fs.openSync(file, 'a');
+  const result = spawnSync(command, args, {stdio: ['ignore', fd, fd], env, timeout});
+  fs.closeSync(fd);
+  if (result.error) throw result.error;
+  return result;
+}
+
+export function logTail(file) {
+  return (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '').trim().split(/\r?\n/).slice(-5).join(' ');
+}

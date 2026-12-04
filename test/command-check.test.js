@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import fs from 'node:fs';
-import {probe,tapProblems,captureSuite} from '../src/command-check.js';
+import {probe,tapProblems,captureSuite,spawnLogged,logTail} from '../src/command-check.js';
 
 test('bounded command probe preserves success, failure, missing executable and timeout outcomes',()=>{
  const ok=probe(process.execPath,['-e',"process.stdout.write('fixture')"]);
@@ -54,4 +54,17 @@ test('suite capture retains output and exit information for failures and timeout
     assert.match(fs.readFileSync(timed, 'utf8'), /started/);
     assert.match(fs.readFileSync(`${timed}.exit`, 'utf8'), /ETIMEDOUT/);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+
+test('file-backed command logging appends output and retains error and timeout behavior',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'verify-log-')),file=path.join(dir,'child.log');
+ try{
+  fs.writeFileSync(file,'existing\n');
+  assert.equal(spawnLogged(process.execPath,['-e',"process.stdout.write('out\\n');process.stderr.write('err\\n')"],file).status,0);
+  assert.match(fs.readFileSync(file,'utf8'),/existing/);assert.match(fs.readFileSync(file,'utf8'),/out/);assert.match(logTail(file),/err/);
+  assert.throws(()=>spawnLogged(path.join(dir,'missing-command'),[],file),error=>error.code==='ENOENT');
+  assert.throws(()=>spawnLogged(process.execPath,['-e','setInterval(()=>{},1000)'],file,{timeout:200}),error=>error.code==='ETIMEDOUT');
+  assert.equal(logTail(path.join(dir,'absent')),'');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

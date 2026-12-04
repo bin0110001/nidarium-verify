@@ -20,3 +20,11 @@ const capture=captureSource.match(/^export function captureSuite\([\s\S]*?^}/m)?
 assert.ok(capture&&target.includes(capture),'captureSuite differs from frozen source');
 console.log(`Command-check provenance: 2 exact functions at ${revision}`);
 console.log(`Suite capture provenance: exact function at ${captureRevision}`);
+
+const loggingRevision='08ef0c9';
+const loggingSource=execFileSync('git',['-C',source,'show',`${loggingRevision}:scripts/verify-local.js`],{encoding:'utf8'}).replace(/\r\n/g,'\n');
+for(const name of ['spawnLogged','logTail']){
+ const original=loggingSource.match(new RegExp(`^function ${name}\\([\\s\\S]*?^}`, 'm'))?.[0];
+ assert.ok(original&&target.includes(`export ${original}`),`${name} differs from frozen source`);
+}
+console.log(`File-backed logging provenance: 2 exact functions at ${loggingRevision}`);
