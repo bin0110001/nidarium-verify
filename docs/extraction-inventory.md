@@ -10,3 +10,5 @@
 - Source-associated requirement: REQ-QA-008 is linked only as related context, not claimed fulfilled.
 - Nidarium remains the live implementation owner. This local prototype is unpublished and has no Nidarium consumer.
 - Ledger bundle: EX-B06.
+
+- Source checkout contains no root LICENSE file; no license was selected for this private local copy. Do not redistribute or publish until the owner resolves licensing.
