@@ -16,7 +16,7 @@ function tapCancelled(tap) {
       failure = /^\s*failureType: '([^']+)'$/.exec(line);
     if (entry) title = entry[1];
     else if (failure && title && cancellationTypes.test(failure[1])) titles.push(title);
-    else if (/^\s*\.\.\.\\s*$/.test(line)) title = null;
+    else if (/^\s*\.\.\.\s*$/.test(line)) title = null;
   }
   return titles;
 }

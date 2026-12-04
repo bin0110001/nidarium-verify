@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./node-tap-summary": "./src/node-tap-summary.js",
+    "./release-sbom": "./src/release-sbom.js"
+  },
   "engines": { "node": ">=22" },
   "scripts": { "test": "node --test" }
 }

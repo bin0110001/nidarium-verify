@@ -55,6 +55,15 @@ test('a cancelled test is named in the summary, not only counted', () => {
   assert.equal(summary.detail, '1865 pass, 0 fail, 1 cancelled, 23 skipped of 1889; cancelled: local owner can discover and revoke mappings without OIDC or a web origin');
 });
 
+test('a completed failure block does not leak its title into later TAP metadata', () => {
+  const summary = summarizeNodeSuite({status: 1, tap: tap(
+    {tests: 1, pass: 0, fail: 0, cancelled: 1, skipped: 0},
+    `${entry('one timed-out test', 'testTimeoutFailure', 'timeout')}\n  failureType: 'testTimeoutFailure'`
+  )});
+  assert.deepEqual(summary.cancelledTests, ['one timed-out test']);
+  assert.equal(summary.cancellationMismatch, 0);
+});
+
 test('a child cancelled by its parent is named and its parent is not', () => {
   const summary = summarizeNodeSuite({status: 1, tap: tap(
     {tests: 2, pass: 0, fail: 1, cancelled: 1, skipped: 0},
