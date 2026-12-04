@@ -4,6 +4,8 @@ Private, unpublished local extraction prototype for concrete verification utilit
 
 ## Current slices
 
+- `src/command-check.js` exports a bounded synchronous command probe and a required-TAP-case checker. The caller owns command selection, secrets, logging, fixture lifecycle and policy; output is returned unsanitized and must be handled accordingly. These helpers are consumed by Nidarium's existing local verifier, not an independent release gate.
+
 - `src/node-tap-summary.js` parses Node TAP summaries, detects named per-test timeout/cancellation entries, reconciles cancellation counts and marks incomplete or nonzero runs as failed. Copied from `scripts/verify-local.js` at Nidarium source revision `8cea5d6f09716850c87401f44365d7bb27512e6d`.
 - `src/release-sbom.js` builds a deterministic CycloneDX 1.5 software bill of materials and provenance from an npm v2/v3 lockfile and container references, flags unpinned dependencies, and verifies the canonical digest. Copied from `src/release-sbom.js` at the same revision. It includes an exact local copy of the source `redactLog` helper needed to prevent credentials in provenance output.
 

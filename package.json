@@ -1,12 +1,18 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "exports": {
     "./node-tap-summary": "./src/node-tap-summary.js",
-    "./release-sbom": "./src/release-sbom.js"
+    "./release-sbom": "./src/release-sbom.js",
+    "./command-check/v1": "./src/command-check.js"
   },
-  "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "command-provenance:check": "node scripts/check-command-provenance.js"
+  }
 }

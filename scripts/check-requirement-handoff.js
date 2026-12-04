@@ -6,19 +6,19 @@ import {execFileSync} from 'node:child_process';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'docs/requirement-ownership.json'),'utf8'));
-const pinned=manifest.source_revision;
+const pinned='8cea5d6f09716850c87401f44365d7bb27512e6d';
 const expectedCounts={total:21,quality:11,artifacts:10,verify:2};
 function hash(text){return crypto.createHash('sha256').update(text,'utf8').digest('hex');}
-function readRequirements(file){
- const text=fs.readFileSync(file,'utf8');
+function parseRequirements(text){
  return text.split(/^\[REQUIREMENT\]\r?\n/m).slice(1).map(block=>{
   const field=name=>block.match(new RegExp(`^${name}: (.*)$`,'m'))?.[1]??'';
   return {uid:field('UID'),title:field('TITLE'),statement:field('STATEMENT'),comment:field('COMMENT')};
  });
 }
-function matrixRows(source){
+function readRequirements(file){return parseRequirements(fs.readFileSync(file,'utf8'));}
+function matrixRows(text){
  const result=new Map();
- const lines=fs.readFileSync(path.join(source,'docs/production-plan/requirements-matrix.md'),'utf8').split(/\r?\n/);
+ const lines=text.split(/\r?\n/);
  for(let index=0;index<lines.length;index++){
   const line=lines[index];
   const columns=line.split('|').map(value=>value.trim());
@@ -51,20 +51,21 @@ export function validateHandoff({sourceDir=process.env.NIDARIUM_SOURCE_DIR??null
  const copiedIds=copied.map(x=>x.uid);
  if(copiedIds.length!==verify.length||new Set(copiedIds).size!==copiedIds.length||verify.some(x=>!copiedIds.includes(x.uid)))errors.push('copied StrictDoc UID set is incomplete or duplicated');
  if(sourceDir){
-  const head=execFileSync('git',['-C',sourceDir,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
-  if(head!==pinned)errors.push(`source HEAD ${head} does not match pinned ${pinned}`);
+  const git=(...args)=>execFileSync('git',['-C',sourceDir,...args],{encoding:'utf8'});
+  const commit=git('rev-parse',`${pinned}^{commit}`).trim();
+  if(commit!==pinned)errors.push(`source revision ${commit} does not match pinned ${pinned}`);
   for(const [file,expectedBlob] of Object.entries(manifest.source_file_blobs)){
    const actual=execFileSync('git',['-C',sourceDir,'rev-parse',`${pinned}:${file}`],{encoding:'utf8'}).trim();
    if(actual!==expectedBlob)errors.push(`${file} blob ${actual} does not match manifest ${expectedBlob}`);
   }
-  const acceptedText=fs.readFileSync(path.join(sourceDir,'docs/acceptance-record.md'),'utf8');
+  const acceptedText=git('show',`${pinned}:docs/acceptance-record.md`);
   for(const row of manifest.records){const mentions=acceptedText.includes(row.uid);if((row.acceptance.state==='accepted_as_written')!==mentions)errors.push(`acceptance record/state mismatch: ${row.uid}`);}
   const all=[];
-  for(const file of ['requirements/quality.sdoc','requirements/artifacts.sdoc'])all.push(...readRequirements(path.join(sourceDir,file)));
+  for(const file of ['requirements/quality.sdoc','requirements/artifacts.sdoc'])all.push(...parseRequirements(git('show',`${pinned}:${file}`)));
   const relevant=all.filter(x=>unique.has(x.uid));
   if(relevant.length!==ids.length||new Set(relevant.map(x=>x.uid)).size!==ids.length||relevant.some(x=>!unique.has(x.uid)))errors.push('source candidate UID set differs from manifest (missing, extra or duplicate UID)');
   const byUid=new Map(all.map(x=>[x.uid,x]));
-  const matrix=matrixRows(sourceDir);
+  const matrix=matrixRows(git('show',`${pinned}:docs/production-plan/requirements-matrix.md`));
   for(const row of manifest.records){
    const original=byUid.get(row.uid),status=matrix.get(row.uid);
    if(!original){errors.push(`source statement missing: ${row.uid}`);continue;}
@@ -76,7 +77,7 @@ export function validateHandoff({sourceDir=process.env.NIDARIUM_SOURCE_DIR??null
    const copy=copied.find(x=>x.uid===row.uid);
    if(row.canonical_owner==='nidarium-verify'&&(!copy||copy.title!==original.title||copy.statement!==original.statement||copy.comment!==original.comment))errors.push(`copied requirement fields differ from source: ${row.uid}`);
    if(row.canonical_owner!=='nidarium-verify'&&copy)errors.push(`externally owned UID copied into Verify: ${row.uid}`);
-   for(const ref of row.source_evidence)if(!fs.existsSync(path.join(sourceDir,ref)))errors.push(`source evidence path missing for ${row.uid}: ${ref}`);
+   for(const ref of row.source_evidence)try{git('cat-file','-e',`${pinned}:${ref}`);}catch{errors.push(`source evidence path missing for ${row.uid}: ${ref}`);}
   }
  }
  if(checkReport){const report=fs.readFileSync(path.join(root,'docs/uid-ownership-review.md'),'utf8');if(report!==reportText())errors.push('generated ownership review is stale relative to the manifest');}

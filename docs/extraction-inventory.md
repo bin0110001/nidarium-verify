@@ -1,5 +1,9 @@
 # Extraction inventory
 
+## Slice 3: command probe and required TAP entries (0.2.0)
+
+The bounded synchronous command probe and required-test matcher are copied from Nidarium `scripts/verify-local.js` at `dec2e64`. `node scripts/check-command-provenance.js <source-root>` verifies both function bodies against that Git revision. The caller supplies the environment, timeout and optional shell and receives the original Node process result; Verify does not choose prerequisites, retry, redact outputs, execute a full suite automatically or decide a release. `tapProblems` preserves the existing required-test matching and missing/failure/skip reporting. Nidarium retains PostgreSQL fixture cleanup, StrictDoc and Podman policies, orchestration and release authority. Compatibility is through `@nidarium/verify/command-check/v1`; rollback restores the two original helpers and prior package pin together.
+
 - Source repository: Nidarium.
 - Frozen source revision: `8cea5d6f09716850c87401f44365d7bb27512e6d`.
 
