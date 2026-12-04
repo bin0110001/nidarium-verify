@@ -1,4 +1,5 @@
 import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
 
 // Preserve the source runner's captured output, exit status, signal and error.
 // Callers decide policy, redaction, prerequisite handling and retry behavior.
@@ -16,4 +17,13 @@ export function tapProblems(tap, titles) {
     else if (matches[0].includes('# SKIP')) problems.push(`${title} (skipped)`);
   }
   return problems;
+}
+
+export function captureSuite(command, args, file, {env = process.env, timeout = 0, shell = false} = {}) {
+  const fd = fs.openSync(file, 'wx');
+  let result;
+  try { result = spawnSync(command, args, {stdio: ['ignore', fd, fd], env, timeout, shell}); }
+  finally { fs.closeSync(fd); }
+  fs.writeFileSync(`${file}.exit`, `${result.status === null ? 'null' : result.status}\n${result.signal ?? ''}\n${result.error?.code ?? ''}\n`, {flag: 'wx'});
+  return result;
 }

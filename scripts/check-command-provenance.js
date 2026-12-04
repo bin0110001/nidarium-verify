@@ -14,4 +14,9 @@ for(const name of ['probe','tapProblems']){
  assert.ok(original,`missing frozen ${name} function`);
  assert.ok(target.includes(`export ${original}`),`${name} differs from frozen source`);
 }
+const captureRevision='479f4104f53d9b029ffafa7deeaf4346e307e2cd';
+const captureSource=execFileSync('git',['-C',source,'show',`${captureRevision}:scripts/verify-local.js`],{encoding:'utf8'}).replace(/\r\n/g,'\n');
+const capture=captureSource.match(/^export function captureSuite\([\s\S]*?^}/m)?.[0];
+assert.ok(capture&&target.includes(capture),'captureSuite differs from frozen source');
 console.log(`Command-check provenance: 2 exact functions at ${revision}`);
+console.log(`Suite capture provenance: exact function at ${captureRevision}`);

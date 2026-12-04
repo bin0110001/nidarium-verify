@@ -28,3 +28,7 @@ The bounded synchronous command probe and required-test matcher are copied from 
 Nidarium remains the live owner of both slices and all consumers. These private local copies have no consumer adapter, published package or state transfer. Rollback is to keep using the unchanged Nidarium source implementation; no authority has moved. Source checkout lacks a root LICENSE file, so no license was selected for this unpublished prototype. Do not redistribute or publish until the owner resolves licensing.
 
 UID routing for the quality and artifact candidate sets is recorded in [the ownership review](uid-ownership-review.md), checked against the pinned source with `node scripts/check-requirement-handoff.js D:/Projects/Nidarium`.
+
+## Suite output capture
+
+`captureSuite` is transferred exactly from Nidarium `479f4104f53d9b029ffafa7deeaf4346e307e2cd` and added to `@nidarium/verify/command-check/v1`. It streams child stdout and stderr to a newly created file and records exit status, signal and error code in a companion file. The caller owns the output path, redaction, lifecycle, fixture policy and release decision; partial TAP survives an interrupted caller but a missing exit file is not success. Focused tests preserve failure and timeout behavior.
