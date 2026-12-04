@@ -1,16 +1,16 @@
 # Nidarium Verify
 
-Private, unpublished local extraction prototype for the pure Node TAP summary parser used by Nidarium's local verification harness. This is a library slice, not a standalone verification service or release gate.
+Private, unpublished local extraction prototype for concrete verification utilities from Nidarium. This is a library slice, not a standalone verification service or release gate.
 
-## Current slice
+## Current slices
 
-`src/node-tap-summary.js` parses Node's TAP summary, detects named per-test timeout/cancellation entries, reconciles cancellation counts and marks incomplete or nonzero runs as failed. It is copied from `scripts/verify-local.js` at Nidarium source revision `8cea5d6f09716850c87401f44365d7bb27512e6d`. Focused tests are copied from the pure parser cases in `test/verify-local.test.js`.
+- `src/node-tap-summary.js` parses Node TAP summaries, detects named per-test timeout/cancellation entries, reconciles cancellation counts and marks incomplete or nonzero runs as failed. Copied from `scripts/verify-local.js` at Nidarium source revision `8cea5d6f09716850c87401f44365d7bb27512e6d`.
+- `src/release-sbom.js` builds a deterministic CycloneDX 1.5 software bill of materials and provenance from an npm v2/v3 lockfile and container references, flags unpinned dependencies, and verifies the canonical digest. Copied from `src/release-sbom.js` at the same revision. It includes an exact local copy of the source `redactLog` helper needed to prevent credentials in provenance output.
 
-Run `npm test` with Node 22 or newer. Host lifecycle orchestration, PostgreSQL fixture ownership, Podman checks, StrictDoc integration checks, release policy, evidence registration and history remain in Nidarium. See [source inventory](docs/extraction-inventory.md) and [requirement continuity](docs/requirements-index.md).
+Run `npm test` with Node 22 or newer. Tests use a small synthetic lockfile fixture. Source-focused SBOM tests pass 3/3; destination tests cover the copied parser and SBOM behavior.
 
-## Remaining work
+## Boundaries and remaining work
 
-- Add contract and consumer tests before integrating this parser into any destination API.
-- Extract and test check execution, result normalization, release scanning, and evidence recording separately.
-- Do not claim a generalized history service or a TableFlux profile; neither was verified in this slice.
-- Preserve the existing Nidarium CLI as fallback until an adapter parity gate is met.
+Host lifecycle orchestration, PostgreSQL fixture ownership, Podman and StrictDoc checks, release-candidate policy, artifact evidence registration/history, and publication scanning remain outside these slices. This extraction does not establish any associated requirement as fulfilled. Nidarium remains the live implementation and the fallback; no consumer adapter, package publication or state transfer exists. Do not replace the source implementation until source/consumer parity and rollback gates pass.
+
+See [source inventory](docs/extraction-inventory.md) and [requirement continuity](docs/requirements-index.md). The source checkout has no root LICENSE file, so this private prototype makes no licensing claim; do not redistribute or publish until the owner resolves licensing.
