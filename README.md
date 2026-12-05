@@ -22,3 +22,7 @@ The per-UID ownership review preserves the exact Proposed statements for REQ-QA-
 The command-check export includes file-backed suite capture; callers own fixture setup, output handling and release decisions.
 
 The command-check export also supports appended file-backed process logging and a short log tail; callers control the destination and must protect its contents.
+
+## TAP summary integrity (0.6.0)
+
+The Node TAP summary requires exactly one safe integer for each test, pass, fail, cancelled and skipped total before reporting success. A zero exit with missing, duplicate or unsafe totals is a failed/incomplete result. This protects callers from partial capture; it does not prove the captured cases or environment meet a release policy. Nidarium consumes this private package through its local archive and compatibility entrypoint.

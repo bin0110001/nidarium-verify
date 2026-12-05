@@ -4,8 +4,10 @@ const cancellationTypes = /^(testTimeoutFailure|cancelledByParent)$/;
 // not # fail. Parse the YAML block following each not ok line to name these
 // cases, but do not treat a file-level subtestsFailed as another cancellation.
 function tapCount(tap, name) {
-  const match = new RegExp(`^# ${name} (\\d+)$`, 'm').exec(tap);
-  return match ? Number(match[1]) : null;
+  const matches = [...tap.matchAll(new RegExp('^# ' + name + ' (\\d+)\\r?$', 'gm'))];
+  if (matches.length !== 1) return null;
+  const count = Number(matches[0][1]);
+  return Number.isSafeInteger(count) ? count : null;
 }
 
 function tapCancelled(tap) {
@@ -26,7 +28,7 @@ function tapCancelled(tap) {
 export function summarizeNodeSuite({status, tap, interruption = ''}) {
   const counts = {tests: tapCount(tap, 'tests'), pass: tapCount(tap, 'pass'), fail: tapCount(tap, 'fail'), cancelled: tapCount(tap, 'cancelled'), skipped: tapCount(tap, 'skipped')},
     cancelledTests = tapCancelled(tap),
-    complete = counts.tests !== null,
+    complete = Object.values(counts).every(count => count !== null),
     mismatch = complete && counts.cancelled !== null ? counts.cancelled - cancelledTests.length : 0;
   return {
     counts,

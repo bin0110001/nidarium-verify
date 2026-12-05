@@ -177,3 +177,14 @@ test('interruption names a killed run and leaves a plain result alone', () => {
 });
 
 
+
+test('a zero exit cannot hide missing, duplicate, or unsafe TAP summary totals', () => {
+ const complete = tap({tests: 1, pass: 1, fail: 0, cancelled: 0, skipped: 0});
+ for (const name of ['tests', 'pass', 'fail', 'cancelled', 'skipped']) {
+  const missing = complete.replace(new RegExp('^# ' + name + ' [0-9]+\\n?', 'm'), '');
+  assert.equal(summarizeNodeSuite({status: 0, tap: missing}).failed, true, name + ' missing');
+  assert.equal(summarizeNodeSuite({status: 0, tap: complete + '\n# ' + name + ' 0'}).failed, true, name + ' duplicated');
+  assert.equal(summarizeNodeSuite({status: 0, tap: complete.replace(new RegExp('^# ' + name + ' [0-9]+', 'm'), '# ' + name + ' 9007199254740992')}).failed, true, name + ' unsafe');
+ }
+ assert.equal(summarizeNodeSuite({status: 0, tap: complete.replaceAll('\n', '\r\n')}).failed, false);
+});
