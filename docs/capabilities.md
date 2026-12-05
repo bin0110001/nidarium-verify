@@ -5,3 +5,5 @@ The private package supplies TAP result summarization, bounded command probes an
 REQ-QA-003 and REQ-QA-008 are copied proposed, release-deferred statements; REQ-CI-009 is a pinned proposed reference. Other candidate requirements remain with their recorded owners. See requirements-index.md and improvement-requirement-handoff.md; these records do not claim fulfillment or change acceptance.
 
 `tool-discovery/v1` selects the first usable Cargo candidate using the caller’s environment and bounded version probe; it does not run a verification suite or make a release decision.
+
+The standalone `nidarium-verify-tap` command captures an explicitly selected Node TAP check and reports process and required-case outcomes. It is not a release gate or evidence authority; see [usage and limits](standalone-tap.md).

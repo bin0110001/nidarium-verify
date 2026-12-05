@@ -32,3 +32,5 @@ The Node TAP summary requires exactly one safe integer for each test, pass, fail
 `postgres-fixture/v1` preserves Nidarium's disposable PostgreSQL 17 lifecycle and stale-fixture cleanup, with host reporting injected by the caller. It does not select verification policy or touch a supplied database URL.
 
 `tool-discovery/v1` preserves the local verifier’s Cargo candidate order and bounded version probe; the consumer retains Rust test selection and release policy. Injected inputs permit deterministic platform tests.
+
+`nidarium-verify-tap` runs an explicitly supplied Node TAP command and captures its result locally; see [standalone usage and limits](docs/standalone-tap.md). Callers retain command selection and release decisions.

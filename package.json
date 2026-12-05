@@ -1,6 +1,6 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -18,5 +18,8 @@
   "scripts": {
     "test": "node --test",
     "command-provenance:check": "node scripts/check-command-provenance.js"
+  },
+  "bin": {
+    "nidarium-verify-tap": "./bin/verify-tap.js"
   }
 }
