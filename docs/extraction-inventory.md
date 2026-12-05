@@ -25,7 +25,7 @@ The bounded synchronous command probe and required-test matcher are copied from 
 - Related requirements named by source tests: REQ-DEPLOY-006, REQ-QA-004 and REQ-IDN-029. These are context for this utility only; this slice does not claim to fulfill those complete requirements. REQ-QA-004 remains canonically owned by Nidarium.
 - Excluded: release-candidate policy/gates, installation/deployment behavior, general logging, publication bundle scanning, evidence registry, orchestration, persistence and history.
 
-Nidarium remains the live owner of both slices and all consumers. These private local copies have no consumer adapter, published package or state transfer. Rollback is to keep using the unchanged Nidarium source implementation; no authority has moved. Source checkout lacks a root LICENSE file, so no license was selected for this unpublished prototype. Do not redistribute or publish until the owner resolves licensing.
+Nidarium now consumes the local package through compatibility entrypoints and retains operational and release authority. See migration.md for the current rollback boundary; no publication or state transfer has occurred. Source checkout lacks a root LICENSE file, so no license was selected for this unpublished prototype. Do not redistribute or publish until the owner resolves licensing.
 
 UID routing for the quality and artifact candidate sets is recorded in [the ownership review](uid-ownership-review.md), checked against the pinned source with `node scripts/check-requirement-handoff.js D:/Projects/Nidarium`.
 

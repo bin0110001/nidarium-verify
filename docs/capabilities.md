@@ -1,0 +1,5 @@
+# Current capabilities
+
+The private package supplies TAP result summarization, bounded command probes and file-backed capture, repository and Git pattern scanning, npm SBOM/provenance generation, and disposable PostgreSQL fixture helpers. See README.md and package.json for actual versioned exports. Callers choose commands, fixtures, secret handling and policy; a passing parser or pattern scan is not a release decision or proof of safety.
+
+REQ-QA-003 and REQ-QA-008 are copied proposed, release-deferred statements; REQ-CI-009 is a pinned proposed reference. Other candidate requirements remain with their recorded owners. See requirements-index.md and improvement-requirement-handoff.md; these records do not claim fulfillment or change acceptance.

@@ -1,0 +1,7 @@
+# Verify agent instructions
+
+Read README.md, docs/capabilities.md, docs/architecture.md, docs/migration.md, docs/backlog.md and the requirement ownership records before editing. The current scoped task is docs/agent-next-task.md. Inspect code and Git state first; preserve other work.
+
+Verify is a private Node library. Keep release policy, evidence registration, orchestration and destination credentials with the consumer. Do not publish, create remotes, touch live databases or alter requirement wording or acceptance. Keep logs and command output protected; tests use disposable fixtures. Document missing prerequisites and do not report skips as passes.
+
+Batch related work. Run npm test once when the destination bundle is ready; for edited behavior run the relevant node --test files. For a source handoff set NIDARIUM_SOURCE_DIR to a checkout with the pinned Git objects and run the commands in docs/getting-started.md. The Nidarium integration owner controls package mirrors and root lockfiles; do not push a default branch without the required authorization.
