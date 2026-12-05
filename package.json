@@ -1,6 +1,6 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,7 +8,8 @@
     "./release-sbom": "./src/release-sbom.js",
     "./command-check/v1": "./src/command-check.js",
     "./repository-scan/v1": "./src/repository-scan.js",
-    "./git-scan/v1": "./src/git-scan-v1.js"
+    "./git-scan/v1": "./src/git-scan-v1.js",
+    "./postgres-fixture/v1": "./src/postgres-fixture.js"
   },
   "engines": {
     "node": ">=22"
