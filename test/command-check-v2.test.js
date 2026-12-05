@@ -8,5 +8,6 @@ test('v2 requires exact top-level TAP titles and refuses incomplete evidence',()
  assert.deepEqual(exact(tap,['required case','skipped','todo','failed','duplicate','good']),['required case (0 TAP entries)','skipped (skipped)','todo (todo)','failed (failed)','duplicate (2 TAP entries)']);
  assert.deepEqual(legacy('ok 1 - required case suffix',['required case']),[]);
  assert.deepEqual(exact('ok 1 - required case suffix',['required case']),['required case (0 TAP entries)']);
+ assert.deepEqual(exact('OK 1 - required case',['required case']),['required case (0 TAP entries)']);
  assert.deepEqual(exact('ok 1 - exact # literal text\r\n',['exact # literal text']),[]);
 });
