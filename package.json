@@ -1,13 +1,14 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "exports": {
     "./node-tap-summary": "./src/node-tap-summary.js",
     "./release-sbom": "./src/release-sbom.js",
     "./command-check/v1": "./src/command-check.js",
-    "./repository-scan/v1": "./src/repository-scan.js"
+    "./repository-scan/v1": "./src/repository-scan.js",
+    "./git-scan/v1": "./src/git-scan-v1.js"
   },
   "engines": {
     "node": ">=22"
