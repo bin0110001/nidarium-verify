@@ -18,6 +18,9 @@ test('standalone TAP command captures checks and refuses missing, skipped or fai
   const failed=run('failed.tap',tap('not ok'));assert.equal(failed.status,1);
   const incomplete=run('incomplete.tap','ok 1 - fixture\n');assert.equal(incomplete.status,1);
   const inconsistent=run('inconsistent.tap',tap().replace('# pass 1','# pass 2'));assert.equal(inconsistent.status,1);assert.equal(JSON.parse(inconsistent.stdout).countProblem,'inconsistent TAP totals');
+  const exact=run('exact.tap',tap(),['--require-exact','fixture']);assert.equal(exact.status,0);
+  const misleading=run('misleading.tap',tap().replace('fixture','fixture suffix'),['--require-exact','fixture']);assert.equal(misleading.status,1);assert.match(JSON.parse(misleading.stdout).requiredProblems[0],/0 TAP entries/);
+  const todo=run('todo.tap',tap('ok',' # TODO later'),['--require-exact','fixture']);assert.equal(todo.status,1);assert.match(JSON.parse(todo.stdout).requiredProblems[0],/todo/);
   const existing=run('ok.tap',tap());assert.equal(existing.status,2);assert.equal(fs.readFileSync(path.join(dir,'ok.tap'),'utf8'),tap());
   fs.writeFileSync(path.join(dir,'blocked.tap.exit'),'existing');
   const blocked=run('blocked.tap',tap());assert.equal(blocked.status,2);assert.equal(fs.existsSync(path.join(dir,'blocked.tap')),false);

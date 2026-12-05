@@ -1,6 +1,6 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -10,7 +10,8 @@
     "./repository-scan/v1": "./src/repository-scan.js",
     "./git-scan/v1": "./src/git-scan-v1.js",
     "./postgres-fixture/v1": "./src/postgres-fixture.js",
-    "./tool-discovery/v1": "./src/tool-discovery.js"
+    "./tool-discovery/v1": "./src/tool-discovery.js",
+    "./command-check/v2": "./src/command-check-v2.js"
   },
   "engines": {
     "node": ">=22"
