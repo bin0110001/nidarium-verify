@@ -35,3 +35,7 @@ UID routing for the quality and artifact candidate sets is recorded in [the owne
 
 
 File-backed process logging and log-tail helpers are transferred from Nidarium `08ef0c9` through `@nidarium/verify/command-check/v1`. Callers retain fixture lifecycle, output confidentiality and release policy. The destination checks append, command errors, timeouts and missing logs; no verification authority moves.
+
+## Cargo discovery
+
+The candidate order and version-probe semantics of Nidarium `scripts/verify-local.js` at `5d17aa2d` are exposed by `tool-discovery/v1` with injectable environment, home, platform and probe. Nidarium retains Rust commands, fixture orchestration and gate decisions. Tests cover both executable names, missing candidates and first-success selection; they do not establish that a real Rust toolchain is installed.

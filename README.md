@@ -30,3 +30,5 @@ The Node TAP summary requires exactly one safe integer for each test, pass, fail
 `git-scan/v1` scans tracked files and added Git history lines in a caller-selected checkout, returning redacted findings. The caller supplies any tracked-file exclusions and owns fixture classification, triage and release policy. Pattern scanning cannot prove the absence of secrets.
 
 `postgres-fixture/v1` preserves Nidarium's disposable PostgreSQL 17 lifecycle and stale-fixture cleanup, with host reporting injected by the caller. It does not select verification policy or touch a supplied database URL.
+
+`tool-discovery/v1` preserves the local verifier’s Cargo candidate order and bounded version probe; the consumer retains Rust test selection and release policy. Injected inputs permit deterministic platform tests.
