@@ -7,3 +7,5 @@ REQ-QA-003 and REQ-QA-008 are copied proposed, release-deferred statements; REQ-
 `tool-discovery/v1` selects the first usable Cargo candidate using the caller’s environment and bounded version probe; it does not run a verification suite or make a release decision.
 
 The standalone `nidarium-verify-tap` command captures an explicitly selected Node TAP check and reports process and required-case outcomes. It is not a release gate or evidence authority; see [usage and limits](standalone-tap.md).
+
+The [bounded JSON worker](json-worker-v1.md) runs a caller-selected subprocess with output and time bounds. The caller owns environment, authorization, result validation and policy.
