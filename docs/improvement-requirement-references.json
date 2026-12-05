@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "interpretation": "Pinned canonical Nidarium references for proposed verify obligations. No requirement block, acceptance, authority or fulfillment claim moves.",
+  "pins": [
+    {
+      "path": "requirements/improvement.sdoc",
+      "revision": "8cea5d6f09716850c87401f44365d7bb27512e6d",
+      "object": "54c1d6008c683b52adb3086484e5b14b565617a9"
+    },
+    {
+      "path": "docs/acceptance-record.md",
+      "revision": "8cea5d6f09716850c87401f44365d7bb27512e6d",
+      "object": "e9d6df9303ff573bf84c1de1169cf482735d8058"
+    },
+    {
+      "path": "docs/production-plan/requirements-matrix.md",
+      "revision": "8cea5d6f09716850c87401f44365d7bb27512e6d",
+      "object": "afd3e86e647445c893eab7ddc760ffd156273fa6"
+    },
+    {
+      "path": "docs/architecture/residual-product-governance-review.md",
+      "revision": "8f09d02a6c3984e255d4b18d31bcfde394142ec9",
+      "object": "2b95bd414435c93217d3e8d0981bfe3f1a8d95ff"
+    }
+  ],
+  "routes": [
+    {
+      "uid": "REQ-CI-009",
+      "sourceFile": "requirements/improvement.sdoc",
+      "title": "Evidence-based verification",
+      "statement": "The product shall treat a finding as resolved only when the improvement is shown under comparable conditions with variance checked, functional regression tests pass, the implementing commit is recorded and, for a live finding, the deployed version and post-deployment monitoring window are captured.",
+      "sourceBlockSha256": "ab91210478a066245b97ab083914ac4343ee8dc53ee25d0eaaf415150cc4a1af",
+      "relations": [],
+      "matrixRow": "| REQ-CI-009 | Evidence-based verification | improvement.sdoc | Proposed | [80](./80-product-expansion-families.md) | Deferred from release |",
+      "reviewRowSha256": "bc8de42c16331b11426dedb4e7c9cf76ff74b6a7f2e6d7899e085f56c776d19e",
+      "canonicalOwner": "nidarium",
+      "proposedOwner": "nidarium-verify",
+      "acceptance": "Proposed",
+      "releaseScope": "Deferred from release",
+      "transfer": "pinned-reference",
+      "noFulfillmentClaim": true
+    }
+  ]
+}
