@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {makeRepo, nodeConfig, passingTest} from './helpers.js';
+
+function nodeFiles(extra = {}) {
+  return {
+    'package.json': '{"name":"fixture"}\n',
+    'src/util.js': 'export const value = 1;\n',
+    'tests/util.test.js': passingTest('util'),
+    ...extra
+  };
+}
+
+test('init writes a conservative Node configuration that plan can use', (t) => {
+  const repo = makeRepo(t, nodeFiles());
+  let result = repo.run(['init', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr);
+  const created = JSON.parse(result.stdout);
+  assert.equal(created.config_path, 'nidarium-verify.json');
+  assert.deepEqual(created.config.components.map((component) => component.id), ['node']);
+  assert.ok(fs.existsSync(path.join(repo.root, 'nidarium-verify.json')));
+
+  repo.git('add', 'nidarium-verify.json');
+  repo.commit('configuration');
+  repo.write({'src/util.js': 'export const value = 2;\n'});
+  result = repo.run(['plan', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr);
+  const plan = JSON.parse(result.stdout);
+  assert.ok(plan.selection.tests.some((entry) => entry.path === 'tests/util.test.js'));
+});
+
+test('init refuses to replace an existing configuration without --force', (t) => {
+  const repo = makeRepo(t, nodeFiles());
+  let result = repo.run(['init']);
+  assert.equal(result.status, 0, result.stderr);
+  const file = path.join(repo.root, 'nidarium-verify.json');
+  const content = fs.readFileSync(file, 'utf8');
+
+  result = repo.run(['init', '--format', 'json']);
+  assert.equal(result.status, 4);
+  assert.match(JSON.parse(result.stdout).error, /already exists/);
+  assert.equal(fs.readFileSync(file, 'utf8'), content);
+
+  result = repo.run(['init', '--force', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).config_path, 'nidarium-verify.json');
+});
+
+test('init refuses a repository with no supported tests and writes nothing', (t) => {
+  const repo = makeRepo(t, {'README.md': '# Fixture\n'});
+  const result = repo.run(['init', '--format', 'json']);
+  assert.equal(result.status, 4);
+  assert.match(JSON.parse(result.stdout).error, /no supported Node or Python tests/);
+  assert.ok(!fs.existsSync(path.join(repo.root, 'nidarium-verify.json')));
+});
+
+test('init detects a Python component and its import roots', (t) => {
+  const repo = makeRepo(t, {
+    'pyproject.toml': '[project]\nname = "fixture"\n',
+    'app/db.py': 'def load():\n    return 1\n',
+    'tests/test_db.py': 'def test_db():\n    assert True\n'
+  });
+  const result = repo.run(['init', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr);
+  const component = JSON.parse(result.stdout).config.components[0];
+  assert.equal(component.id, 'python');
+  assert.equal(component.adapter, 'pytest');
+  assert.deepEqual(component.python_roots, ['app']);
+  assert.ok(component.tests.includes('tests/**/test_*.py'));
+});
+
+test('init does not run commands from the repository', (t) => {
+  const repo = makeRepo(t, nodeFiles({
+    'package.json': JSON.stringify({name: 'fixture', scripts: {test: 'node -e "require(\'fs\').writeFileSync(\'sentinel\', \'x\')"'}})
+  }));
+  const result = repo.run(['init']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(!fs.existsSync(path.join(repo.root, 'sentinel')));
+});
+
+test('doctor reports a missing configuration as an error', (t) => {
+  const repo = makeRepo(t, {'src/util.js': 'export const value = 1;\n'});
+  const result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 4);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.status, 'error');
+  const names = report.checks.map((entry) => entry.name);
+  assert.ok(names.includes('repository'));
+  assert.equal(report.checks.find((entry) => entry.name === 'repository').status, 'ok');
+  assert.equal(report.checks.find((entry) => entry.name === 'configuration').status, 'error');
+});
+
+test('doctor reports a usable setup as ok', (t) => {
+  const repo = makeRepo(t, {
+    'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,
+    'src/util.js': 'export const value = 1;\n',
+    'tests/util.test.js': passingTest('util')
+  });
+  const result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.status, 'ok');
+  assert.equal(report.errors, 0);
+  assert.ok(report.checks.some((entry) => entry.name === 'component:app' && entry.status === 'ok'));
+});
+
+test('doctor warns when a component matches no tests', (t) => {
+  const config = {
+    version: 1,
+    components: [{id: 'app', adapter: 'node', source: ['src/**'], tests: ['missing/*.test.js']}]
+  };
+  const repo = makeRepo(t, {
+    'nidarium-verify.json': `${JSON.stringify(config, null, 2)}\n`,
+    'src/util.js': 'export const value = 1;\n'
+  });
+  const result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.status, 'warnings');
+  assert.ok(report.checks.some((entry) => entry.name === 'component:app' && entry.status === 'warn'));
+});

@@ -22,6 +22,8 @@ dependencies and pytest. No runtime npm dependencies are declared.
 npm ci --offline --ignore-scripts
 npm test
 node bin/nidarium-verify.js version
+node bin/nidarium-verify.js init
+node bin/nidarium-verify.js doctor
 ```
 
 In an external repository, copy or install the package, add a configuration and
@@ -191,6 +193,8 @@ selector rather than silently updating a baseline.
 
 | Command | Purpose |
 | --- | --- |
+| `init` | Write a conservative configuration from detected tests; runs no repository command |
+| `doctor` | Read-only diagnostics for tools, configuration, history and local state |
 | `plan` | Dry-run selection; no tests execute |
 | `run` | Select, execute, write evidence and update the snapshot on success |
 | `explain --file FILE` | Show classification, mappings, dependents and selection |

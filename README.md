@@ -7,6 +7,8 @@ Private, unpublished local extraction prototype for concrete verification utilit
 The package now includes a standalone deterministic impact engine and the `nidarium-verify` CLI. It detects Git changes, selects affected tests from dependency and explicit evidence, runs Node, pytest or configured command groups locally, and writes content-bound evidence. It needs no LLM, external service or database.
 
 ```sh
+nidarium-verify init
+nidarium-verify doctor
 nidarium-verify plan --working-tree
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main

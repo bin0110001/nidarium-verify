@@ -1,0 +1,97 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {loadConfig} from './config.js';
+import {discoverProject} from './discovery.js';
+import {EXIT} from './engine.js';
+import {assertRepositoryRoot, gitVersion, headCommit} from './git.js';
+import {findPython} from './python.js';
+import {normalizeRelative} from './util.js';
+
+const DOCTOR_SCHEMA = 'nidarium-verify-doctor/v1';
+
+function check(status, name, detail) {
+  return {status, name, detail};
+}
+
+export function diagnose({root, configPath = null, env = process.env}) {
+  const checks = [];
+  const nodeVersion = process.versions.node;
+  const nodeMajor = Number(nodeVersion.split('.')[0]);
+  checks.push(nodeMajor >= 22
+    ? check('ok', 'node', nodeVersion)
+    : check('warn', 'node', `${nodeVersion}; version 22 or newer is required`));
+
+  const git = gitVersion(root);
+  checks.push(git ? check('ok', 'git', git) : check('error', 'git', 'git was not found or did not run'));
+
+  try {
+    assertRepositoryRoot(root);
+    const head = headCommit(root);
+    checks.push(check('ok', 'repository', `${root} @ ${head.slice(0, 12)}`));
+  } catch (error) {
+    checks.push(check('error', 'repository', error.message));
+  }
+
+  let config = null;
+  try {
+    config = loadConfig(root, configPath);
+    const relative = normalizeRelative(path.relative(root, config.configPath));
+    checks.push(check('ok', 'configuration', `${relative} (${config.components.length} component(s))`));
+  } catch (error) {
+    checks.push(check('error', 'configuration', error.message));
+  }
+
+  if (config) {
+    try {
+      const discovery = discoverProject(root, config);
+      for (const component of discovery.components) {
+        checks.push(component.testFiles.length > 0
+          ? check('ok', `component:${component.id}`, `${component.testFiles.length} test file(s), adapter ${component.adapter}`)
+          : check('warn', `component:${component.id}`, `no test file matches ${component.tests.join(', ')}`));
+      }
+    } catch (error) {
+      checks.push(check('error', 'discovery', error.message));
+    }
+
+    if (config.components.some((component) => component.adapter === 'pytest') || config.execution.python) {
+      const python = findPython({root, config, env});
+      checks.push(python
+        ? check('ok', 'python', `${python.version} (${python.command})`)
+        : check('warn', 'python', 'no interpreter found; pytest components will report incomplete execution'));
+    }
+  }
+
+  for (const [name, file] of [['evidence', 'evidence.json'], ['snapshot', 'snapshot.json']]) {
+    const relative = `.nidarium-verify/${file}`;
+    const filePath = path.join(root, '.nidarium-verify', file);
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      const detail = name === 'evidence'
+        ? `status ${data.verification_status ?? 'unknown'}`
+        : `HEAD ${String(data.head ?? 'unknown').slice(0, 12)}`;
+      checks.push(check('ok', name, `${relative} (${detail})`));
+    } catch {
+      checks.push(check('warn', name, `${relative} is not valid JSON`));
+    }
+  }
+
+  const errors = checks.filter((entry) => entry.status === 'error').length;
+  const warnings = checks.filter((entry) => entry.status === 'warn').length;
+  return {
+    schema: DOCTOR_SCHEMA,
+    status: errors > 0 ? 'error' : warnings > 0 ? 'warnings' : 'ok',
+    root,
+    checks,
+    errors,
+    warnings,
+    exit_code: errors > 0 ? EXIT.CONFIG : EXIT.OK
+  };
+}
+
+export function formatDoctor(result) {
+  const lines = ['nidarium-verify doctor', ''];
+  for (const entry of result.checks) lines.push(`${entry.status.padEnd(5)} ${entry.name.padEnd(20)} ${entry.detail}`);
+  lines.push('', `Result: ${result.status} (${result.errors} error(s), ${result.warnings} warning(s))`);
+  return `${lines.join('\n')}\n`;
+}

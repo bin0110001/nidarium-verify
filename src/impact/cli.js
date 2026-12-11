@@ -7,15 +7,19 @@ import {verifyEvidenceFile} from './evidence.js';
 import {assertRepositoryRoot} from './git.js';
 import {discoverProject} from './discovery.js';
 import {buildGraph} from './graph.js';
+import {formatInit, initProject} from './init.js';
+import {diagnose, formatDoctor} from './doctor.js';
 import {formatExplain, formatPlan, formatRun} from './report.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative} from './util.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
 Usage:
+  nidarium-verify init [options]
+  nidarium-verify doctor [options]
   nidarium-verify plan [scope] [options]
   nidarium-verify run [scope] [options]
   nidarium-verify explain --file FILE [options]
@@ -35,6 +39,9 @@ Selection and execution:
   --no-report                  do not write evidence
   --format human|json          output format
 
+Setup:
+  --force                      replace an existing configuration (init only)
+
 Evidence:
   --require-delivery           reject incremental or working-tree evidence
 
@@ -46,8 +53,8 @@ Exit codes:
 `;
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence']);
-const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'help', 'version']);
-const COMMANDS = ['plan', 'run', 'explain', 'verify-evidence', 'help', 'version'];
+const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version']);
+const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -92,6 +99,7 @@ export function parseArgs(argv) {
     options.timeout = seconds;
   }
   if (options.workingTree && (options.base || options.incremental)) throw new UsageError('--working-tree cannot be combined with another scope');
+  if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   return {command, options};
 }
 
@@ -134,6 +142,16 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
   }
   const root = path.resolve(cwd, options.root ?? '.');
   try {
+    if (command === 'init') {
+      const result = initProject({root, target: options.config ?? null, force: Boolean(options.force)});
+      print(options.format === 'json' ? {schema: 'nidarium-verify-init/v1', ...result} : formatInit(result), options.format);
+      return EXIT.OK;
+    }
+    if (command === 'doctor') {
+      const result = diagnose({root, configPath: options.config ?? null, env});
+      print(options.format === 'json' ? result : formatDoctor(result), options.format);
+      return result.exit_code;
+    }
     if (command === 'plan') {
       const plan = planVerification({root, configPath: options.config, options, env});
       print(options.format === 'json' ? plan : formatPlan(plan), options.format);
