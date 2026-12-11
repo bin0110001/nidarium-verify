@@ -2,7 +2,7 @@
 
 ## Slice 3: command probe and required TAP entries (0.2.0)
 
-The bounded synchronous command probe and required-test matcher are copied from Nidarium `scripts/verify-local.js` at `dec2e64`. `node scripts/check-command-provenance.js <source-root>` verifies both function bodies against that Git revision. The caller supplies the environment, timeout and optional shell and receives the original Node process result; Verify does not choose prerequisites, retry, redact outputs, execute a full suite automatically or decide a release. `tapProblems` preserves the existing required-test matching and missing/failure/skip reporting. Nidarium retains PostgreSQL fixture cleanup, StrictDoc and Podman policies, orchestration and release authority. Compatibility is through `@nidarium/verify/command-check/v1`; rollback restores the two original helpers and prior package pin together.
+The bounded synchronous command probe and required-test matcher are copied from Nidarium `scripts/verify-local.js` at `dec2e64`. `node shared/scripts/check-command-provenance.js <source-root>` verifies both function bodies against that Git revision. The caller supplies the environment, timeout and optional shell and receives the original Node process result; Verify does not choose prerequisites, retry, redact outputs, execute a full suite automatically or decide a release. `tapProblems` preserves the existing required-test matching and missing/failure/skip reporting. Nidarium retains PostgreSQL fixture cleanup, StrictDoc and Podman policies, orchestration and release authority. Compatibility is through `@nidarium/verify/command-check/v1`; rollback restores the two original helpers and prior package pin together.
 
 - Source repository: Nidarium.
 - Frozen source revision: `8cea5d6f09716850c87401f44365d7bb27512e6d`.
@@ -10,7 +10,7 @@ The bounded synchronous command probe and required-test matcher are copied from 
 ## Slice 1: Node TAP summary parser (EX-B06)
 
 - Source module: `scripts/verify-local.js`, functions `tapCount`, `tapCancelled`, `summarizeNodeSuite`, and `interruption`.
-- Destination module: `src/node-tap-summary.js`.
+- Destination module: `shared/scripts/node-tap-summary.js`.
 - Test source: pure summary/interruption cases from `test/verify-local.test.js`, copied to `test/node-tap-summary.test.js`.
 - External dependencies: none.
 - UID ownership review assigns REQ-QA-008 to Verify and copies its exact proposed statement. The parser covers Node cancellation/timeouts but does not claim the full requirement is implemented or accepted.
@@ -18,7 +18,7 @@ The bounded synchronous command probe and required-test matcher are copied from 
 ## Slice 2: release SBOM and provenance builder
 
 - Source module: `src/release-sbom.js`; source helper `redactLog` in `src/logging.js`.
-- Destination modules: `src/release-sbom.js`, `src/log-redaction.js` (exact helper copy only).
+- Destination modules: `shared/scripts/release-sbom.js`, `shared/scripts/log-redaction.js` (exact helper copy only).
 - Source tests: `test/release-sbom.test.js` (3/3 pass against the frozen source). Destination tests retain the same behavior scenarios using a small synthetic npm lockfile fixture.
 - Runtime dependencies: Node built-ins `crypto`; no external packages. The `redactLog` helper has no dependencies.
 - Coverage: npm lockfile component extraction and SRI hash conversion; container image pin classification; deterministic CycloneDX 1.5 generation; digest verification; URL credential and configured-env secret redaction.
@@ -27,7 +27,7 @@ The bounded synchronous command probe and required-test matcher are copied from 
 
 Nidarium now consumes the local package through compatibility entrypoints and retains operational and release authority. See migration.md for the current rollback boundary; no publication or state transfer has occurred. Source checkout lacks a root LICENSE file, so no license was selected for this unpublished prototype. Do not redistribute or publish until the owner resolves licensing.
 
-UID routing for the quality and artifact candidate sets is recorded in [the ownership review](uid-ownership-review.md), checked against the pinned source with `node scripts/check-requirement-handoff.js D:/Projects/Nidarium`.
+UID routing for the quality and artifact candidate sets is recorded in [the ownership review](uid-ownership-review.md), checked against the pinned source with `node shared/scripts/check-requirement-handoff.js D:/Projects/Nidarium`.
 
 ## Suite output capture
 

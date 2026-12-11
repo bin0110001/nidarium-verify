@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..','..');
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'docs/requirement-ownership.json'),'utf8'));
 const pinned='8cea5d6f09716850c87401f44365d7bb27512e6d';
 const expectedCounts={total:21,quality:11,artifacts:10,verify:2};

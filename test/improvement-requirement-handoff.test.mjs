@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';
-import {buildManifest,buildRoutes} from '../scripts/check-improvement-handoff.mjs';
+import {buildManifest,buildRoutes} from '../shared/scripts/check-improvement-handoff.mjs';
 const configured=process.env.NIDARIUM_SOURCE_DIR,root=path.resolve(configured??'../Nidarium'),sourceAvailable=Boolean(configured)||fs.existsSync(path.join(root,'.git')),record=JSON.parse(fs.readFileSync(new URL('../docs/improvement-requirement-references.json',import.meta.url))),read=pin=>execFileSync('git',['-C',root,'show',pin.revision+':'+pin.path],{encoding:'utf8'}).replace(/\r\n/g,'\n');
 test('pinned requirement handoff preserves source scope and reviewed route',{skip:sourceAvailable?false:'Nidarium source checkout is not available'},()=>{
  const actual=buildManifest(root);assert.deepEqual(actual,record);assert.equal(actual.routes.length,1);assert.ok(actual.routes.every(x=>x.canonicalOwner==='nidarium'&&x.transfer==='pinned-reference'&&x.noFulfillmentClaim));

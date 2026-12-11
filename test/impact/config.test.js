@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {validateConfig, loadConfig} from '../../src/impact/config.js';
-import {parseYaml} from '../../src/impact/yaml.js';
-import {globToRegExp, matchesAny} from '../../src/impact/glob.js';
+import {validateConfig, loadConfig} from '../../shared/scripts/impact/config.js';
+import {parseYaml} from '../../shared/scripts/impact/yaml.js';
+import {globToRegExp, matchesAny} from '../../shared/scripts/impact/glob.js';
 import {makeRepo} from './helpers.js';
 
 test('YAML subset parses the documented configuration shape', () => {

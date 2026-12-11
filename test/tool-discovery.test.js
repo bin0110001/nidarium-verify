@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {findCargo} from '../src/tool-discovery.js';
+import {findCargo} from '../shared/scripts/tool-discovery.js';
 
 test('explicit Cargo wins and uses the original version probe and timeout', () => {
   const calls=[];

@@ -8,9 +8,9 @@ repository before use.
 From a Nidarium checkout with Verify as a sibling checkout:
 
 ```sh
-node ../nidarium-verify/bin/nidarium-verify.js plan --working-tree
-node ../nidarium-verify/bin/nidarium-verify.js run --working-tree
-node ../nidarium-verify/bin/nidarium-verify.js run --base origin/master
+node ../nidarium-verify/shared/scripts/nidarium-verify.js plan --working-tree
+node ../nidarium-verify/shared/scripts/nidarium-verify.js run --working-tree
+node ../nidarium-verify/shared/scripts/nidarium-verify.js run --base origin/master
 ```
 
 The `run` command writes `.nidarium-verify/evidence.json` and

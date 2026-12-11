@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildReleaseSbom, verifySbomDigest, parseContainerImageComponents} from '../src/release-sbom.js';
+import {buildReleaseSbom, verifySbomDigest, parseContainerImageComponents} from '../shared/scripts/release-sbom.js';
 
 const lockfile=JSON.parse(fs.readFileSync(new URL('./fixtures/package-lock.json',import.meta.url),'utf8'));
 

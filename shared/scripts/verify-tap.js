@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Runs only the command explicitly supplied by the operator. No shell or release policy.
 import fs from 'node:fs';
-import {captureSuite, tapProblems} from '../src/command-check.js';
-import {tapProblems as exactTapProblems} from '../src/command-check-v2.js';
-import {summarizeNodeSuite} from '../src/node-tap-summary.js';
+import {captureSuite, tapProblems} from './command-check.js';
+import {tapProblems as exactTapProblems} from './command-check-v2.js';
+import {summarizeNodeSuite} from './node-tap-summary.js';
 
 function usage() {
  throw new Error('Usage: nidarium-verify-tap --log FILE [--timeout MS] [--require TITLE ...] [--require-exact TITLE ...] -- COMMAND [ARG ...]');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {parsePytest} from '../../src/impact/runner.js';
+import {parsePytest} from '../../shared/scripts/impact/runner.js';
 import {config, makeRepo} from './helpers.js';
 
 function pythonPrefix() {

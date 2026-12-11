@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateHandoff} from '../scripts/check-requirement-handoff.js';
+import {validateHandoff} from '../shared/scripts/check-requirement-handoff.js';
 
 test('requirement handoff has no UID loss or duplication and preserves canonical Verify text',()=>{
  const result=validateHandoff();

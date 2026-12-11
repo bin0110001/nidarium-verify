@@ -6,9 +6,9 @@ import {fileURLToPath} from 'node:url';
 
 const revision='dec2e643f37ad1deb383ebf7d1c828de7fc93785';
 const source=path.resolve(process.argv[2]||'../Nidarium');
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..','..');
 const sourceText=execFileSync('git',['-C',source,'show',`${revision}:scripts/verify-local.js`],{encoding:'utf8'}).replace(/\r\n/g,'\n');
-const target=fs.readFileSync(path.join(root,'src/command-check.js'),'utf8').replace(/\r\n/g,'\n');
+const target=fs.readFileSync(path.join(root,'shared/scripts/command-check.js'),'utf8').replace(/\r\n/g,'\n');
 for(const name of ['probe','tapProblems']){
  const original=sourceText.match(new RegExp(`^function ${name}\\([\\s\\S]*?^}`, 'm'))?.[0];
  assert.ok(original,`missing frozen ${name} function`);

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {scanTrackedRepository,scanRepositoryHistory} from '../src/git-scan-v1.js';
+import {scanTrackedRepository,scanRepositoryHistory} from '../shared/scripts/git-scan-v1.js';
 
 test('Git scans preserve tracked, historical, skip and redaction behavior',t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'verify-git-scan-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));

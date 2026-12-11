@@ -9,8 +9,8 @@ import {
   isAncestor,
   rangeChanges,
   workingTreeChanges
-} from '../../src/impact/git.js';
-import {resolveScope} from '../../src/impact/scopes.js';
+} from '../../shared/scripts/impact/git.js';
+import {resolveScope} from '../../shared/scripts/impact/scopes.js';
 import {makeRepo} from './helpers.js';
 
 test('Working-tree scope includes staged, unstaged and untracked files', (t) => {

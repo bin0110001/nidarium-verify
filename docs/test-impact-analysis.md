@@ -21,9 +21,9 @@ dependencies and pytest. No runtime npm dependencies are declared.
 ```sh
 npm ci --offline --ignore-scripts
 npm test
-node bin/nidarium-verify.js version
-node bin/nidarium-verify.js init
-node bin/nidarium-verify.js doctor
+node shared/scripts/nidarium-verify.js version
+node shared/scripts/nidarium-verify.js init
+node shared/scripts/nidarium-verify.js doctor
 ```
 
 In an external repository, copy or install the package, add a configuration and

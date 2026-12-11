@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {scanText, scanImagePins} from '../src/repository-scan.js';
+import {scanText, scanImagePins} from '../shared/scripts/repository-scan.js';
 
 test('pattern scan reports only redacted samples and preserves the long-line cutoff', () => {
   const fake = 'ghp_' + 'x'.repeat(36), found = [];

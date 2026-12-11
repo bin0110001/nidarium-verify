@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runBoundedJsonWorker} from '../src/json-worker-v1.js';
+import {runBoundedJsonWorker} from '../shared/scripts/json-worker-v1.js';
 
 const run=(script,options={})=>runBoundedJsonWorker({args:['-e',script],input:{value:'fixture'},env:{},validate:value=>value?.value==='fixture',timeoutMs:3000,unavailable:()=>new Error('fixture unavailable'),...options});
 test('bounded JSON worker passes input and accepts only the caller-validated result',async()=>{

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarizeNodeSuite, interruption} from '../src/node-tap-summary.js';
+import {summarizeNodeSuite, interruption} from '../shared/scripts/node-tap-summary.js';
 
 const tap = ({tests, pass, fail, cancelled, skipped}, ...entries) => [
   'TAP version 13',

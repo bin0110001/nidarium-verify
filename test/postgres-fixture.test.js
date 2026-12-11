@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {alive,attemptStop,removeFixture,stopCluster,sweepFixtures} from '../src/postgres-fixture.js';
+import {alive,attemptStop,removeFixture,stopCluster,sweepFixtures} from '../shared/scripts/postgres-fixture.js';
 
 test('the sweep removes a fixture whose owner is gone and keeps one whose owner is alive', () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'nidarium-sweep-')), gone = path.join(base, 'nidarium-verify-4242-gone'), live = path.join(base, `nidarium-verify-${process.pid}-live`), other = path.join(base, 'not-a-fixture');
@@ -127,7 +127,7 @@ test('alive tells a running process from one that has exited', () => {
 
 
 test('an externally supplied database remains caller-owned',async()=>{
- const {startDatabase}=await import('../src/postgres-fixture.js');const previous=process.env.NIDARIUM_TEST_DATABASE_URL;process.env.NIDARIUM_TEST_DATABASE_URL='postgresql://fixture.invalid/disposable';
+ const {startDatabase}=await import('../shared/scripts/postgres-fixture.js');const previous=process.env.NIDARIUM_TEST_DATABASE_URL;process.env.NIDARIUM_TEST_DATABASE_URL='postgresql://fixture.invalid/disposable';
  try{assert.deepEqual(await startDatabase({record:()=>{throw Error('must not report owned cluster')}}),{url:'postgresql://fixture.invalid/disposable',owned:false});}
  finally{if(previous===undefined)delete process.env.NIDARIUM_TEST_DATABASE_URL;else process.env.NIDARIUM_TEST_DATABASE_URL=previous;}
 });

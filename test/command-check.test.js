@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import fs from 'node:fs';
-import {probe,tapProblems,captureSuite,spawnLogged,logTail} from '../src/command-check.js';
+import {probe,tapProblems,captureSuite,spawnLogged,logTail} from '../shared/scripts/command-check.js';
 
 test('bounded command probe preserves success, failure, missing executable and timeout outcomes',()=>{
  const ok=probe(process.execPath,['-e',"process.stdout.write('fixture')"]);
@@ -23,7 +23,7 @@ test('required TAP cases report missing, duplicate, failed and skipped results',
 
 test('suite output is visible on disk before the child finishes',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'verify-live-capture-')),file=path.join(dir,'live.tap'),gate=path.join(dir,'gate');
- const moduleUrl=pathToFileURL(path.resolve('src/command-check.js')).href;
+ const moduleUrl=pathToFileURL(path.resolve('shared/scripts/command-check.js')).href;
  const inner=`process.stdout.write('started\\n');setInterval(()=>{if(require('fs').existsSync(${JSON.stringify(gate)}))process.exit(0)},20);setTimeout(()=>process.exit(9),10000)`;
  const program=`import {captureSuite} from ${JSON.stringify(moduleUrl)}; captureSuite(process.execPath,['-e',${JSON.stringify(inner)}],${JSON.stringify(file)});`;
  const child=spawn(process.execPath,['--input-type=module','-e',program],{stdio:'ignore'});

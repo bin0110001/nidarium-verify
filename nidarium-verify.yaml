@@ -8,8 +8,7 @@ components:
   - id: verify
     adapter: node
     source:
-      - src/**
-      - bin/**
+      - shared/**
     tests:
       - test/**/*.test.js
       - test/**/*.test.mjs

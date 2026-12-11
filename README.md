@@ -19,14 +19,14 @@ Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-im
 
 ## Current slices
 
-- `src/impact/` exposes change detection, configuration, dependency graphs, deterministic selection, local execution, evidence and the standalone CLI. See [test impact analysis](docs/test-impact-analysis.md).
+- `shared/scripts/impact/` exposes change detection, configuration, dependency graphs, deterministic selection, local execution, evidence and the standalone CLI. See [test impact analysis](docs/test-impact-analysis.md).
 
-- `src/repository-scan.js` exposes the existing bounded pattern scanner and local image-reference inspector. The caller supplies input text and paths, traverses Git, decides fixture classification and triage, and owns release policy. These patterns have known false positives and omissions; they do not validate credentials or prove an image safe. The transfer preserves source behavior from Nidarium `5e7c074c3327851a4de83807030f6030ab0f8998`, including redacted samples and its 4,000-character line cutoff.
+- `shared/scripts/repository-scan.js` exposes the existing bounded pattern scanner and local image-reference inspector. The caller supplies input text and paths, traverses Git, decides fixture classification and triage, and owns release policy. These patterns have known false positives and omissions; they do not validate credentials or prove an image safe. The transfer preserves source behavior from Nidarium `5e7c074c3327851a4de83807030f6030ab0f8998`, including redacted samples and its 4,000-character line cutoff.
 
-- `src/command-check.js` exports a bounded synchronous command probe and a required-TAP-case checker. The caller owns command selection, secrets, logging, fixture lifecycle and policy; output is returned unsanitized and must be handled accordingly. These helpers are consumed by Nidarium's existing local verifier, not an independent release gate.
+- `shared/scripts/command-check.js` exports a bounded synchronous command probe and a required-TAP-case checker. The caller owns command selection, secrets, logging, fixture lifecycle and policy; output is returned unsanitized and must be handled accordingly. These helpers are consumed by Nidarium's existing local verifier, not an independent release gate.
 
-- `src/node-tap-summary.js` parses Node TAP summaries, detects named per-test timeout/cancellation entries, reconciles cancellation counts and marks incomplete or nonzero runs as failed. Copied from `scripts/verify-local.js` at Nidarium source revision `8cea5d6f09716850c87401f44365d7bb27512e6d`.
-- `src/release-sbom.js` builds a deterministic CycloneDX 1.5 software bill of materials and provenance from an npm v2/v3 lockfile and container references, flags unpinned dependencies, and verifies the canonical digest. Copied from `src/release-sbom.js` at the same revision. It includes an exact local copy of the source `redactLog` helper needed to prevent credentials in provenance output.
+- `shared/scripts/node-tap-summary.js` parses Node TAP summaries, detects named per-test timeout/cancellation entries, reconciles cancellation counts and marks incomplete or nonzero runs as failed. Copied from `scripts/verify-local.js` at Nidarium source revision `8cea5d6f09716850c87401f44365d7bb27512e6d`.
+- `shared/scripts/release-sbom.js` builds a deterministic CycloneDX 1.5 software bill of materials and provenance from an npm v2/v3 lockfile and container references, flags unpinned dependencies, and verifies the canonical digest. Copied from `shared/scripts/release-sbom.js` at the same revision. It includes an exact local copy of the source `redactLog` helper needed to prevent credentials in provenance output.
 
 Run `npm test` with Node 22 or newer. Tests use a small synthetic lockfile fixture. Source-focused SBOM tests pass 3/3; destination tests cover the copied parser and SBOM behavior.
 

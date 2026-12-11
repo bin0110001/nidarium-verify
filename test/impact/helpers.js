@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const CLI = fileURLToPath(new URL('../../bin/nidarium-verify.js', import.meta.url));
+export const CLI = fileURLToPath(new URL('../../shared/scripts/nidarium-verify.js', import.meta.url));
 
 export function makeRepo(t, files = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-impact-'));

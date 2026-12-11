@@ -6,7 +6,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const cli=fileURLToPath(new URL('../bin/verify-tap.js',import.meta.url));
+const cli=fileURLToPath(new URL('../shared/scripts/verify-tap.js',import.meta.url));
 const tap=(status='ok',suffix='')=>`${status} 1 - fixture${suffix}\n1..1\n# tests 1\n# suites 0\n# pass ${status==='ok'?1:0}\n# fail ${status==='ok'?0:1}\n# cancelled 0\n# skipped ${suffix?1:0}\n`;
 test('standalone TAP command captures checks and refuses missing, skipped or failed evidence',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'verify-cli-'));
