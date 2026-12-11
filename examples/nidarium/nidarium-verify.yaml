@@ -7,7 +7,6 @@ version: 1
 # Unknown paths expand to the full Node suite.
 selection:
   default_mode: affected
-  unknown_impact: full
   granularity: test_file
 
 execution:

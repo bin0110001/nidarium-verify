@@ -1,4 +1,4 @@
-# Verification evidence and trusted status
+# Verification evidence
 
 ## What evidence contains
 
@@ -13,8 +13,7 @@
 - changed files, selected tests, reasons, fallbacks, notes and counts;
 - per-component execution: adapter, command summary, runs, exit codes, counts,
   duration and bounded redacted output;
-- Node, Git, Python, platform, architecture and OS identity;
-- an authority note and an optional HMAC-SHA256 signature.
+- Node, Git, Python, platform, architecture and OS identity.
 
 The content digest covers `HEAD`, the tree object and the hash of every tracked
 file that differs from `HEAD` plus every untracked file, excluding
@@ -31,46 +30,15 @@ nidarium-verify verify-evidence \
 ```
 
 Exit code 6 means invalid or stale evidence. Add `--require-delivery` to reject
-working-tree and incremental evidence. Add `--require-trusted` with
-`--signing-key-env NAME` to require a valid signature.
+working-tree and incremental evidence.
 
-## Signing and the trust boundary
+## Status publication
 
-An HMAC key signs the canonical evidence object:
-
-```sh
-NIDARIUM_VERIFY_EVIDENCE_KEY=... nidarium-verify run \
-  --working-tree --signing-key-env NIDARIUM_VERIFY_EVIDENCE_KEY
-```
-
-The key belongs to the authorized verification boundary, such as a protected
-factory worker or a trusted CI job. A coding agent that edits the repository
-must not hold that key or claim a required check passed. Unsigned evidence is
-useful for the author and for diagnostics; it is not authority.
-
-## GitHub status reporting
-
-```sh
-nidarium-verify report-github \
-  --evidence .nidarium-verify/evidence.json \
-  --repository OWNER/REPO \
-  --sha <tested-commit> \
-  --signing-key-env NIDARIUM_VERIFY_EVIDENCE_KEY \
-  --context nidarium-verify
-```
-
-The command:
-
-1. verifies the evidence and its content digest;
-2. requires a valid signature before reporting a passing status;
-3. builds `{state, context, description}` from the evidence;
-4. posts a commit status to the GitHub API with `GITHUB_TOKEN` (or the
-   configured token variable).
-
-Use `--dry-run` to print the payload without sending it. The reporter does not
-disable branch protection or replace existing checks. The old required checks
-stay until a pilot demonstrates parity and the owner approves the protection
-change.
+The MVP does not sign evidence and does not report a GitHub status. A local run
+is evidence for its author, not authority for a required check. The consumer
+reports its own check from the evidence it accepts; publishing a status and
+replacing a required check remain work for the consumer and for a later pilot.
+Never present local evidence as proof that a required check passed.
 
 ## Retention and limits
 

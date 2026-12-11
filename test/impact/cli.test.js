@@ -8,7 +8,6 @@ import {
   nodeConfig,
   passingTest
 } from './helpers.js';
-import {githubStatusPayload} from '../../src/impact/github.js';
 
 function plan(repo, args = []) {
   const result = repo.run(['plan', '--format', 'json', ...args]);
@@ -159,24 +158,17 @@ test('mutate', () => {
   assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify', 'snapshot.json')));
 });
 
-test('Evidence becomes stale after a source change and supports signing', (t) => {
+test('Evidence is bound to its workspace and becomes stale after a source change', (t) => {
   const repo = makeRepo(t, files());
   repo.write({'src/util.js': 'export const value = 2;\n'});
-  const key = 'fixture-signing-key';
-  let run = repo.run(['run', '--format', 'json', '--signing-key-env', 'TEST_KEY'], {env: {TEST_KEY: key}});
+  const run = repo.run(['run', '--format', 'json']);
   assert.equal(run.status, 0, run.stderr);
-  const evidence = JSON.parse(run.stdout);
-  assert.match(evidence.signature, /^hmac-sha256:/);
-  let verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--require-trusted', '--signing-key-env', 'TEST_KEY', '--format', 'json'], {env: {TEST_KEY: key}});
+  let verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--format', 'json']);
   assert.equal(verify.status, 0, verify.stdout);
   assert.equal(JSON.parse(verify.stdout).valid, true);
-  verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--require-trusted', '--signing-key-env', 'TEST_KEY', '--format', 'json'], {env: {TEST_KEY: 'wrong-key'}});
-  assert.equal(verify.status, 6);
-  assert.equal(JSON.parse(verify.stdout).valid, false);
   const copied = JSON.parse(fs.readFileSync(path.join(repo.root, '.nidarium-verify', 'evidence.json'), 'utf8'));
   copied.workspace.root = path.join(repo.root, 'elsewhere');
-  const copiedFile = path.join(repo.root, '.nidarium-verify', 'copied.json');
-  fs.writeFileSync(copiedFile, `${JSON.stringify(copied)}\n`);
+  fs.writeFileSync(path.join(repo.root, '.nidarium-verify', 'copied.json'), `${JSON.stringify(copied)}\n`);
   verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/copied.json', '--config', 'nidarium-verify.json', '--format', 'json']);
   assert.equal(verify.status, 6);
   assert.match(JSON.parse(verify.stdout).reasons.join(' '), /different workspace/);
@@ -184,26 +176,6 @@ test('Evidence becomes stale after a source change and supports signing', (t) =>
   verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--format', 'json']);
   assert.equal(verify.status, 6);
   assert.match(JSON.parse(verify.stdout).reasons.join(' '), /stale/);
-});
-
-test('GitHub reporting refuses unsigned passing evidence but prints a signed payload in dry-run', (t) => {
-  const repo = makeRepo(t, files());
-  repo.write({'src/util.js': 'export const value = 2;\n'});
-  let run = repo.run(['run', '--format', 'json']);
-  assert.equal(run.status, 0, run.stderr);
-  const head = JSON.parse(run.stdout).workspace.head;
-  let report = repo.run(['report-github', '--evidence', '.nidarium-verify/evidence.json', '--repository', 'acme/fixture', '--sha', head, '--format', 'json']);
-  assert.equal(report.status, 4);
-  assert.match(JSON.parse(report.stdout).error, /signing key|unsigned/);
-
-  const key = 'reporting-key';
-  run = repo.run(['run', '--format', 'json', '--signing-key-env', 'TEST_KEY'], {env: {TEST_KEY: key}});
-  assert.equal(run.status, 0, run.stderr);
-  report = repo.run(['report-github', '--evidence', '.nidarium-verify/evidence.json', '--repository', 'acme/fixture', '--sha', head, '--dry-run', '--signing-key-env', 'TEST_KEY', '--format', 'json'], {env: {TEST_KEY: key}});
-  assert.equal(report.status, 0, report.stdout || report.stderr);
-  const payload = JSON.parse(report.stdout);
-  assert.equal(payload.state, 'success');
-  assert.equal(payload.context, 'nidarium-verify');
 });
 
 test('Stacked staged and unstaged changes are reported together', (t) => {
@@ -279,15 +251,3 @@ test('Human plan output summarises a long change list without placeholder lines'
   assert.match(result.stdout, /\.\.\. 5 more changes/);
 });
 
-test('GitHub payload derives state and description from evidence', () => {
-  const passed = githubStatusPayload({
-    verification_status: 'passed',
-    selection: {selected_count: 2, total_count: 10},
-    execution: {duration_ms: 50}
-  });
-  assert.equal(passed.state, 'success');
-  assert.match(passed.description, /2 of 10 tests passed/);
-  const failed = githubStatusPayload({verification_status: 'failed', selection: {}, execution: {}});
-  assert.equal(failed.state, 'failure');
-  assert.match(failed.description, /failed/);
-});

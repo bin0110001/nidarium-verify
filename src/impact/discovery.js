@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {ConfigError, GitError} from './errors.js';
 import {globPrefix, matchesAny} from './glob.js';
-import {isFixturePath, normalizeRelative, sortedUnique} from './util.js';
+import {normalizeRelative, sortedUnique} from './util.js';
 
 export function listRepositoryFiles(root) {
   let output;
@@ -30,94 +30,46 @@ function underPrefix(file, prefix) {
 export function discoverProject(root, config) {
   const files = listRepositoryFiles(root);
   const fileSet = new Set(files);
-  const tests = new Map();
+  const testById = new Map();
   const components = [];
-  const testOwners = new Map();
 
   for (const component of config.components) {
-    const componentTests = files.filter((file) => matchesAny(file, component.tests));
-    for (const file of componentTests) {
-      const owner = testOwners.get(file);
+    const testFiles = files.filter((file) => matchesAny(file, component.tests));
+    for (const file of testFiles) {
+      const owner = testById.get(file);
       if (owner && owner !== component.id) {
         throw new ConfigError(`Test ${file} is claimed by both component ${owner} and ${component.id}`);
       }
-      testOwners.set(file, component.id);
-      tests.set(file, component.id);
+      testById.set(file, component.id);
     }
     components.push({
       ...component,
       sourceFiles: files.filter((file) => matchesAny(file, component.source)),
-      testFiles: componentTests,
-      fixtureFiles: []
+      testFiles
     });
   }
 
-  const testPrefixes = config.components.flatMap((component) => component.tests.map(globPrefix)).filter(Boolean);
-  const sourcePrefixes = config.components.flatMap((component) => component.source.map(globPrefix)).filter(Boolean);
-  const allTestPaths = new Set(tests.keys());
-  const allSourcePaths = new Set(components.flatMap((component) => component.sourceFiles));
-
-  for (const component of components) {
-    const ownPrefixes = component.tests.map(globPrefix).filter(Boolean);
-    const fixtures = files.filter((file) => {
-      if (allTestPaths.has(file) || allSourcePaths.has(file)) return false;
-      if (matchesAny(file, component.fixtures)) return true;
-      if (matchesAny(file, config.fixtures)) return true;
-      if (!isFixturePath(file) && !ownPrefixes.some((prefix) => underPrefix(file, prefix))) return false;
-      return ownPrefixes.some((prefix) => underPrefix(file, prefix));
-    });
-    component.fixtureFiles = fixtures;
-  }
-
-  // Files under a test directory are fixtures or helpers even without a
-  // "fixtures" segment. They may affect tests, so they are graph nodes.
-  const inferredFixtures = files.filter((file) => {
-    if (allTestPaths.has(file) || allSourcePaths.has(file)) return false;
-    return testPrefixes.some((prefix) => prefix && underPrefix(file, prefix))
-      || sourcePrefixes.some((prefix) => prefix && underPrefix(file, `${prefix}/test`));
-  });
-  const globalFixtures = sortedUnique([
-    ...config.fixtures.flatMap((pattern) => files.filter((file) => matchesAny(file, [pattern]))),
-    ...inferredFixtures
-  ]);
-
-  const sourceOwners = new Map();
-  for (const component of components) {
-    for (const file of component.sourceFiles) {
-      if (!sourceOwners.has(file)) sourceOwners.set(file, []);
-      sourceOwners.get(file).push(component.id);
-    }
-  }
-
-  const fixtureOwners = new Map();
-  for (const component of components) {
-    for (const file of component.fixtureFiles) {
-      if (!fixtureOwners.has(file)) fixtureOwners.set(file, []);
-      fixtureOwners.get(file).push(component.id);
-    }
-  }
+  const testPaths = new Set(testById.keys());
+  const sourcePaths = new Set(components.flatMap((component) => component.sourceFiles));
+  const testPrefixes = [...new Set(components.flatMap((component) => component.tests.map(globPrefix)))].filter(Boolean);
+  // A file under a test directory is a fixture or helper even without a
+  // "fixtures" segment. It can affect tests, so it is a graph node.
+  const fixtures = new Set(files.filter((file) => {
+    if (testPaths.has(file) || sourcePaths.has(file)) return false;
+    if (matchesAny(file, config.fixtures)) return true;
+    if (components.some((component) => matchesAny(file, component.fixtures))) return true;
+    return testPrefixes.some((prefix) => underPrefix(file, prefix));
+  }));
 
   return {
-    files,
     fileSet,
-    tests: [...tests.entries()].map(([file, component]) => ({path: file, component})).sort((left, right) => left.path.localeCompare(right.path, 'en')),
-    testById: tests,
+    tests: [...testById.entries()]
+      .map(([file, component]) => ({path: file, component}))
+      .sort((left, right) => left.path.localeCompare(right.path, 'en')),
+    testById,
     components,
-    testOwners,
-    sourceOwners,
-    fixtureOwners,
-    fixtures: new Set(globalFixtures),
-    allTestPaths,
-    allSourcePaths
+    fixtures
   };
-}
-
-export function componentTests(discovery, componentId) {
-  return discovery.tests.filter((test) => test.component === componentId).map((test) => test.path);
-}
-
-export function componentForTest(discovery, file) {
-  return discovery.testById.get(file) ?? null;
 }
 
 export function componentsMatchingTestGlob(discovery, file) {

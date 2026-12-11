@@ -30,7 +30,7 @@ and no external service.
    the scope is unexpected.
 4. Run the selected tests: `nidarium-verify run --working-tree`.
 5. Repair failures. Do not delete a selected test, weaken a glob, change
-   `unknown_impact`, or mark evidence stale to obtain a pass.
+   the selection configuration, or edit evidence to obtain a pass.
 6. Recalculate impact after every repair: repeat `plan` and `run`.
 7. Before completion, run delivery-scope validation:
    `nidarium-verify run --base origin/main` (or the repository's target branch).

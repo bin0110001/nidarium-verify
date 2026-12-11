@@ -1,8 +1,8 @@
 # Replacing routine GitHub Actions test execution
 
 Status: **proposed migration; no required check is disabled.** The MVP provides
-selection, local execution, evidence and a signed status reporter. It has not
-replaced a hosted check for any repository.
+selection, local execution and evidence. It does not publish a status. It has
+not replaced a hosted check for any repository.
 
 ## Current inventory
 
@@ -45,11 +45,12 @@ also asserts that specific live tests ran and did not skip.
    dependency, documentation and configuration changes, compare affected and
    full outcomes. Record false negatives first. Known missed affected failures
    block migration.
-4. **Authorized producer.** Run verification in a protected worker or CI job
-   with the signing key. Store evidence and bind it to the tested commit and
-   content digest. The authoring agent does not produce the required status.
-5. **Report the status.** Use `report-github` with the trusted key and the
-   tested SHA. Observe the new context alongside the existing checks.
+4. **Authorized producer.** Run verification in a protected worker or CI job.
+   Store evidence and bind it to the tested commit and content digest. The
+   authoring agent does not produce the required status.
+5. **Report the status.** Publish the check from the authorized job, not from
+   the authoring agent, and bind it to the tested SHA. Observe the new context
+   alongside the existing checks.
 6. **Protect and migrate.** After owner approval, make the new context required
    and remove the old test job only when the replacement is demonstrated. Keep
    unrelated release, publishing, deployment and security workflows.

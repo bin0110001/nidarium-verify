@@ -4,7 +4,7 @@ import {ImpactError} from './errors.js';
 import {addChangedPathsToDiscovery, discoverProject} from './discovery.js';
 import {buildEvidence, writeEvidence} from './evidence.js';
 import {assertRepositoryRoot, contentDigest} from './git.js';
-import {buildBaselineGraph, buildGraph} from './graph.js';
+import {buildGraph} from './graph.js';
 import {runSelection} from './runner.js';
 import {resolveScope} from './scopes.js';
 import {selectTests} from './selector.js';
@@ -39,12 +39,8 @@ export function planVerification({root, configPath = null, options = {}, env = p
   const discovery = discoverProject(root, config);
   addChangedPathsToDiscovery(discovery, scope.changes);
   const graph = buildGraph({root, discovery, config, env});
-  const needsBaseline = scope.changes.some((change) => change.status === 'D' || change.status === 'R');
-  const baseline = needsBaseline
-    ? buildBaselineGraph({root, revision: scope.baseRevision, discovery, config, env})
-    : null;
   const mode = options.mode ?? config.selection.default_mode;
-  const selection = selectTests({config, discovery, graph, baseline, changes: scope.changes, mode});
+  const selection = selectTests({config, discovery, graph, changes: scope.changes, mode});
   return {
     schema: PLAN_SCHEMA,
     command: 'plan',
@@ -78,9 +74,8 @@ export function planVerification({root, configPath = null, options = {}, env = p
     },
     graph: {
       python: graph.python,
-      baseline: baseline ? {revision: baseline.revision, truncated: baseline.truncated, python: baseline.python} : null,
       dynamic_files: [...graph.dynamic].sort((left, right) => left.localeCompare(right, 'en')),
-      unresolved_imports: [...graph.unresolved.keys()].sort((left, right) => left.localeCompare(right, 'en'))
+      unresolved_imports: [...graph.unresolved].sort((left, right) => left.localeCompare(right, 'en'))
     }
   };
 }
@@ -91,16 +86,11 @@ export function runVerification({
   options = {},
   env = process.env,
   report = null,
-  noReport = false,
-  signingKey = null
+  noReport = false
 }) {
-  let plan = planVerification({root, configPath, options, env});
-  let digestBefore = contentDigest(root);
-  if (plan.workspace?.content_digest !== digestBefore.digest) {
-    plan = planVerification({root, configPath, options, env});
-    digestBefore = contentDigest(root);
-  }
-  if (plan.workspace?.content_digest !== digestBefore.digest) {
+  const plan = planVerification({root, configPath, options, env});
+  const digestBefore = contentDigest(root);
+  if (plan.workspace.content_digest !== digestBefore.digest) {
     throw new ImpactError('The workspace changed while impact analysis was being planned; retry when it is stable', EXIT.STALE);
   }
   const config = loadConfig(root, configPath);
@@ -116,8 +106,7 @@ export function runVerification({
     config,
     digestBefore,
     digestAfter,
-    toolchain: toolchainIdentity({root, config, env}),
-    signingKey
+    toolchain: toolchainIdentity({root, config, env})
   });
   let evidenceFile = null;
   if (!noReport) {

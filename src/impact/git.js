@@ -119,38 +119,23 @@ export function mergeChanges(...lists) {
 
 export function workingTreeChanges(root) {
   headCommit(root);
-  const staged = diffNameStatus(root, '--cached');
-  const unstaged = diffUnstaged(root);
-  return {
-    changes: mergeChanges(staged, unstaged, untracked(root)).filter((change) => !isStatePath(change.path)),
-    staged: staged.filter((change) => !isStatePath(change.path)),
-    unstaged: unstaged.filter((change) => !isStatePath(change.path))
-  };
+  return mergeChanges(diffNameStatus(root, '--cached'), diffUnstaged(root), untracked(root))
+    .filter((change) => !isStatePath(change.path));
 }
 
 export function rangeChanges(root, from, to) {
-  const fromCommit = resolveRef(root, from);
-  const toCommit = resolveRef(root, to);
-  return {
-    changes: mergeChanges(diffNameStatus(root, fromCommit, toCommit)),
-    from: fromCommit,
-    to: toCommit
-  };
+  return mergeChanges(diffNameStatus(root, resolveRef(root, from), resolveRef(root, to)));
 }
 
 export function deliveryChanges(root, base) {
   const head = headCommit(root);
   const baseCommit = resolveRef(root, base);
   const merge = mergeBase(root, baseCommit, head);
-  const committed = diffNameStatus(root, merge, head);
-  const worktree = workingTreeChanges(root);
   return {
-    changes: mergeChanges(committed, worktree.changes),
+    changes: mergeChanges(diffNameStatus(root, merge, head), workingTreeChanges(root)),
     base: baseCommit,
     mergeBase: merge,
-    head,
-    staged: worktree.staged,
-    unstaged: worktree.unstaged
+    head
   };
 }
 
@@ -179,21 +164,6 @@ export function contentDigest(root) {
   const fileHashes = Object.fromEntries(files.map((file) => [file, fileHash(path.join(root, file))]));
   const lines = [`head ${head}`, `tree ${tree}`, ...files.map((file) => `${file} ${fileHashes[file]}`)];
   return {digest: `sha256:${sha256(lines.join('\n'))}`, head, files, file_hashes: fileHashes};
-}
-
-export function listFilesAt(root, revision) {
-  return String(runGit(root, ['ls-tree', '-r', '--name-only', '-z', revision]))
-    .split('\0')
-    .filter(Boolean)
-    .map(normalizeRelative);
-}
-
-export function readFileAt(root, revision, file) {
-  try {
-    return runGit(root, ['show', `${revision}:${file}`], {buffer: true, maxBuffer: 32 * 1024 * 1024});
-  } catch {
-    return null;
-  }
 }
 
 export function gitVersion(root) {

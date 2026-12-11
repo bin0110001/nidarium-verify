@@ -31,13 +31,12 @@ const RULE_ORDER = [
 ];
 
 function reasonKey(reason) {
-  return `${reason.rule}\0${reason.detail}\0${(reason.via ?? []).join('>')}`;
+  return `${reason.rule}\0${reason.detail}`;
 }
 
 class Selection {
-  constructor(discovery, config) {
+  constructor(discovery) {
     this.discovery = discovery;
-    this.config = config;
     this.tests = new Map();
     this.fallbacks = [];
     this.notes = [];
@@ -45,10 +44,10 @@ class Selection {
     this.noteKeys = new Set();
   }
 
-  add(testPath, rule, detail, via = []) {
+  add(testPath, rule, detail) {
     const component = this.discovery.testById.get(testPath);
     if (!component) return false;
-    const reason = {rule, detail, via};
+    const reason = {rule, detail};
     const existing = this.tests.get(testPath);
     if (!existing) {
       this.tests.set(testPath, {path: testPath, component, reasons: [reason]});
@@ -64,23 +63,15 @@ class Selection {
     this.notes.push(message);
   }
 
-  fallback(componentId, rule, detail, via = []) {
+  fallback(componentId, rule, detail) {
     const component = componentId ? this.discovery.components.find((entry) => entry.id === componentId) : null;
     const tests = component ? [...component.testFiles] : this.discovery.tests.map((test) => test.path);
-    if (tests.length === 0) {
-      this.note(`Fallback ${rule} found no tests for ${componentId ?? 'the repository'}`);
-    }
-    for (const test of tests) this.add(test, rule, detail, via);
+    if (tests.length === 0) this.note(`Fallback ${rule} found no tests for ${componentId ?? 'the repository'}`);
+    for (const test of tests) this.add(test, rule, detail);
     const key = `${rule}\0${componentId ?? '*'}\0${detail}`;
     if (this.fallbackKeys.has(key)) return;
     this.fallbackKeys.add(key);
-    this.fallbacks.push({
-      rule,
-      component: componentId ?? null,
-      detail,
-      tests: tests.length,
-      via
-    });
+    this.fallbacks.push({rule, component: componentId ?? null, detail, tests: tests.length});
   }
 
   addComponentTests(componentId, rule, detail) {
@@ -95,11 +86,12 @@ class Selection {
         ...entry,
         reasons: [...entry.reasons].sort((left, right) => {
           const order = RULE_ORDER.indexOf(left.rule) - RULE_ORDER.indexOf(right.rule);
-          return order !== 0 ? order : `${left.detail}\0${(left.via ?? []).join('>')}`.localeCompare(`${right.detail}\0${(right.via ?? []).join('>')}`, 'en');
+          return order !== 0 ? order : left.detail.localeCompare(right.detail, 'en');
         })
       }))
       .sort((left, right) => left.path.localeCompare(right.path, 'en'));
-    const fallbacks = [...this.fallbacks].sort((left, right) => `${left.rule}\0${left.component ?? ''}`.localeCompare(`${right.rule}\0${right.component ?? ''}`, 'en'));
+    const fallbacks = [...this.fallbacks]
+      .sort((left, right) => `${left.rule}\0${left.component ?? ''}`.localeCompare(`${right.rule}\0${right.component ?? ''}`, 'en'));
     const total = this.discovery.tests.length;
     return {
       mode: extra.mode ?? 'affected',
@@ -137,42 +129,36 @@ function namingCandidates(file, component, discovery) {
   return [...candidates].filter((candidate) => discovery.testById.get(candidate) === component.id);
 }
 
-function fixtureOwnersFor(file, discovery) {
-  const owners = new Set(discovery.fixtureOwners.get(file) ?? []);
-  for (const component of discovery.components) {
-    if (component.testFiles.some((test) => test.startsWith(`${path.posix.dirname(file)}/`))) owners.add(component.id);
-  }
-  return [...owners].sort((left, right) => left.localeCompare(right, 'en'));
+function fixtureOwners(file, discovery) {
+  const directory = path.posix.dirname(file);
+  return discovery.components
+    .filter((component) => component.testFiles.some((test) => test.startsWith(`${directory}/`)))
+    .map((component) => component.id);
 }
 
 function coveredByMapping(file, config) {
   return config.mappings.filter((mapping) => matchesAny(file, mapping.changed));
 }
 
-function validateMappingTargets(config, discovery) {
-  const allTests = new Set(discovery.testById.keys());
+function validateTargets(config, discovery) {
+  const tests = [...discovery.testById.keys()];
   for (const [index, mapping] of config.mappings.entries()) {
     for (const pattern of mapping.include) {
-      const matched = [...allTests].filter((test) => matchesAny(test, [pattern]));
-      if (matched.length === 0) {
+      if (!tests.some((test) => matchesAny(test, [pattern]))) {
         throw new ConfigError(`mappings[${index}].include pattern "${pattern}" matches no discovered test`);
       }
     }
   }
-}
-
-function validateSmoke(config, discovery) {
   for (const pattern of config.selection.mandatory_smoke) {
-    if (![...discovery.testById.keys()].some((test) => matchesAny(test, [pattern]))) {
+    if (!tests.some((test) => matchesAny(test, [pattern]))) {
       throw new ConfigError(`selection.mandatory_smoke pattern "${pattern}" matches no discovered test`);
     }
   }
 }
 
-export function selectTests({config, discovery, graph, baseline = null, changes, mode = 'affected'}) {
-  validateMappingTargets(config, discovery);
-  validateSmoke(config, discovery);
-  const selection = new Selection(discovery, config);
+export function selectTests({config, discovery, graph, changes, mode = 'affected'}) {
+  validateTargets(config, discovery);
+  const selection = new Selection(discovery);
   const allTests = () => discovery.tests.map((test) => test.path);
 
   if (mode === 'full') {
@@ -213,44 +199,20 @@ export function selectTests({config, discovery, graph, baseline = null, changes,
     });
   }
 
-  for (const change of changes.sort((left, right) => left.path.localeCompare(right.path, 'en'))) {
+  for (const change of [...changes].sort((left, right) => left.path.localeCompare(right.path, 'en'))) {
     const file = change.path;
     const oldPath = change.oldPath ?? null;
-    const sourceOwners = [...new Set([
-      ...(discovery.sourceOwners.get(file) ?? []),
-      ...componentsMatchingSourceGlob(discovery, file)
-    ])];
-    const oldSourceOwners = oldPath ? [...new Set([
-      ...(discovery.sourceOwners.get(oldPath) ?? []),
-      ...componentsMatchingSourceGlob(discovery, oldPath)
-    ])] : [];
-    const testOwners = [...new Set([
-      ...(discovery.testById.get(file) ? [discovery.testById.get(file)] : []),
-      ...componentsMatchingTestGlob(discovery, file)
-    ])];
-    const oldTestOwners = oldPath ? [...new Set([
-      ...(discovery.testById.get(oldPath) ? [discovery.testById.get(oldPath)] : []),
-      ...componentsMatchingTestGlob(discovery, oldPath)
-    ])] : [];
-    const isTest = testOwners.length > 0;
+    const sourceOwners = componentsMatchingSourceGlob(discovery, file);
+    const oldSourceOwners = oldPath ? componentsMatchingSourceGlob(discovery, oldPath) : [];
+    const isTest = componentsMatchingTestGlob(discovery, file).length > 0;
     const fixture = discovery.fixtures.has(file) || isFixturePath(file);
     const documentation = isDocumentationPath(file) && !isExecutableSourcePath(file);
-    const mappings = coveredByMapping(file, config);
-    let mappingSelected = 0;
-
-    for (const mapping of mappings) {
-      for (const pattern of mapping.include) {
-        for (const test of discovery.testById.keys()) {
-          if (!matchesAny(test, [pattern])) continue;
-          if (mapping.exclude.length > 0 && matchesAny(test, mapping.exclude)) continue;
-          if (selection.add(test, 'explicit-mapping', `${file} matches ${mapping.changed.join(', ')}`)) mappingSelected += 1;
-        }
-      }
-    }
+    const owners = [...new Set([...sourceOwners, ...oldSourceOwners])];
+    const mappingSelected = applyMappings({file, config, discovery, selection});
 
     if (isTest) {
       if (change.status === 'D' || (change.status === 'R' && !discovery.testById.has(file))) {
-        for (const componentId of [...new Set([...testOwners, ...oldTestOwners])]) {
+        for (const componentId of new Set([...componentsMatchingTestGlob(discovery, file), ...(oldPath ? componentsMatchingTestGlob(discovery, oldPath) : [])])) {
           selection.fallback(componentId, 'fallback-deleted-test', `${oldPath ?? file} was deleted or renamed`);
         }
       } else {
@@ -258,78 +220,67 @@ export function selectTests({config, discovery, graph, baseline = null, changes,
       }
     }
 
-    for (const componentId of [...new Set([...sourceOwners, ...oldSourceOwners])]) {
+    let triggered = false;
+    for (const componentId of owners) {
       const component = discovery.components.find((entry) => entry.id === componentId);
-      if (!component) continue;
       for (const pattern of component.triggers) {
-        if (matchesAny(file, [pattern])) {
-          selection.addComponentTests(componentId, 'component-trigger', `${file} matches component trigger ${pattern}`);
-          mappingSelected += 1;
-        }
+        if (!matchesAny(file, [pattern])) continue;
+        selection.addComponentTests(componentId, 'component-trigger', `${file} matches component trigger ${pattern}`);
+        triggered = true;
       }
-      let dependencyHits = 0;
-      const reachable = isTest ? new Map() : reverseClosure(graph, [oldPath, file].filter(Boolean), {
-        baseline,
-        oldPaths: new Map(oldPath ? [[oldPath, oldPath]] : [])
-      });
-      if (!isTest) {
-        for (const [candidate, hit] of reachable) {
-          if (!discovery.testById.has(candidate)) continue;
-          dependencyHits += 1;
-          selection.add(
-            candidate,
-            hit.distance === 1 ? 'direct-dependency' : 'transitive-dependency',
-            `${file} affects ${candidate}`,
-            hit.chain
-          );
-        }
+    }
+
+    if (owners.length > 0 && !isTest) {
+      const reachable = reverseClosure(graph, [oldPath, file].filter(Boolean));
+      for (const [candidate, distance] of reachable) {
+        if (!discovery.testById.has(candidate)) continue;
+        selection.add(
+          candidate,
+          distance === 1 ? 'direct-dependency' : 'transitive-dependency',
+          `${file} affects ${candidate}`
+        );
+      }
+      const dependentHits = [...reachable.keys()].filter((candidate) => discovery.testById.has(candidate)).length;
+      for (const componentId of owners) {
+        const component = discovery.components.find((entry) => entry.id === componentId);
         for (const candidate of namingCandidates(file, component, discovery)) {
           selection.add(candidate, 'naming-convention', `${file} has a matching test name`);
         }
       }
-      const uncertainDependency = graph.dynamic.has(file) || graph.parseErrors?.has(file) || graph.unresolved?.has(file) ||
-        [...reachable.keys()].some((candidate) => discovery.testById.has(candidate) &&
-          (graph.dynamic.has(candidate) || graph.parseErrors?.has(candidate) || graph.unresolved?.has(candidate)));
-      if (uncertainDependency && !isTest) {
-        selection.fallback(componentId, 'fallback-unknown-dependency', `${file} or a selected test has dynamic or unresolved dependencies`);
-      } else if ((change.status === 'D' || (change.status === 'R' && oldPath)) && !isTest) {
-        selection.fallback(componentId, 'fallback-deleted-source', `${oldPath ?? file} was deleted or renamed`);
-      } else if (dependencyHits === 0 && mappingSelected === 0 && !isTest) {
-        selection.fallback(componentId, 'fallback-no-dependents', `${file} has no discoverable test dependents`);
+      const uncertain = graph.dynamic.has(file) || graph.unresolved.has(file) ||
+        [...reachable.keys()].some((candidate) => discovery.testById.has(candidate) && (graph.dynamic.has(candidate) || graph.unresolved.has(candidate)));
+      for (const componentId of owners) {
+        if (uncertain) {
+          selection.fallback(componentId, 'fallback-unknown-dependency', `${file} or a selected test has dynamic or unresolved dependencies`);
+        } else if (change.status === 'D' || change.status === 'R') {
+          selection.fallback(componentId, 'fallback-deleted-source', `${oldPath ?? file} was deleted or renamed`);
+        } else if (dependentHits === 0 && mappingSelected === 0 && !triggered) {
+          selection.fallback(componentId, 'fallback-no-dependents', `${file} has no discoverable test dependents`);
+        }
       }
     }
 
     if (fixture) {
-      const fixtureOwners = fixtureOwnersFor(file, discovery);
       const before = selection.tests.size;
-      const reachable = reverseClosure(graph, [file], {baseline});
-      for (const [candidate] of reachable) {
+      for (const [candidate] of reverseClosure(graph, [file])) {
         if (discovery.testById.has(candidate)) selection.add(candidate, 'direct-dependency', `${file} is a shared fixture`);
       }
       if (selection.tests.size === before && mappingSelected === 0) {
-        if (fixtureOwners.length === 0) {
+        const fixtureOwnerIds = fixtureOwners(file, discovery);
+        if (fixtureOwnerIds.length === 0) {
           selection.fallback(null, 'fallback-shared-fixture', `${file} is a fixture with no owning component`);
         } else {
-          for (const owner of fixtureOwners) selection.fallback(owner, 'fallback-shared-fixture', `${file} is a shared fixture`);
+          for (const owner of fixtureOwnerIds) selection.fallback(owner, 'fallback-shared-fixture', `${file} is a shared fixture`);
         }
       }
     }
 
     if (documentation) selection.note(`${file} is documentation-only`);
-    const knownSource = sourceOwners.length > 0 || oldSourceOwners.length > 0;
-    if (!isTest && !fixture && !knownSource && !documentation && mappingSelected === 0) {
+    if (!isTest && !fixture && owners.length === 0 && !documentation && mappingSelected === 0) {
       if (isBuildConfigPath(file)) {
         selection.fallback(null, 'fallback-build-config', `${file} is a build or dependency configuration file`);
       } else {
-        const unknown = config.selection.unknown_impact;
-        const componentFallback = unknown === 'component' || unknown === 'component_or_full';
-        if (componentFallback && (sourceOwners.length > 0 || oldSourceOwners.length > 0)) {
-          for (const componentId of [...new Set([...sourceOwners, ...oldSourceOwners])]) {
-            selection.fallback(componentId, 'fallback-unknown-impact', `${file} is not mapped to a component`);
-          }
-        } else {
-          selection.fallback(null, 'fallback-unknown-impact', `${file} is not mapped to a component`);
-        }
+        selection.fallback(null, 'fallback-unknown-impact', `${file} is not mapped to a component`);
       }
     }
   }
@@ -343,26 +294,41 @@ export function selectTests({config, discovery, graph, baseline = null, changes,
   return selection.finish({mode, fullSuite: false});
 }
 
-export function explainFile({file, config, discovery, graph, baseline = null}) {
-  const owners = discovery.sourceOwners.get(file) ?? [];
-  const isTest = discovery.testById.has(file);
+function applyMappings({file, config, discovery, selection}) {
+  let selected = 0;
+  for (const mapping of coveredByMapping(file, config)) {
+    for (const pattern of mapping.include) {
+      for (const test of discovery.testById.keys()) {
+        if (!matchesAny(test, [pattern])) continue;
+        if (mapping.exclude.length > 0 && matchesAny(test, mapping.exclude)) continue;
+        if (selection.add(test, 'explicit-mapping', `${file} matches ${mapping.changed.join(', ')}`)) selected += 1;
+      }
+    }
+  }
+  return selected;
+}
+
+export function explainFile({file, config, discovery, graph}) {
+  const owners = componentsMatchingSourceGlob(discovery, file);
+  const isTest = componentsMatchingTestGlob(discovery, file).length > 0;
   const fixture = discovery.fixtures.has(file) || isFixturePath(file);
-  const mappings = coveredByMapping(file, config);
-  const triggers = config.full_suite_triggers.filter((pattern) => matchesAny(file, [pattern]));
-  const componentTriggers = discovery.components
-    .filter((component) => component.triggers.some((pattern) => matchesAny(file, [pattern])))
-    .map((component) => component.id);
-  const selection = selectTests({config, discovery, graph, baseline, changes: [{status: 'M', path: file}]});
+  const classification = isTest
+    ? 'test'
+    : fixture
+      ? 'fixture'
+      : owners.length > 0
+        ? 'source'
+        : isDocumentationPath(file) ? 'documentation' : isBuildConfigPath(file) ? 'build-config' : 'unknown';
   return {
     file,
-    classification: isTest ? 'test' : fixture ? 'fixture' : owners.length > 0 ? 'source' : isDocumentationPath(file) ? 'documentation' : isBuildConfigPath(file) ? 'build-config' : 'unknown',
+    classification,
     components: owners,
-    is_test: isTest,
-    is_fixture: fixture,
-    mappings: mappings.map((mapping) => ({changed: mapping.changed, include: mapping.include})),
-    full_suite_triggers: triggers,
-    component_triggers: componentTriggers,
-    dependent_tests: [...dependentsOf(graph, file, baseline)].filter((dependent) => discovery.testById.has(dependent)).sort((left, right) => left.localeCompare(right, 'en')),
-    selection
+    mappings: coveredByMapping(file, config).map((mapping) => ({changed: mapping.changed, include: mapping.include})),
+    full_suite_triggers: config.full_suite_triggers.filter((pattern) => matchesAny(file, [pattern])),
+    component_triggers: discovery.components
+      .filter((component) => component.triggers.some((pattern) => matchesAny(file, [pattern])))
+      .map((component) => component.id),
+    dependent_tests: [...dependentsOf(graph, file)].filter((dependent) => discovery.testById.has(dependent)).sort((left, right) => left.localeCompare(right, 'en')),
+    selection: selectTests({config, discovery, graph, changes: [{status: 'M', path: file}]})
   };
 }

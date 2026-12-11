@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {ConfigError} from './errors.js';
-import {matchesGlob} from './glob.js';
 import {parseYaml} from './yaml.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
@@ -14,7 +13,6 @@ export const DEFAULT_CONFIG_NAMES = [
 ];
 
 const MODES = new Set(['affected', 'smoke', 'full']);
-const UNKNOWN_IMPACT = new Set(['full', 'component', 'component_or_full']);
 const ADAPTERS = new Set(['node', 'pytest', 'command']);
 
 function fail(message) {
@@ -104,14 +102,12 @@ export function validateConfig(input, source = '<configuration>') {
   if (root.version !== 1) fail(`${source}: version must be 1`);
 
   const selectionInput = root.selection === undefined ? {} : object(root.selection, 'selection');
-  keys(selectionInput, ['default_mode', 'unknown_impact', 'granularity', 'mandatory_smoke'], 'selection');
+  keys(selectionInput, ['default_mode', 'granularity', 'mandatory_smoke'], 'selection');
   const selection = {
     default_mode: checkMode(selectionInput.default_mode ?? 'affected', 'selection.default_mode'),
-    unknown_impact: selectionInput.unknown_impact ?? 'component_or_full',
     granularity: selectionInput.granularity ?? 'test_file',
     mandatory_smoke: globList(selectionInput.mandatory_smoke ?? [], 'selection.mandatory_smoke')
   };
-  if (!UNKNOWN_IMPACT.has(selection.unknown_impact)) fail('selection.unknown_impact must be full, component or component_or_full');
   if (selection.granularity !== 'test_file') fail('selection.granularity must be test_file in version 1');
 
   const executionInput = root.execution === undefined ? {} : object(root.execution, 'execution');
@@ -148,7 +144,7 @@ export function validateConfig(input, source = '<configuration>') {
     };
     if (adapter === 'command' && (!result.command || result.command.length === 0)) fail(`${where}.command is required for the command adapter`);
     if (adapter === 'command' && !result.success_pattern) fail(`${where}.success_pattern is required for the command adapter so a zero exit is not treated as success`);
-    if (adapter !== 'command' && result.command && adapter === 'node') fail(`${where}.command is not supported for the node adapter`);
+    if (adapter === 'node' && result.command) fail(`${where}.command is not supported for the node adapter`);
     if (result.success_pattern) {
       try {
         new RegExp(result.success_pattern);
@@ -159,7 +155,6 @@ export function validateConfig(input, source = '<configuration>') {
     return result;
   });
 
-  if (root.fixtures !== undefined) globList(root.fixtures, 'fixtures');
   const fixtures = globList(root.fixtures ?? [], 'fixtures');
   const triggers = globList(root.full_suite_triggers ?? [], 'full_suite_triggers');
 
@@ -183,8 +178,4 @@ export function validateConfig(input, source = '<configuration>') {
   };
 
   return {version: 1, selection, execution, components, mappings, full_suite_triggers: triggers, fixtures, regression};
-}
-
-export function configTriggersFullSuite(config, file) {
-  return config.full_suite_triggers.some((pattern) => matchesGlob(file, pattern));
 }

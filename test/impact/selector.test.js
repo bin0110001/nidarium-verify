@@ -92,7 +92,7 @@ test('A new test file is selected as a changed test', (t) => {
   assert.deepEqual(selected(result), ['tests/new.test.js']);
 });
 
-test('Deleted and renamed sources use both current and baseline evidence', (t) => {
+test('Deleted and renamed files expand to the owning component', (t) => {
   const repo = makeRepo(t, nodeFiles());
   repo.git('rm', '-q', 'src/util.js');
   let result = plan(repo);

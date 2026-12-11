@@ -19,24 +19,25 @@ not a requirement acceptance or a production authorization.
 
 ## Implemented in this MVP
 
-- Git scopes: working tree (staged, unstaged, untracked), commit range, delivery
-  merge base plus working tree, and incremental snapshot.
+- Git scopes: working tree (staged, unstaged, untracked), delivery merge base
+  plus working tree, and incremental snapshot.
 - Add, modify, delete and rename detection; path normalization; missing history
   and merge-base errors; multi-component repositories.
 - Selection union: changed tests, mappings, direct and transitive reverse
   dependencies, naming conventions, mandatory smoke, component triggers and
   full-suite triggers.
-- Cycle-safe traversal, baseline graph for deletions and renames, dynamic and
-  unresolved fallback scoped to the changed file or a selected test, and shared
-  fixture handling. An unrelated dynamic file does not expand every change.
+- Cycle-safe traversal, component expansion for deletions and renames, dynamic
+  and unresolved fallback scoped to the changed file or a selected test, and
+  shared fixture handling. An unrelated dynamic file does not expand every
+  change.
 - Machine-readable reason for every selected test and every fallback.
 - Versioned configuration with strict validation; malformed input fails.
 - Node/TypeScript and Python AST dependency scanners; Node test, pytest and
   configured command adapters.
-- Standalone CLI: `plan`, `run`, `explain`, `verify-evidence`, `report-github`.
+- Standalone CLI: `plan`, `run`, `explain`, `verify-evidence`.
 - Human and JSON output, distinct exit codes, explicit full and smoke modes.
-- Content-bound evidence, HMAC signing, stale-content rejection and workspace
-  change detection during execution.
+- Content-bound evidence, stale-content rejection and workspace change
+  detection during execution.
 - Incremental snapshots with per-file hashes; failed runs do not advance them.
 - Portable agent skill.
 - Synthetic regression corpus covering the requested deterministic cases.
@@ -46,14 +47,38 @@ not a requirement acceptance or a production authorization.
 | Item | State |
 | --- | --- |
 | Pytest execution | Adapter and summary parsing tested with a synthetic interpreter command; no pytest installation on this host and no real pytest pilot |
-| GitHub status replacement | Reporter implemented and dry-run tested; no live GitHub status, no signed producer deployment, no branch-protection change |
+| Status publication | Not implemented. The MVP writes local evidence; publishing a check and replacing a required check stay with the consumer |
 | Nidarium pilot | Pilot 1 is recorded in the Nidarium repository. Its frozen snapshot baseline was green at 2,421 tests with 0 failures and 35 skips; a 53-file logging selection ran 341 tests in 105 s; a logging fault produced 7 failures, all selected, with 0 missed affected tests. Nidarium owns the project configuration and wrapper; Verify owns the reusable engine. |
 | Tomefoundry / BookGenerator pilot | Not started |
 | Other pilots | Not started |
 | Five-second selection target | Not measured on pilots |
-| Baseline graph | Capped at 4,000 files; a truncated graph is recorded |
 | Node dependency resolution | Lexical; relative paths only; no TypeScript path aliases |
 | Python dependency resolution | Standard AST plus configured roots; no environment package graph |
+
+## Simplification pass (2026-12-11)
+
+After the Pilot 1 commit, the engine was reviewed for complexity that did not
+test selection or evidence. Removed:
+
+- the baseline dependency graph and its 4,000-file cap. A deleted or renamed
+  file already expands selection to its whole component, so the past graph
+  could only re-derive a subset of the same tests while parsing the whole tree
+  from Git on every such plan;
+- evidence signing, the `authority` block and the `report-github` command. The
+  package is a local selector; publishing a check is consumer policy, and an
+  HMAC key in an environment variable did not create trust;
+- the `--commit FROM..TO` scope. `--base` and `--incremental` cover delivery and
+  repeated local work;
+- `selection.unknown_impact`. The value was accepted but never used, and an
+  unmapped file always expanded to the full suite;
+- the parse-error map (syntax errors already mark a file dynamic), dependency
+  chains in reasons (the distance still separates direct from transitive),
+  unused discovery owner maps, dead helpers and the staged/unstaged copies of
+  the change list.
+
+The remaining suite passes unmodified in behavior; tests that described the
+removed cases were deleted or renamed. `npm test` is the evidence for this
+record.
 
 ## Deferred
 

@@ -29,14 +29,6 @@ export function sortedUnique(values) {
   return [...new Set(values)].sort((left, right) => left.localeCompare(right, 'en'));
 }
 
-export function sortByPath(values) {
-  return [...values].sort((left, right) => left.path.localeCompare(right.path, 'en'));
-}
-
-export function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 export function isDocumentationPath(file) {
   return /(^|\/)(docs?|documentation)\//i.test(file)
     || /(^|\/)(README|CHANGELOG|CONTRIBUTING|LICENSE|NOTICE)(\.[^/]*)?$/i.test(file)
@@ -55,9 +47,4 @@ export function isBuildConfigPath(file) {
 export function isFixturePath(file) {
   return /(^|\/)(fixtures?|__fixtures__|testdata|test-data)(\/|$)/i.test(file)
     || /(^|\/)conftest\.py$/i.test(file);
-}
-
-export function extensionOf(file) {
-  const match = /(\.[^./]+)$/.exec(file);
-  return match ? match[1].toLowerCase() : '';
 }

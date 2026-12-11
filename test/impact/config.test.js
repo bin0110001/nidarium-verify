@@ -10,7 +10,6 @@ test('YAML subset parses the documented configuration shape', () => {
   const parsed = parseYaml(`version: 1
 selection:
   default_mode: affected
-  unknown_impact: component_or_full
   granularity: test_file
   mandatory_smoke:
     - tests/smoke.test.js
@@ -40,7 +39,6 @@ regression:
   assert.equal(parsed.components[1].source.length, 2);
   assert.equal(parsed.components[1].command[2], '{tests}');
   const config = validateConfig(parsed);
-  assert.equal(config.selection.unknown_impact, 'component_or_full');
   assert.equal(config.components[0].adapter, 'pytest');
   assert.equal(config.regression.schedule, 'daily');
 });

@@ -58,7 +58,7 @@ export function isPythonFile(file) {
   return PYTHON_EXTENSIONS.some((extension) => file.toLowerCase().endsWith(extension));
 }
 
-export function pythonModuleCandidates(file, module, level) {
+function pythonModuleCandidates(file, module, level) {
   const parts = module ? module.split('.') : [];
   let baseParts;
   if (level > 0) {
@@ -76,10 +76,8 @@ export function resolvePythonImport(fromFile, record, fileSet, roots) {
   const [module, rawLevel] = record;
   const level = Number(rawLevel) || 0;
   if (level > 0) {
-    for (const candidate of pythonModuleCandidates(fromFile, module, level)) {
-      if (fileSet.has(candidate)) return {target: candidate, unresolved: null};
-    }
-    return {target: pythonModuleCandidates(fromFile, module, level)[0], unresolved: null};
+    const candidates = pythonModuleCandidates(fromFile, module, level);
+    return candidates.find((candidate) => fileSet.has(candidate)) ?? candidates[0];
   }
   const candidates = [];
   for (const rootPrefix of ['', ...roots.filter(Boolean)]) {
@@ -87,10 +85,7 @@ export function resolvePythonImport(fromFile, record, fileSet, roots) {
       candidates.push(normalizeRelative(rootPrefix ? `${rootPrefix}/${candidate}` : candidate));
     }
   }
-  for (const candidate of candidates) {
-    if (fileSet.has(candidate)) return {target: candidate, unresolved: null};
-  }
-  return {target: candidates[0] ?? null, unresolved: null};
+  return candidates.find((candidate) => fileSet.has(candidate)) ?? candidates[0] ?? null;
 }
 
 // If Python is unavailable, mark every Python file dynamic. The selector then

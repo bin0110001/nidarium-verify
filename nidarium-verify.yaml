@@ -2,7 +2,6 @@ version: 1
 
 selection:
   default_mode: affected
-  unknown_impact: component_or_full
   granularity: test_file
 
 components:

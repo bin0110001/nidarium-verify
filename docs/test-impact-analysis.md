@@ -7,7 +7,7 @@ an acceptance claim.
 
 - [Reconciliation and scope](test-impact-reconciliation.md)
 - [Language and runner adapters](test-impact-adapters.md)
-- [Evidence and trusted status](test-impact-evidence.md)
+- [Evidence](test-impact-evidence.md)
 - [GitHub Actions migration](test-impact-ci-migration.md)
 - [Portable agent skill](../skills/affected-verification/SKILL.md)
 - [Proposed requirements](../requirements/test-impact.sdoc)
@@ -47,7 +47,6 @@ to select another repository root. The root must be the Git top level.
 | --- | --- | --- |
 | `--working-tree` (default) | Staged, unstaged and untracked files against `HEAD` | No |
 | `--base REF` | Merge base of `REF` and `HEAD`, plus the working tree | Yes; recorded as delivery |
-| `--commit FROM..TO` | Changes between two commits | No |
 | `--incremental` | Changes since the last successful snapshot, plus new commits | No |
 
 `--incremental` needs `.nidarium-verify/snapshot.json`. The snapshot stores the
@@ -74,14 +73,13 @@ The selector takes the union of:
 7. Component-wide validation from `components[].triggers`.
 8. Configured `full_suite_triggers`.
 
-Every selected test carries one or more reasons with the rule name, a detail
-and, for dependency reasons, the dependency chain. Reasons are sorted so that
-identical inputs produce identical JSON.
+Every selected test carries one or more reasons with the rule name and a
+detail. Reasons are sorted so that identical inputs produce identical JSON.
 
-The dependency graph is built from current files. For deletions and renames,
-a baseline graph at the delivery merge base, commit `FROM` or snapshot commit
-is also consulted. An import of a deleted or renamed module still creates a
-reverse edge from the importing test.
+The dependency graph is built from current files. An import of a deleted or
+renamed module still creates a reverse edge from the importing test. A deleted
+or renamed file also expands selection to its whole component, so a past graph
+is not rebuilt.
 
 ### Conservative fallback
 
@@ -94,12 +92,10 @@ The selector expands instead of assuming that unselected tests are safe:
 | Changed source, or a selected test, has a dynamic, unresolved or unparsable dependency | All tests in its component |
 | Shared fixture has no discoverable dependent | All tests of its owning components |
 | Build or dependency configuration changed | Full suite |
-| Unknown, unmapped file | Full suite unless `unknown_impact` says otherwise |
+| Unknown, unmapped file | Full suite |
 | Full-suite trigger matched | Full suite |
 
-`selection.unknown_impact` accepts `full`, `component` or `component_or_full`.
-The last value uses the owning component when it can be identified; otherwise
-it uses the full suite. Naming conventions alone never justify exclusion.
+Naming conventions alone never justify exclusion.
 
 ## Configuration (version 1)
 
@@ -108,7 +104,6 @@ version: 1
 
 selection:
   default_mode: affected
-  unknown_impact: component_or_full
   granularity: test_file
   mandatory_smoke:
     - tests/smoke.test.js
@@ -199,7 +194,6 @@ selector rather than silently updating a baseline.
 | `run` | Select, execute, write evidence and update the snapshot on success |
 | `explain --file FILE` | Show classification, mappings, dependents and selection |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
-| `report-github` | Report a verified status to GitHub |
 
 | Exit code | Meaning |
 | --- | --- |
@@ -241,7 +235,7 @@ helper and bounded.
 - Node, Git, Python, platform, architecture and OS identity.
 
 The run is `stale-workspace` and exits 6 if the content digest changes during
-execution. No snapshot is written. See [evidence and trusted status](test-impact-evidence.md).
+execution. No snapshot is written. See [evidence](test-impact-evidence.md).
 
 ## Limits
 
@@ -251,8 +245,6 @@ execution. No snapshot is written. See [evidence and trusted status](test-impact
   fallback.
 - Python dependencies use the Python `ast` module. If no interpreter is found,
   Python files are marked dynamic and their components expand.
-- The baseline graph is capped at 4,000 files. A truncated baseline is recorded
-  and deletions or renames stay conservative.
 - There is no test-result cache, distributed execution, per-test selection,
   coverage-based mapping, UI or MCP server.
 - Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit and Graphify providers

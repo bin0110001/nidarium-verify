@@ -69,9 +69,9 @@ export function scanJavaScript(text) {
 export function resolveJavaScriptSpecifier(fromFile, specifier, fileSet) {
   if (!specifier.startsWith('.') && !specifier.startsWith('/')) {
     if (specifier.startsWith('@/') || specifier.startsWith('~/') || specifier.startsWith('#')) {
-      return {target: null, unresolved: specifier};
+      return {target: null, unresolved: true};
     }
-    return {target: null, unresolved: null};
+    return {target: null, unresolved: false};
   }
   const base = specifier.startsWith('/')
     ? normalizeRelative(specifier)
@@ -80,13 +80,13 @@ export function resolveJavaScriptSpecifier(fromFile, specifier, fileSet) {
   for (const extension of NODE_EXTENSIONS) candidates.push(`${base}${extension}`);
   for (const extension of NODE_EXTENSIONS) candidates.push(`${base}/index${extension}`);
   for (const candidate of candidates) {
-    if (fileSet.has(candidate)) return {target: candidate, unresolved: null};
+    if (fileSet.has(candidate)) return {target: candidate, unresolved: false};
   }
   // Keep a logical path so an import of a deleted or renamed module still
   // creates a reverse edge from the importer. Prefer the first extension when
   // the specifier omitted one.
   const extensionless = !/\.[^./]+$/.test(base);
-  return {target: extensionless ? candidates[1] : base, unresolved: null};
+  return {target: extensionless ? candidates[1] : base, unresolved: false};
 }
 
 export function isJavaScriptFile(file) {
