@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {ConfigError, GitError} from './errors.js';
 import {globPrefix, matchesAny} from './glob.js';
-import {normalizeRelative, sortedUnique} from './util.js';
+import {normalizeRelative, sortedUnique, toPosix} from './util.js';
 
 export function listRepositoryFiles(root) {
   let output;
@@ -27,6 +27,50 @@ function underPrefix(file, prefix) {
   return prefix === '' || file === prefix || file.startsWith(`${prefix}/`);
 }
 
+function referencedProjects(root, project, seen = new Set(), depth = 0) {
+  if (depth > 10) return [];
+  const full = path.join(root, project);
+  if (seen.has(full)) return [];
+  seen.add(full);
+  let text;
+  try {
+    text = fs.readFileSync(full, 'utf8');
+  } catch {
+    return [];
+  }
+  const directory = path.dirname(full);
+  const pattern = full.toLowerCase().endsWith('.sln')
+    ? /Project\("[^"]*"\)\s*=\s*"[^"]*"\s*,\s*"([^"]+\.csproj)"/g
+    : /<ProjectReference\b[^>]*\bInclude\s*=\s*"([^"]+)"/gi;
+  const found = [];
+  for (const match of text.matchAll(pattern)) {
+    const resolved = path.resolve(directory, toPosix(match[1]));
+    const relative = normalizeRelative(path.relative(root, resolved));
+    if (relative.startsWith('..') || path.isAbsolute(relative) || !fs.existsSync(resolved)) continue;
+    if (found.includes(relative)) continue;
+    found.push(relative);
+    if (resolved.toLowerCase().endsWith('.csproj')) found.push(...referencedProjects(root, relative, seen, depth + 1));
+  }
+  return found;
+}
+
+function dotnetSources(root, component, files) {
+  const projects = [component.project, ...referencedProjects(root, component.project)];
+  const extra = new Set(projects);
+  for (const project of projects) {
+    const directory = path.posix.dirname(project);
+    const prefix = directory === '.' ? '' : `${directory}/`;
+    for (const file of files) {
+      if (!file.toLowerCase().endsWith('.cs')) continue;
+      if (/(^|\/)(bin|obj)\//i.test(file)) continue;
+      if (prefix && !file.startsWith(prefix)) continue;
+      if (!prefix && file.includes('/')) continue;
+      extra.add(file);
+    }
+  }
+  return [...extra];
+}
+
 export function discoverProject(root, config) {
   const files = listRepositoryFiles(root);
   const fileSet = new Set(files);
@@ -42,9 +86,13 @@ export function discoverProject(root, config) {
       }
       testById.set(file, component.id);
     }
+    const source = component.adapter === 'dotnet' && component.project
+      ? sortedUnique([...component.source, ...dotnetSources(root, component, files)])
+      : component.source;
     components.push({
       ...component,
-      sourceFiles: files.filter((file) => matchesAny(file, component.source)),
+      source,
+      sourceFiles: files.filter((file) => matchesAny(file, source)),
       testFiles
     });
   }

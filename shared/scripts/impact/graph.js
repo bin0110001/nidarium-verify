@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {globPrefix} from './glob.js';
+import {csharpDependencies, isCSharpFile} from './csharp-deps.js';
 import {isJavaScriptFile, resolveJavaScriptSpecifier, scanJavaScript} from './node-deps.js';
 import {isPythonFile, parsePythonSources, resolvePythonImport, scanPythonFallback} from './python.js';
 
@@ -77,6 +78,19 @@ export function buildGraph({root, discovery, config, env = process.env}) {
   const roots = pythonRoots(discovery.components);
   for (const file of [...nodes].sort((left, right) => left.localeCompare(right, 'en'))) {
     parseFile({root, file, pythonResult, fileSet, edges, dynamic, unresolved, roots});
+  }
+  const csharpEntries = [];
+  for (const file of nodes) {
+    if (!isCSharpFile(file)) continue;
+    try {
+      if (fs.statSync(path.join(root, file)).size > MAX_FILE_BYTES) continue;
+      csharpEntries.push({file, text: fs.readFileSync(path.join(root, file), 'utf8')});
+    } catch {
+      continue;
+    }
+  }
+  for (const [from, targets] of csharpDependencies(csharpEntries)) {
+    for (const target of targets) addEdge(edges.dependencies, edges.dependents, from, target);
   }
   return {
     dependencies: edges.dependencies,

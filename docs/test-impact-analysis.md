@@ -233,8 +233,9 @@ inputs produce identical JSON.
   the JSON reporter and reads the report file. A missing tool or report is
   `incomplete`. Install browsers separately; the adapter does not.
 - `dotnet`: runs `dotnet test` on the component project with a TRX logger and
-  counts the outcomes in the report. There is no C# dependency scanner, so
-  source changes expand to the component's tests.
+  counts the outcomes in the report. C# dependencies use a lexical scan of
+  namespaces, `using` directives and declared type names. `ProjectReference`
+  and solution projects add their sources.
 - `command`: runs a configured command once per component; an optional
   `{tests}` token expands the selected test files. The success pattern is
   required.
@@ -266,6 +267,8 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   fallback.
 - Python dependencies use the Python `ast` module. If no interpreter is found,
   Python files are marked dynamic and their components expand.
+- C# dependencies are lexical. Reflection, dependency injection, XAML and
+  package references are not followed; no edge means a component fallback.
 - There is no test-result cache, distributed execution, per-test selection,
   coverage-based mapping, UI or MCP server.
 - Rust Cargo, Godot/GdUnit and Graphify providers are not implemented. Use

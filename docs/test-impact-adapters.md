@@ -90,9 +90,17 @@ selection rules or the evidence schema.
 - `init` does not choose this adapter. Add a component with `adapter: dotnet`,
   `project` (the repository-relative `.csproj` or `.sln` path) and globs for
   the C# test files.
-- There is no C# dependency scanner. A changed source file selects the
-  component's full test set through the no-dependents fallback. This is
-  conservative, not file-level mapping.
+- Dependency extraction is a lexical C# scan. It records namespace
+  declarations, `using` and `using static` directives, aliases and declared
+  type names. A file depends on another file when it uses a declared type
+  through the same namespace, an imported namespace or a fully-qualified name.
+- Project references add sources. A `.csproj` `ProjectReference` chain is
+  followed and a `.sln` lists its projects. The project files and their `.cs`
+  files become sources, so a changed referenced source selects only the tests
+  that use its types.
+- The scan does not follow reflection, dependency injection, XAML, generated
+  code or package references. When it finds no dependency, the component falls
+  back to its full test set. Selection stays at test-file level.
 - The component `project` runs as a whole. File-level selection decides
   whether the component runs; it does not filter individual test methods.
 - The adapter runs `dotnet test <project> --results-directory ... --logger
