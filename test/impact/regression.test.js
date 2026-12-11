@@ -49,6 +49,54 @@ test('A recorded full-suite failure runs in later affected selections', (t) => {
   assert.deepEqual(JSON.parse(result.stdout).selection.tests.map((entry) => entry.path), ['tests/other.test.js']);
 });
 
+test('regression add infers the failed test file from a file-qualified name', (t) => {
+  const repo = failingRepo(t);
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 3, result.stdout || result.stderr);
+  assert.ok(JSON.parse(result.stdout).execution.components[0].failed_tests.includes('fails'));
+
+  // A pytest, Playwright, Vitest or Jest report names the file with the test.
+  const evidenceFile = path.join(repo.root, '.nidarium-verify', 'evidence.json');
+  const evidence = JSON.parse(fs.readFileSync(evidenceFile, 'utf8'));
+  evidence.execution.components[0].failed_tests = ['tests/failing.test.js::test_fails'];
+  fs.writeFileSync(evidenceFile, `${JSON.stringify(evidence, null, 2)}\n`);
+
+  result = repo.run(['regression', 'add', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const added = JSON.parse(result.stdout).case;
+  assert.equal(added.test, 'tests/failing.test.js');
+  assert.deepEqual(added.evidence.failed_tests, ['tests/failing.test.js::test_fails']);
+});
+
+test('A regression case records a review date, and confirm moves it', (t) => {
+  const repo = failingRepo(t);
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 3, result.stdout || result.stderr);
+  result = repo.run(['regression', 'add', '--test', 'tests/failing.test.js', '--days', '1', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.equal(JSON.parse(result.stdout).case.review_after, new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+
+  const casesFile = path.join(repo.root, '.nidarium-verify', 'regression-cases.json');
+  const stored = JSON.parse(fs.readFileSync(casesFile, 'utf8'));
+  stored.cases[0].review_after = '2020-01-01';
+  fs.writeFileSync(casesFile, JSON.stringify(stored));
+  repo.write({'src/other.js': 'export const other = 2;\n'});
+  result = repo.run(['plan', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.ok(JSON.parse(result.stdout).selection.notes.some((note) => /due for review/.test(note)));
+
+  result = repo.run(['regression', 'list', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.equal(JSON.parse(result.stdout).cases[0].review_due, true);
+
+  result = repo.run(['regression', 'confirm', '--test', 'tests/failing.test.js', '--days', '30', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.ok(JSON.parse(result.stdout).case.review_after > '2020-01-01');
+  result = repo.run(['plan', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.ok(!JSON.parse(result.stdout).selection.notes.some((note) => /due for review/.test(note)));
+});
+
 test('explain includes recorded regression cases like plan', (t) => {
   const repo = failingRepo(t);
   let result = repo.run(['run', '--mode', 'full', '--format', 'json']);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {parsePytest} from '../../shared/scripts/impact/runner.js';
+import {parseCargo, parseJUnit, parsePytest, parseTrxReport} from '../../shared/scripts/impact/runner.js';
 import {config, makeRepo} from './helpers.js';
 
 function pythonPrefix() {
@@ -18,6 +18,18 @@ test('pytest summaries are parsed without depending on exit status alone', () =>
   assert.equal(parsed.found, true);
   assert.equal(parsePytest('no tests ran').found, true);
   assert.equal(parsePytest('random output').found, false);
+});
+
+test('Report parsers name the failed cases', () => {
+  const trx = parseTrxReport('<UnitTestResult testName="App.Tests.Price" outcome="Failed" /><UnitTestResult testName="App.Tests.Total" outcome="Passed" />');
+  assert.deepEqual(trx.counts, {tests: 2, passed: 1, failed: 1, skipped: 0});
+  assert.deepEqual(trx.failed, ['App.Tests.Price']);
+
+  const cargo = parseCargo('test price::total ... FAILED\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out');
+  assert.deepEqual(cargo.failed, ['price::total']);
+
+  const junit = parseJUnit('<testsuite tests="2" failures="1"><testcase classname="res://test/price.gd" name="total"><failure message="bad" /></testcase><testcase classname="res://test/price.gd" name="zero" /></testsuite>');
+  assert.deepEqual(junit.failed, ['res://test/price.gd::total']);
 });
 
 test('The pytest adapter uses a configured command and selected files', (t) => {

@@ -3,6 +3,7 @@ import {ConfigError} from './errors.js';
 import {componentsMatchingSourceGlob, componentsMatchingTestGlob} from './discovery.js';
 import {matchesAny} from './glob.js';
 import {dependentsOf, reverseClosure} from './graph.js';
+import {reviewDue} from './regression.js';
 import {
   isBuildConfigPath,
   isDocumentationPath,
@@ -157,7 +158,7 @@ function validateTargets(config, discovery) {
   }
 }
 
-export function selectTests({config, discovery, graph, changes, mode = 'affected', regressionCases = []}) {
+export function selectTests({config, discovery, graph, changes, mode = 'affected', regressionCases = [], now = new Date()}) {
   validateTargets(config, discovery);
   const selection = new Selection(discovery);
   const allTests = () => discovery.tests.map((test) => test.path);
@@ -167,6 +168,9 @@ export function selectTests({config, discovery, graph, changes, mode = 'affected
         throw new ConfigError(`Regression case ${entry.test} is not a discovered test; remove the case or restore the test`);
       }
       selection.add(entry.test, 'regression-case', entry.reason ?? 'recorded full-suite regression case');
+      if (reviewDue(entry, now)) {
+        selection.note(`Regression case ${entry.test} is due for review (review after ${entry.review_after})`);
+      }
     }
   };
 

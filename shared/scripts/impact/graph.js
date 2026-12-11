@@ -4,6 +4,7 @@ import {globPrefix} from './glob.js';
 import {csharpDependencies, isCSharpFile} from './csharp-deps.js';
 import {isJavaScriptFile, resolveJavaScriptSpecifier, scanJavaScript} from './node-deps.js';
 import {isPythonFile, parsePythonSources, resolvePythonImport, scanPythonFallback} from './python.js';
+import {isRustFile, rustDependencies} from './rust-deps.js';
 
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_CLOSURE_NODES = 10000;
@@ -90,6 +91,35 @@ export function buildGraph({root, discovery, config, env = process.env}) {
     }
   }
   for (const [from, targets] of csharpDependencies(csharpEntries)) {
+    for (const target of targets) addEdge(edges.dependencies, edges.dependents, from, target);
+  }
+  const rustEntries = [];
+  for (const file of nodes) {
+    if (!isRustFile(file)) continue;
+    try {
+      if (fs.statSync(path.join(root, file)).size > MAX_FILE_BYTES) continue;
+      rustEntries.push({file, text: fs.readFileSync(path.join(root, file), 'utf8')});
+    } catch {
+      continue;
+    }
+  }
+  const rustRoots = [];
+  const rustCrates = [];
+  for (const component of config.components) {
+    if (component.adapter !== 'cargo' || !component.project) continue;
+    const projectDirectory = path.posix.dirname(component.project);
+    const directory = projectDirectory === '.' ? 'src' : `${projectDirectory}/src`;
+    if (!rustRoots.includes(directory)) rustRoots.push(directory);
+    let name = null;
+    try {
+      const manifest = fs.readFileSync(path.join(root, component.project), 'utf8');
+      name = /^[ \t]*name[ \t]*=[ \t]*"([^"]+)"/m.exec(manifest)?.[1] ?? null;
+    } catch {
+      name = null;
+    }
+    if (name && !rustCrates.some((entry) => entry.name === name)) rustCrates.push({name, dir: directory});
+  }
+  for (const [from, targets] of rustDependencies({entries: rustEntries, fileSet, roots: rustRoots, crates: rustCrates})) {
     for (const target of targets) addEdge(edges.dependencies, edges.dependents, from, target);
   }
   return {

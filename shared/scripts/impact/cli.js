@@ -10,11 +10,20 @@ import {buildGraph} from './graph.js';
 import {formatInit, initProject} from './init.js';
 import {diagnose, formatDoctor} from './doctor.js';
 import {formatExplain, formatPlan, formatRun} from './report.js';
-import {addRegressionCase, loadRegressionCases, regressionCasesPath, removeRegressionCase} from './regression.js';
+import {
+  addRegressionCase,
+  confirmRegressionCase,
+  loadRegressionCases,
+  regressionCasesPath,
+  removeRegressionCase,
+  reviewDates,
+  reviewDue,
+  REVIEW_DAYS
+} from './regression.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -24,7 +33,7 @@ Usage:
   nidarium-verify plan [scope] [options]
   nidarium-verify run [scope] [options]
   nidarium-verify explain --file FILE [options]
-  nidarium-verify regression add|list|remove [options]
+  nidarium-verify regression add|list|remove|confirm [options]
   nidarium-verify verify-evidence --evidence FILE [options]
 
 Comparison scope (choose one; default --working-tree):
@@ -45,9 +54,10 @@ Setup:
   --force                      replace an existing configuration (init only)
 
 Regression cases:
-  --test FILE                  a discovered test path
+  --test FILE                  a discovered test path (add: inferred from failed names when one matches)
   --evidence FILE              failed full-suite evidence (default: .nidarium-verify/evidence.json)
   --reason TEXT                why the case is recorded
+  --days N                     review interval for add or confirm (default: 90)
 
 Evidence:
   --require-delivery           reject incremental or working-tree evidence
@@ -59,7 +69,7 @@ Exit codes:
   6 stale evidence or workspace
 `;
 
-const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason']);
+const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days']);
 const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version']);
 const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'regression', 'verify-evidence', 'help', 'version'];
 
@@ -112,10 +122,15 @@ export function parseArgs(argv) {
     if (!Number.isSafeInteger(seconds) || seconds <= 0) throw new UsageError('--timeout must be a positive integer number of seconds');
     options.timeout = seconds;
   }
+  if (options.days !== undefined) {
+    const days = Number(options.days);
+    if (!Number.isSafeInteger(days) || days <= 0) throw new UsageError('--days must be a positive integer number of days');
+    options.days = days;
+  }
   if (options.workingTree && (options.base || options.incremental)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
-  if (command === 'regression' && action && !['add', 'list', 'remove'].includes(action)) {
-    throw new UsageError('regression needs add, list or remove');
+  if (command === 'regression' && action && !['add', 'list', 'remove', 'confirm'].includes(action)) {
+    throw new UsageError('regression needs add, list, remove or confirm');
   }
   return {command, options, action};
 }
@@ -123,30 +138,45 @@ export function parseArgs(argv) {
 function formatRegression(result) {
   if (result.action === 'list') {
     if (result.cases.length === 0) return 'No regression cases recorded.\n';
-    return `${result.cases.map((entry) => `${entry.test}  ${entry.component ?? 'unknown'}  ${entry.reason ?? ''}`.trimEnd()).join('\n')}\n`;
+    return `${result.cases.map((entry) => `${entry.test}  ${entry.component ?? 'unknown'}  review ${entry.review_after ?? 'none'}${entry.review_due ? ' (due)' : ''}  ${entry.reason ?? ''}`.trimEnd()).join('\n')}\n`;
   }
   if (result.action === 'removed') return `Removed regression case ${result.test}.\n`;
-  return `Recorded regression case ${result.case.test} (${result.case.component}).\n`;
+  if (result.action === 'confirmed') return `Confirmed regression case ${result.case.test} until ${result.case.review_after}.\n`;
+  return `Recorded regression case ${result.case.test} (${result.case.component}), review after ${result.case.review_after}.\n`;
 }
 
 function regressionCommand(root, options, action) {
-  if (!['add', 'list', 'remove'].includes(action)) throw new UsageError('regression needs add, list or remove');
+  if (!['add', 'list', 'remove', 'confirm'].includes(action)) throw new UsageError('regression needs add, list, remove or confirm');
   const config = loadConfig(root, options.config);
   assertRepositoryRoot(root);
   const discovery = discoverProject(root, config);
   const relativePath = normalizeRelative(path.relative(root, regressionCasesPath(root)));
   if (action === 'list') {
-    return {schema: 'nidarium-verify-regression/v1', command: 'regression', action: 'list', path: relativePath, cases: loadRegressionCases(root).cases};
+    return {
+      schema: 'nidarium-verify-regression/v1',
+      command: 'regression',
+      action: 'list',
+      path: relativePath,
+      cases: loadRegressionCases(root).cases.map((entry) => ({...entry, review_due: reviewDue(entry)}))
+    };
   }
-  if (!options.test) throw new UsageError(`regression ${action} needs --test`);
-  const test = normalizeRelative(options.test);
-  if (!isSafeRelative(test)) throw new UsageError('--test must be repository-relative');
-  if (action === 'remove') {
-    if (!removeRegressionCase(root, test)) throw new ConfigError(`No regression case is recorded for ${test}`);
-    return {schema: 'nidarium-verify-regression/v1', command: 'regression', action: 'removed', path: relativePath, test};
+  if (options.test) {
+    options.test = normalizeRelative(options.test);
+    if (!isSafeRelative(options.test)) throw new UsageError('--test must be repository-relative');
   }
-  const component = discovery.testById.get(test);
-  if (!component) throw new ConfigError(`${test} is not a discovered test; add it to the configuration first`);
+  if (action === 'remove' || action === 'confirm') {
+    if (!options.test) throw new UsageError(`regression ${action} needs --test`);
+    if (action === 'confirm') {
+      const confirmed = confirmRegressionCase(root, options.test, {days: options.days ?? REVIEW_DAYS});
+      if (!confirmed) throw new ConfigError(`No regression case is recorded for ${options.test}`);
+      return {schema: 'nidarium-verify-regression/v1', command: 'regression', action: 'confirmed', path: relativePath, case: confirmed};
+    }
+    if (!removeRegressionCase(root, options.test)) throw new ConfigError(`No regression case is recorded for ${options.test}`);
+    return {schema: 'nidarium-verify-regression/v1', command: 'regression', action: 'removed', path: relativePath, test: options.test};
+  }
+  if (options.test && !discovery.testById.has(options.test)) {
+    throw new ConfigError(`${options.test} is not a discovered test; add it to the configuration first`);
+  }
   const evidenceFile = options.evidence ? path.resolve(root, options.evidence) : path.join(root, '.nidarium-verify', 'evidence.json');
   if (!fs.existsSync(evidenceFile)) throw new ConfigError(`Evidence file was not found: ${evidenceFile}`);
   let evidence;
@@ -158,7 +188,32 @@ function regressionCommand(root, options, action) {
   if (evidence.schema !== EVIDENCE_SCHEMA) throw new ConfigError(`Evidence has an unexpected schema: ${evidence.schema ?? 'missing'}`);
   if (evidence.verification_status !== 'failed') throw new ConfigError(`Evidence status is ${evidence.verification_status ?? 'unknown'}, not failed`);
   if (evidence.selection?.full_suite !== true) throw new ConfigError('Evidence is not from a full-suite run');
+
+  // A failed name that names or prefixes a discovered test file identifies that
+  // file. Names without a file (method names) cannot be inferred safely.
+  const failedFiles = new Map();
+  for (const componentResult of evidence.execution?.components ?? []) {
+    for (const name of componentResult.failed_tests ?? []) {
+      for (const test of discovery.testById.keys()) {
+        if (failedFiles.has(test)) continue;
+        if (name === test || name.startsWith(`${test}::`) || name.startsWith(`${test} :: `) || name.startsWith(`${test} > `)) {
+          failedFiles.set(test, name);
+        }
+      }
+    }
+  }
+  if (!options.test) {
+    const inferred = [...failedFiles.keys()].sort((left, right) => left.localeCompare(right, 'en'));
+    if (inferred.length === 1) options.test = inferred[0];
+    else if (inferred.length === 0) throw new ConfigError('regression add needs --test; the evidence reports no failed test file');
+    else throw new ConfigError(`regression add needs --test; the evidence reports failed files: ${inferred.join(', ')}`);
+  }
+  const test = options.test;
+  const component = discovery.testById.get(test);
   if (!evidence.selection.selected?.some((entry) => entry.path === test)) throw new ConfigError(`Evidence did not include ${test}`);
+  const failedNames = evidence.execution?.components
+    ?.find((entry) => entry.component === component)
+    ?.failed_tests ?? [];
   const relativeEvidence = normalizeRelative(path.relative(root, evidenceFile));
   if (!isSafeRelative(relativeEvidence)) throw new ConfigError('Evidence file must be inside the repository');
   const entry = {
@@ -166,11 +221,13 @@ function regressionCommand(root, options, action) {
     component,
     reason: options.reason ?? 'full-suite failure missed by affected selection',
     recorded_at: new Date().toISOString(),
+    ...reviewDates(new Date(), options.days ?? REVIEW_DAYS),
     evidence: {
       path: relativeEvidence,
       sha256: sha256Text(fs.readFileSync(evidenceFile, 'utf8')),
       head: evidence.workspace?.head ?? null,
-      scope: evidence.scope?.kind ?? null
+      scope: evidence.scope?.kind ?? null,
+      failed_tests: failedNames
     }
   };
   addRegressionCase(root, entry);

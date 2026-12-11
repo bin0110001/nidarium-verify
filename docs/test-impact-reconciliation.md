@@ -109,8 +109,20 @@ the tool is absent. Details are in [impact adapters](test-impact-adapters.md).
 - Regression cases: a recorded full-suite failure is kept in
   `.nidarium-verify/regression-cases.json` and added to later selections.
 
-No Rust or GDScript dependency scanner exists. A changed source file in those
-components selects the full test set through the no-dependents fallback.
+Rust module and `use` paths now map to files, including the crate name from
+`Cargo.toml`. GDScript still has no dependency scanner, so a changed GDScript
+source selects the component's full test set through the no-dependents
+fallback.
+
+## Failed names and case review (0.22.0)
+
+- Each adapter records the failed test names that its tool prints. The command
+  adapter reports none. Names do not replace counts or exit codes.
+- `regression add` can infer the test file when the evidence names exactly one
+  failed test file. Several candidates are listed, not guessed.
+- Each case has a review date, 90 days by default. `regression confirm` moves
+  it. A due case still runs, and the plan notes that it is due. A review date
+  never removes coverage.
 
 ## Deferred
 

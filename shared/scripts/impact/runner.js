@@ -25,6 +25,49 @@ function output(result, env, limit) {
   return redactLog(`${result.stdout ?? ''}${result.stderr ?? ''}`, env).slice(-limit);
 }
 
+// Adapters report failed test names only where the tool prints them. The name
+// stays a string; a file-level name lets a regression case be inferred later.
+function tapFailures(tap) {
+  const names = new Set();
+  for (const match of tap.matchAll(/^[ \t]*not ok \d+ - (.+)$/gm)) names.add(match[1].trim());
+  return names;
+}
+
+function pytestFailures(text) {
+  const names = new Set();
+  for (const match of text.matchAll(/^(?:FAILED|ERROR) (\S+)/gm)) names.add(match[1]);
+  return names;
+}
+
+function jsonReportFailures(report, root) {
+  const names = new Set();
+  for (const fileResult of report.testResults ?? []) {
+    const file = typeof fileResult.name === 'string'
+      ? path.relative(root, fileResult.name).split(path.sep).join('/')
+      : null;
+    for (const assertion of fileResult.assertionResults ?? []) {
+      if (assertion.status !== 'failed') continue;
+      const title = assertion.fullName ?? assertion.title ?? 'unnamed test';
+      names.add(file ? `${file} :: ${title}` : title);
+    }
+  }
+  return [...names];
+}
+
+function playwrightFailures(report) {
+  const names = new Set();
+  const walk = (suite) => {
+    const file = suite.file ?? null;
+    for (const spec of suite.specs ?? []) {
+      if (spec.ok !== false) continue;
+      names.add(file ? `${file} :: ${spec.title}` : spec.title);
+    }
+    for (const child of suite.suites ?? []) walk(child);
+  };
+  for (const suite of report.suites ?? []) walk(suite);
+  return [...names];
+}
+
 export function parsePytest(text) {
   const counts = {};
   for (const [name, pattern] of [
@@ -66,6 +109,7 @@ function spawn(root, command, args, {timeout, env, maxOutput}) {
 function nodeRun({root, config, component, tests, timeout, env}) {
   const runs = [];
   const counts = {tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0};
+  const failedNames = new Set();
   let failed = false;
   let incomplete = false;
   let reason = null;
@@ -78,6 +122,9 @@ function nodeRun({root, config, component, tests, timeout, env}) {
       continue;
     }
     const summary = summarizeNodeSuite({status: execution.result.status, tap: execution.result.stdout ?? '', interruption: execution.timed_out ? 'timed out' : ''});
+    // Node TAP names a failed test by title, not by file. Keep the title.
+    for (const name of tapFailures(execution.result.stdout ?? '')) failedNames.add(name);
+    for (const name of summary.cancelledTests ?? []) failedNames.add(name);
     for (const key of Object.keys(counts)) counts[key] += summary.counts[key] ?? 0;
     const summaryComplete = summary.counts.tests !== null;
     const runFailed = execution.result.status !== 0 || (summaryComplete && (summary.fail > 0 || summary.cancelled > 0));
@@ -98,6 +145,7 @@ function nodeRun({root, config, component, tests, timeout, env}) {
     command: [process.execPath, '--test', '...'],
     status: failed ? 'failed' : incomplete ? 'incomplete' : counts.tests === 0 ? 'no-tests-discovered' : 'passed',
     counts,
+    failed_tests: [...failedNames],
     reason: failed ? 'selected Node tests failed' : incomplete ? reason ?? 'Node output had no complete TAP summary' : null,
     runs,
     duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
@@ -114,6 +162,7 @@ function pytestRun({root, config, component, tests, timeout, env}) {
     : [interpreter.command, ...interpreter.args, '-m', 'pytest'];
   const runs = [];
   const counts = {passed: 0, failed: 0, errors: 0, skipped: 0, tests: 0};
+  const failedNames = new Set();
   let failed = false;
   let incomplete = false;
   let reason = null;
@@ -133,6 +182,7 @@ function pytestRun({root, config, component, tests, timeout, env}) {
       continue;
     }
     const parsed = parsePytest(`${execution.result.stdout ?? ''}${execution.result.stderr ?? ''}`);
+    for (const name of pytestFailures(`${execution.result.stdout ?? ''}${execution.result.stderr ?? ''}`)) failedNames.add(name);
     for (const [key, value] of Object.entries(parsed.counts)) counts[key] = (counts[key] ?? 0) + value;
     const noTests = execution.result.status === 5 || /no tests ran/.test(execution.output);
     const runFailed = !noTests && execution.result.status !== 0;
@@ -152,6 +202,7 @@ function pytestRun({root, config, component, tests, timeout, env}) {
     command: base,
     status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
     counts,
+    failed_tests: [...failedNames],
     reason: failed ? 'selected pytest tests failed' : incomplete ? reason ?? 'pytest output did not contain a result summary' : null,
     runs,
     duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
@@ -183,6 +234,7 @@ function jsonReportRun({root, config, component, tests, timeout, env, name}) {
   }
   const runs = [];
   const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  const failedNames = new Set();
   let failed = false;
   let incomplete = false;
   let reason = null;
@@ -219,6 +271,7 @@ function jsonReportRun({root, config, component, tests, timeout, env, name}) {
       failed: report.numFailedTests ?? 0,
       skipped: (report.numPendingTests ?? 0) + (report.numTodoTests ?? 0)
     };
+    for (const name_ of jsonReportFailures(report, root)) failedNames.add(name_);
     for (const key of Object.keys(counts)) counts[key] += local[key];
     const runFailed = local.failed > 0 || report.success === false || execution.result.status !== 0;
     if (runFailed) failed = true;
@@ -236,6 +289,7 @@ function jsonReportRun({root, config, component, tests, timeout, env, name}) {
     command: [process.execPath, script, '...'],
     status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
     counts,
+    failed_tests: [...failedNames],
     reason: failed ? `selected ${name} tests failed` : incomplete ? reason ?? `${name} output had no usable report` : null,
     runs,
     duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
@@ -249,6 +303,7 @@ function playwrightRun({root, config, component, tests, timeout, env}) {
   }
   const runs = [];
   const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  const failedNames = new Set();
   let failed = false;
   let incomplete = false;
   let reason = null;
@@ -289,6 +344,7 @@ function playwrightRun({root, config, component, tests, timeout, env}) {
       failed: Number(stats.unexpected ?? 0),
       skipped: Number(stats.skipped ?? 0)
     };
+    for (const name_ of playwrightFailures(report)) failedNames.add(name_);
     for (const key of Object.keys(counts)) counts[key] += local[key];
     const runFailed = local.failed > 0 || execution.result.status !== 0;
     if (runFailed) failed = true;
@@ -306,24 +362,34 @@ function playwrightRun({root, config, component, tests, timeout, env}) {
     command: [process.execPath, script, 'test', '--reporter=json', '...'],
     status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
     counts,
+    failed_tests: [...failedNames],
     reason: failed ? 'selected playwright tests failed' : incomplete ? reason ?? 'playwright output had no usable report' : null,
     runs,
     duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
   };
 }
 
-export function parseTrx(text) {
+export function parseTrxReport(text) {
   const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
-  const pattern = /<UnitTestResult\b[^>]*\boutcome="([^"]+)"/g;
+  const failed = [];
+  const pattern = /<UnitTestResult\b([^>]*)>/g;
   let match;
   while ((match = pattern.exec(text)) !== null) {
     counts.tests += 1;
-    const outcome = match[1];
+    const outcome = /\boutcome="([^"]+)"/.exec(match[1])?.[1] ?? '';
+    const name = /\btestName="([^"]+)"/.exec(match[1])?.[1];
     if (outcome === 'Passed') counts.passed += 1;
     else if (outcome === 'NotExecuted' || outcome === 'Inconclusive') counts.skipped += 1;
-    else counts.failed += 1;
+    else {
+      counts.failed += 1;
+      if (name) failed.push(name);
+    }
   }
-  return counts;
+  return {counts, failed};
+}
+
+export function parseTrx(text) {
+  return parseTrxReport(text).counts;
 }
 
 function dotnetRun({root, config, component, tests, timeout, env}) {
@@ -370,12 +436,14 @@ function dotnetRun({root, config, component, tests, timeout, env}) {
       duration_ms: execution.duration_ms
     };
   }
-  const counts = parseTrx(trx);
+  const parsed = parseTrxReport(trx);
+  const counts = parsed.counts;
   const failed = counts.failed > 0 || execution.result.status !== 0;
   return {
     adapter: 'dotnet',
     command,
     status: failed ? 'failed' : counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+    failed_tests: parsed.failed,
     reason: failed ? 'selected .NET tests failed' : counts.tests === 0 ? 'the TRX report has no test results' : null,
     runs: [{
       tests: tests.length,
@@ -392,6 +460,7 @@ function dotnetRun({root, config, component, tests, timeout, env}) {
 
 export function parseCargo(text) {
   const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  const failed = [];
   let summaries = 0;
   for (const match of text.matchAll(/test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; (\d+) filtered out/g)) {
     summaries += 1;
@@ -399,8 +468,9 @@ export function parseCargo(text) {
     counts.failed += Number(match[2]);
     counts.skipped += Number(match[3]);
   }
+  for (const match of text.matchAll(/^test (\S+) \.\.\. FAILED\r?$/gm)) failed.push(match[1]);
   counts.tests = counts.passed + counts.failed + counts.skipped;
-  return {counts, summaries};
+  return {counts, summaries, failed};
 }
 
 function cargoRun({root, config, component, tests, timeout, env}) {
@@ -456,6 +526,7 @@ function cargoRun({root, config, component, tests, timeout, env}) {
     adapter: 'cargo',
     command,
     status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+    failed_tests: parsed.failed,
     reason: failed ? 'selected cargo tests failed' : parsed.counts.tests === 0 ? 'cargo reported no tests' : null,
     runs: [{
       tests: tests.length,
@@ -472,6 +543,7 @@ function cargoRun({root, config, component, tests, timeout, env}) {
 
 export function parseJUnit(text) {
   const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  const failed = [];
   let found = false;
   const attribute = (tag, name) => {
     const match = new RegExp(`\\b${name}="([^"]*)"`).exec(tag);
@@ -489,8 +561,15 @@ export function parseJUnit(text) {
     counts.failed = (text.match(/<failure\b/g) ?? []).length + (text.match(/<error\b/g) ?? []).length;
     counts.skipped = (text.match(/<skipped\b/g) ?? []).length;
   }
+  for (const match of text.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
+    const body = match[2] ?? '';
+    if (!/<(?:failure|error)\b/.test(body)) continue;
+    const name = /\bname="([^"]*)"/.exec(match[1])?.[1];
+    const className = /\bclassname="([^"]*)"/.exec(match[1])?.[1];
+    if (name) failed.push(className ? `${className}::${name}` : name);
+  }
   counts.passed = Math.max(0, counts.tests - counts.failed - counts.skipped);
-  return {counts, found};
+  return {counts, found, failed};
 }
 
 function junitReport(directory) {
@@ -590,6 +669,7 @@ function godotRun({root, config, component, tests, timeout, env}) {
     adapter: 'godot',
     command,
     status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+    failed_tests: parsed.failed,
     reason: failed ? 'selected GdUnit tests failed' : parsed.counts.tests === 0 ? 'the JUnit report has no test cases' : null,
     runs: [{
       tests: tests.length,
@@ -623,6 +703,7 @@ function commandRun({root, config, component, tests, timeout, env}) {
     adapter: 'command',
     command: component.command,
     status: failed ? 'failed' : matched ? 'passed' : 'incomplete',
+    failed_tests: [],
     reason: failed ? 'Configured command exited nonzero' : matched ? null : 'Configured command exited zero without its success pattern',
     runs: [{
       tests: tests.length,

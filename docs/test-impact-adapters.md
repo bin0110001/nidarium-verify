@@ -5,6 +5,12 @@ adapter for test execution and the dependency scanner is chosen from the file
 extension. Adapters are replaceable; adding a runner does not change the
 selection rules or the evidence schema.
 
+Each adapter records `failed_tests` for the component where its tool prints
+names. Node TAP titles, pytest `FAILED` lines, Vitest and Jest JSON assertions,
+Playwright JSON specs, TRX test names, Cargo `FAILED` lines and JUnit cases all
+produce names. The command adapter reports none. A name does not change the
+status; counts and exit codes still decide it.
+
 ## Implemented in the MVP
 
 ### Node.js JavaScript and TypeScript
@@ -122,9 +128,15 @@ selection rules or the evidence schema.
 - `init` does not choose this adapter. Add a component with `adapter: cargo`,
   `project` (the repository-relative `Cargo.toml`) and globs for the Rust test
   files, usually `tests/**/*.rs`.
-- There is no Rust dependency scanner. A changed source file selects the
-  component's full test set through the no-dependents fallback. Selection is
-  test-file level; execution runs the crate or workspace as a whole.
+- Dependency extraction is a lexical Rust scan. It records `mod name;`
+  declarations and `use` paths, including grouped `use crate::{a, b}`, `self`,
+  `super` and aliases. A path resolves to a `.rs`, `mod.rs` or `lib.rs` file.
+  The crate name from `Cargo.toml` maps to its `src` directory, so an
+  integration test that imports the crate selects the modules it uses.
+- Macros, generated code, conditional modules, `include!` and `#[path]` are
+  not followed. When no dependency is found, the component falls back to its
+  full test set. Selection is test-file level; execution runs the crate or
+  workspace as a whole.
 - The adapter runs `cargo test --manifest-path <Cargo.toml> --no-fail-fast`.
   It finds cargo through `CARGO`, PATH or `CARGO_HOME/bin`, or uses the
   `execution.cargo` array.

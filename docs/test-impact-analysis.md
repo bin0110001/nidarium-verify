@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.21.0)
+# Test impact analysis and local verification (0.22.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -210,14 +210,23 @@ nidarium-verify regression add --test tests/price.test.js \
 nidarium-verify regression list
 ```
 
-- Recording is explicit. Adapter evidence has counts, not a portable list of
-  failed test names, so name the failed test yourself.
-- `regression add` needs a discovered test, failed evidence from a full-suite
-  run, and evidence that selected the test. It records the component, reason,
-  time and evidence digest in `.nidarium-verify/regression-cases.json`.
+- Adapters record failed test names where the tool prints them: TAP titles,
+  pytest `FAILED` lines, Vitest and Jest JSON, Playwright JSON, TRX test names,
+  Cargo `FAILED` lines and JUnit cases. A count-only adapter reports none.
+- `regression add` needs failed evidence from a full-suite run and evidence
+  that selected the test. Name the test with `--test FILE`, or omit it when the
+  evidence names exactly one failed test file; the command infers that file
+  and reports the candidates when there are several. Method names without a
+  file, such as .NET test names, still need `--test`.
+- The record holds the component, reason, time, evidence digest and the failed
+  names reported for that component. It is stored in
+  `.nidarium-verify/regression-cases.json`.
+- Each case has a review date, 90 days after it is recorded or confirmed.
+  `regression confirm --test FILE --days N` moves the date.
 - Later affected and smoke selections add each case with the
-  `regression-case` reason, even when no change selects that test. `--mode
-  full` already covers it.
+  `regression-case` reason, even when no change selects that test. A due case
+  still runs; the plan adds a note that it is due for review. `--mode full`
+  already covers it.
 - `regression remove --test FILE` deletes a case. A case for a test that no
   longer exists is a configuration error.
 - The cases file is local state. It is outside the content digest and is not a
@@ -232,7 +241,7 @@ nidarium-verify regression list
 | `plan` | Dry-run selection; no tests execute |
 | `run` | Select, execute, write evidence and update the snapshot on success |
 | `explain --file FILE` | Show classification, mappings, dependents and selection, including recorded regression cases |
-| `regression add\|list\|remove` | Record, list or delete a full-suite failure that affected selection missed |
+| `regression add\|list\|remove\|confirm` | Record, list, delete or review a full-suite failure that affected selection missed |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
 
 | Exit code | Meaning |
@@ -268,7 +277,8 @@ inputs produce identical JSON.
   and solution projects add their sources.
 - `cargo`: runs `cargo test --manifest-path <Cargo.toml> --no-fail-fast` and
   sums the `test result:` lines. A missing cargo or summary is `incomplete`.
-  There is no Rust dependency scanner, so source changes expand to the
+  Rust `mod` and `use` paths map to files, including `crate::`, `super::` and
+  the crate name from `Cargo.toml`. An unresolved path expands to the
   component's tests.
 - `godot`: runs Godot 4 headless with the GdUnit4 command tool and reads its
   JUnit report. Exit 101 (orphan nodes) is passed; 103, 104 and 105 are
@@ -306,6 +316,10 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   Python files are marked dynamic and their components expand.
 - C# dependencies are lexical. Reflection, dependency injection, XAML and
   package references are not followed; no edge means a component fallback.
+- Rust dependencies are lexical. The scanner reads `mod` declarations and
+  `use` paths, including `crate::`, `super::` and the crate name from
+  `Cargo.toml`. Macros, generated code and conditional modules are not
+  followed; no edge means a component fallback.
 - There is no test-result cache, distributed execution, per-test selection,
   coverage-based mapping, UI or MCP server.
 - Graphify providers are not implemented. Use the command adapter or explicit
