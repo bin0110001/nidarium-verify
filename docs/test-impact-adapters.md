@@ -136,6 +136,34 @@ selection rules or the evidence schema.
 - A focused test runs against real cargo when it is found and skips with the
   reason when it is not.
 
+### Godot and GdUnit4
+
+- `init` does not choose this adapter. Add a component with `adapter: godot`,
+  `project` (the repository-relative `project.godot`) and globs for the
+  GDScript test files, usually `test/**/*.gd`.
+- There is no GDScript dependency scanner. A changed source file selects the
+  component's full test set through the no-dependents fallback. Selection is
+  test-file level; execution runs the selected suites in the project.
+- The adapter runs Godot 4 headless with the GdUnit4 command tool:
+  `godot --headless --path <project dir> -s
+  res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -a <suite>
+  -rd <report dir> -c`. The command is `godot` from `GODOT`, PATH or the
+  `execution.godot` array.
+- GdUnit4 writes a JUnit `results.xml`. The adapter finds that report below
+  the report directory and counts tests, failures, errors and skipped cases.
+- Exit codes with failing results mark the run failed. Exit 101 (orphan nodes,
+  tests passed) is passed. 103 (headless refused), 104 (unsupported Godot
+  version) and 105 (script parse error) are `incomplete`. A missing Godot,
+  missing report or timeout is also `incomplete`.
+- Godot 4 creates a `.godot/` cache. Add it to `.gitignore`, or the run can
+  change the workspace digest. The temporary report directory is removed after
+  the run.
+- The project must contain the GdUnit4 addon at
+  `addons/gdUnit4/bin/GdUnitCmdTool.gd`; `doctor` checks this path.
+- The real-tool test runs Godot with a stub command script in a disposable
+  project. It checks the headless launch, arguments and JUnit parsing, not the
+  GdUnit4 addon itself. It skips with the reason when Godot is not found.
+
 ### Generic command groups
 
 Use the command adapter for integration or custom runners that have no native
@@ -173,8 +201,8 @@ change does not also need a graph fallback.
 
 ## Not implemented
 
-Godot/GDScript with GdUnit, Graphify-backed dependency providers and runtime
-coverage mapping remain subsequent work. Until then:
+Graphify-backed dependency providers and runtime coverage mapping remain
+subsequent work. Until then:
 
 - configure those suites with the command adapter;
 - add explicit mappings for cross-language or asset dependencies;

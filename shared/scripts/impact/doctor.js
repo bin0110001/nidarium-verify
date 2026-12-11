@@ -63,6 +63,27 @@ export function diagnose({root, configPath = null, env = process.env}) {
         : check('warn', 'python', 'no interpreter found; pytest components will report incomplete execution'));
     }
 
+    const godotComponents = config.components.filter((component) => component.adapter === 'godot');
+    if (godotComponents.length > 0) {
+      const configured = config.execution.godot;
+      const command = configured?.[0] ?? env.GODOT ?? 'godot';
+      const probe = spawnSync(command, [...(configured?.slice(1) ?? []), '--version'], {encoding: 'utf8', timeout: 30000});
+      checks.push(probe.status === 0
+        ? check('ok', 'godot', String(probe.stdout).trim())
+        : check('warn', 'godot', `${command} did not run; Godot components will report incomplete execution`));
+      for (const component of godotComponents) {
+        const projectDirectory = path.dirname(path.join(root, component.project));
+        checks.push(fs.existsSync(path.join(root, component.project))
+          ? check('ok', `godot:${component.id}`, component.project)
+          : check('error', `godot:${component.id}`, `project file not found: ${component.project}`));
+        if (fs.existsSync(path.join(root, component.project))) {
+          checks.push(fs.existsSync(path.join(projectDirectory, 'addons/gdUnit4/bin/GdUnitCmdTool.gd'))
+            ? check('ok', `gdunit:${component.id}`, 'addons/gdUnit4/bin/GdUnitCmdTool.gd')
+            : check('error', `gdunit:${component.id}`, 'GdUnit4 command tool not found under the project'));
+        }
+      }
+    }
+
     const cargoComponents = config.components.filter((component) => component.adapter === 'cargo');
     if (cargoComponents.length > 0) {
       const configured = config.execution.cargo;

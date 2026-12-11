@@ -117,6 +117,7 @@ execution:
   # python: [py, -3]          # optional interpreter command override
   # dotnet: [dotnet]          # optional SDK command override
   # cargo: [cargo]            # optional Rust tool command override
+  # godot: [godot]            # optional Godot command override
 
 components:
   - id: backend
@@ -169,11 +170,11 @@ Rules:
   and `tests` globs.
 - A test may belong to one component only. Overlap is a configuration error.
 - `adapter` is `node`, `pytest`, `vitest`, `jest`, `playwright`, `dotnet`,
-  `cargo` or `command`.
-- A `dotnet` component needs `project`, a repository-relative project or
-  solution path. A `cargo` component needs `project`, its `Cargo.toml`. These
-  commands run the project as a whole; selection only decides whether the
-  component runs.
+  `cargo`, `godot` or `command`.
+- A `dotnet` component needs `project` (a project or solution path), a `cargo`
+  component needs `project` (its `Cargo.toml`) and a `godot` component needs
+  `project` (its `project.godot`). These commands run the project; selection
+  only decides whether the component runs.
 - A `command` component needs both `command` and `success_pattern`. A zero exit
   without the pattern is incomplete, not a pass.
 - `include` patterns must match at least one discovered test. A stale mapping
@@ -242,6 +243,9 @@ inputs produce identical JSON.
   sums the `test result:` lines. A missing cargo or summary is `incomplete`.
   There is no Rust dependency scanner, so source changes expand to the
   component's tests.
+- `godot`: runs Godot 4 headless with the GdUnit4 command tool and reads its
+  JUnit report. Exit 101 (orphan nodes) is passed; 103, 104 and 105 are
+  `incomplete`. There is no GDScript dependency scanner.
 - `command`: runs a configured command once per component; an optional
   `{tests}` token expands the selected test files. The success pattern is
   required.
@@ -277,7 +281,7 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   package references are not followed; no edge means a component fallback.
 - There is no test-result cache, distributed execution, per-test selection,
   coverage-based mapping, UI or MCP server.
-- Godot/GdUnit and Graphify providers are not implemented. Use the command
-  adapter or explicit mappings meanwhile.
+- Graphify providers are not implemented. Use the command adapter or explicit
+  mappings meanwhile.
 - Selection targets five seconds for typical pilot repositories. This has not
   been measured on the pilots.

@@ -14,7 +14,7 @@ Verify has no approved active requirements. The documentation standard counts ou
 ## Open gaps
 
 - `REQ-VIMP-001`, `REQ-VIMP-002`, `REQ-VIMP-003`, `REQ-VIMP-004`, `REQ-VIMP-006`, `REQ-VIMP-007`, `REQ-VIMP-008`, `REQ-VIMP-009`, `REQ-VIMP-012`: implemented in this checkout; only governance acceptance is open. No behavior gap is recorded in the [0.13.0 delivery record](test-impact-reconciliation.md).
-- `REQ-VIMP-005`: a local pytest pilot passed on small synthetic projects in `src/` and flat layouts on 2026-12-11, and Vitest, Jest, Playwright and .NET adapters are implemented; the Tomefoundry/BookGenerator pilot, a large Python repository and the remaining Godot/GdUnit adapter remains open.
+- `REQ-VIMP-005`: a local pytest pilot passed on small synthetic projects in `src/` and flat layouts on 2026-12-11, and Vitest, Jest, Playwright, .NET, Rust Cargo and Godot/GdUnit adapters are implemented; the Tomefoundry/BookGenerator pilot and a large Python repository remain open.
 - `REQ-VIMP-010`: the portable skill exists; adoption in a consumer repository is not observed.
 - `REQ-VIMP-011`: no reporter. Status publication and signing are consumer policy, so define it at the authorized boundary or keep it deferred.
 - `REQ-QA-003`: no implementation in this checkout; cross-provider scanner outcome policy is open.

@@ -470,6 +470,140 @@ function cargoRun({root, config, component, tests, timeout, env}) {
   };
 }
 
+export function parseJUnit(text) {
+  const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  let found = false;
+  const attribute = (tag, name) => {
+    const match = new RegExp(`\\b${name}="([^"]*)"`).exec(tag);
+    return match ? Number(match[1]) : 0;
+  };
+  for (const tag of text.match(/<testsuite\b[^>]*>/g) ?? []) {
+    found = true;
+    counts.tests += attribute(tag, 'tests');
+    counts.failed += attribute(tag, 'failures') + attribute(tag, 'errors');
+    counts.skipped += attribute(tag, 'skipped');
+  }
+  if (!found && (/<testsuites\b/.test(text) || /<testcase\b/.test(text))) {
+    found = true;
+    counts.tests = (text.match(/<testcase\b/g) ?? []).length;
+    counts.failed = (text.match(/<failure\b/g) ?? []).length + (text.match(/<error\b/g) ?? []).length;
+    counts.skipped = (text.match(/<skipped\b/g) ?? []).length;
+  }
+  counts.passed = Math.max(0, counts.tests - counts.failed - counts.skipped);
+  return {counts, found};
+}
+
+function junitReport(directory) {
+  let entries;
+  try {
+    entries = fs.readdirSync(directory, {recursive: true});
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    if (path.basename(entry) !== 'results.xml') continue;
+    try {
+      return fs.readFileSync(path.join(directory, entry), 'utf8');
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function godotRun({root, config, component, tests, timeout, env}) {
+  const base = config.execution.godot ?? (env.GODOT ? [env.GODOT] : ['godot']);
+  const projectFile = path.join(root, component.project);
+  if (!fs.existsSync(projectFile)) {
+    return {adapter: 'godot', status: 'incomplete', reason: `Godot project file was not found: ${component.project}`, runs: [], counts: {}, duration_ms: 0};
+  }
+  const projectDirectory = path.dirname(projectFile);
+  const resPath = (file) => {
+    const relative = path.relative(projectDirectory, path.join(root, file));
+    if (relative.startsWith('..') || path.isAbsolute(relative)) return null;
+    return `res://${relative.split(path.sep).join('/')}`;
+  };
+  const suiteArgs = [];
+  for (const file of tests) {
+    const suite = resPath(file);
+    if (!suite) {
+      return {adapter: 'godot', status: 'incomplete', reason: `Test file is outside the Godot project: ${file}`, runs: [], counts: {}, duration_ms: 0};
+    }
+    suiteArgs.push('-a', suite);
+  }
+  const reportDirectory = fs.mkdtempSync(path.join(projectDirectory, '.nidarium-verify-gdunit-'));
+  const reportRes = `res://${path.relative(projectDirectory, reportDirectory).split(path.sep).join('/')}`;
+  const command = [...base, '--headless', '--path', projectDirectory, '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '--ignoreHeadlessMode', ...suiteArgs, '-rd', reportRes, '-c'];
+  const execution = spawn(root, command[0], command.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
+  let report = null;
+  try {
+    report = junitReport(reportDirectory);
+  } finally {
+    fs.rmSync(reportDirectory, {recursive: true, force: true});
+  }
+  if (execution.result.error || execution.timed_out) {
+    return {
+      adapter: 'godot',
+      command,
+      status: 'incomplete',
+      reason: execution.timed_out
+        ? 'Godot test run timed out'
+        : execution.result.error?.code === 'ENOENT'
+          ? `godot command was not found (${base[0]}); install Godot 4 or set GODOT or execution.godot`
+          : `Godot test run failed to start: ${execution.result.error?.message ?? 'unknown error'}`,
+      runs: [{tests: tests.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output}],
+      counts: {},
+      duration_ms: execution.duration_ms
+    };
+  }
+  const exitCode = execution.result.status;
+  if ([103, 104, 105].includes(exitCode)) {
+    const reason = exitCode === 103
+      ? 'GdUnit refused to run in headless mode'
+      : exitCode === 104
+        ? 'the Godot version is not supported by the installed GdUnit4'
+        : 'a GdUnit test script failed to parse';
+    return {
+      adapter: 'godot',
+      command,
+      status: 'incomplete',
+      reason,
+      runs: [{tests: tests.length, status: 'incomplete', exit_code: exitCode, duration_ms: execution.duration_ms, output: execution.output}],
+      counts: {},
+      duration_ms: execution.duration_ms
+    };
+  }
+  if (!report) {
+    return {
+      adapter: 'godot',
+      command,
+      status: 'incomplete',
+      reason: `GdUnit produced no JUnit report (exit code ${exitCode})`,
+      runs: [{tests: tests.length, status: 'incomplete', exit_code: exitCode, duration_ms: execution.duration_ms, output: execution.output}],
+      counts: {},
+      duration_ms: execution.duration_ms
+    };
+  }
+  const parsed = parseJUnit(report);
+  const failed = parsed.counts.failed > 0 || (exitCode !== 0 && exitCode !== 101);
+  return {
+    adapter: 'godot',
+    command,
+    status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+    reason: failed ? 'selected GdUnit tests failed' : parsed.counts.tests === 0 ? 'the JUnit report has no test cases' : null,
+    runs: [{
+      tests: tests.length,
+      status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+      exit_code: exitCode,
+      counts: parsed.counts,
+      duration_ms: execution.duration_ms,
+      output: execution.output
+    }],
+    counts: parsed.counts,
+    duration_ms: execution.duration_ms
+  };
+}
+
 function commandRun({root, config, component, tests, timeout, env}) {
   const args = component.command.flatMap((token) => token === '{tests}' ? tests : [token]);
   const execution = spawn(root, args[0], args.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
@@ -533,7 +667,9 @@ export function runSelection({root, config, selection, env = process.env, timeou
               ? dotnetRun(options)
               : component.adapter === 'cargo'
                 ? cargoRun(options)
-                : commandRun(options);
+                : component.adapter === 'godot'
+                  ? godotRun(options)
+                  : commandRun(options);
     results.push({component: component.id, selected_tests: tests.length, ...result});
   }
   const statuses = results.map((result) => result.status);
