@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.22.0)
+# Test impact analysis and local verification (0.23.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -282,7 +282,9 @@ inputs produce identical JSON.
   component's tests.
 - `godot`: runs Godot 4 headless with the GdUnit4 command tool and reads its
   JUnit report. Exit 101 (orphan nodes) is passed; 103, 104 and 105 are
-  `incomplete`. There is no GDScript dependency scanner.
+  `incomplete`. GDScript `preload()`, `load()`, `extends` and `class_name`
+  paths map to files below the Godot project. An unresolved path expands to
+  the component's tests.
 - `command`: runs a configured command once per component; an optional
   `{tests}` token expands the selected test files. The success pattern is
   required.
@@ -320,6 +322,10 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   `use` paths, including `crate::`, `super::` and the crate name from
   `Cargo.toml`. Macros, generated code and conditional modules are not
   followed; no edge means a component fallback.
+- GDScript dependencies are lexical. The scanner reads `preload()`, `load()`,
+  `extends` and `class_name` references inside the Godot project that owns the
+  script. Computed paths, `@export` scene links, autoloads and engine classes
+  are not followed; no edge means a component fallback.
 - There is no test-result cache, distributed execution, per-test selection,
   coverage-based mapping, UI or MCP server.
 - Graphify providers are not implemented. Use the command adapter or explicit

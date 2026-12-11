@@ -153,9 +153,17 @@ status; counts and exit codes still decide it.
 - `init` does not choose this adapter. Add a component with `adapter: godot`,
   `project` (the repository-relative `project.godot`) and globs for the
   GDScript test files, usually `test/**/*.gd`.
-- There is no GDScript dependency scanner. A changed source file selects the
-  component's full test set through the no-dependents fallback. Selection is
-  test-file level; execution runs the selected suites in the project.
+- Dependency extraction is a lexical GDScript scan. It records `preload()`
+  and `load()` calls with a `res://` or script-relative path, `extends` with a
+  path or a name, and `class_name` declarations. A class name that another
+  script extends, annotates as a type or calls a method on maps to the file
+  that declares it.
+- `res://` resolves below the Godot project that owns the script, so a
+  project in a subdirectory keeps its own root and two projects do not mix.
+  Computed paths, `@export` scene links,
+  autoloads and engine classes are not followed. When no dependency is found,
+  the component falls back to its full test set. Selection is test-file level;
+  execution runs the selected suites in the project.
 - The adapter runs Godot 4 headless with the GdUnit4 command tool:
   `godot --headless --path <project dir> -s
   res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -a <suite>

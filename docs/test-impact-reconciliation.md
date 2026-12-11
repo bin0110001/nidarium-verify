@@ -110,9 +110,20 @@ the tool is absent. Details are in [impact adapters](test-impact-adapters.md).
   `.nidarium-verify/regression-cases.json` and added to later selections.
 
 Rust module and `use` paths now map to files, including the crate name from
-`Cargo.toml`. GDScript still has no dependency scanner, so a changed GDScript
-source selects the component's full test set through the no-dependents
-fallback.
+`Cargo.toml`. GDScript had no dependency scanner yet, so a changed GDScript
+source selected the component's full test set through the no-dependents
+fallback. Version 0.23.0 adds the scanner.
+
+## GDScript mapping (0.23.0)
+
+- A lexical GDScript scan records `preload()` and `load()` paths, `extends`
+  paths and names, and `class_name` declarations. A class name maps to the
+  first file that declares it in the same project.
+- `res://` resolves below the Godot project that owns the script, so two
+  projects in one repository do not mix. Computed paths, `@export` scene
+  links, autoloads and engine classes are not followed.
+- An unresolved path keeps the no-dependents fallback. The focused test
+  checks a direct preload, a `class_name` reference and a transitive edge.
 
 ## Failed names and case review (0.22.0)
 

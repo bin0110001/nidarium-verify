@@ -5,6 +5,7 @@ import {csharpDependencies, isCSharpFile} from './csharp-deps.js';
 import {isJavaScriptFile, resolveJavaScriptSpecifier, scanJavaScript} from './node-deps.js';
 import {isPythonFile, parsePythonSources, resolvePythonImport, scanPythonFallback} from './python.js';
 import {isRustFile, rustDependencies} from './rust-deps.js';
+import {gdscriptDependencies, isGdscriptFile} from './gdscript-deps.js';
 
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_CLOSURE_NODES = 10000;
@@ -120,6 +121,26 @@ export function buildGraph({root, discovery, config, env = process.env}) {
     if (name && !rustCrates.some((entry) => entry.name === name)) rustCrates.push({name, dir: directory});
   }
   for (const [from, targets] of rustDependencies({entries: rustEntries, fileSet, roots: rustRoots, crates: rustCrates})) {
+    for (const target of targets) addEdge(edges.dependencies, edges.dependents, from, target);
+  }
+  const gdscriptEntries = [];
+  for (const file of nodes) {
+    if (!isGdscriptFile(file)) continue;
+    try {
+      if (fs.statSync(path.join(root, file)).size > MAX_FILE_BYTES) continue;
+      gdscriptEntries.push({file, text: fs.readFileSync(path.join(root, file), 'utf8')});
+    } catch {
+      continue;
+    }
+  }
+  const godotRoots = [];
+  for (const component of config.components) {
+    if (component.adapter !== 'godot' || !component.project) continue;
+    const projectDirectory = path.posix.dirname(component.project);
+    const directory = projectDirectory === '.' ? '' : projectDirectory;
+    if (!godotRoots.includes(directory)) godotRoots.push(directory);
+  }
+  for (const [from, targets] of gdscriptDependencies({entries: gdscriptEntries, fileSet, roots: godotRoots})) {
     for (const target of targets) addEdge(edges.dependencies, edges.dependents, from, target);
   }
   return {
