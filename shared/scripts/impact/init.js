@@ -40,7 +40,26 @@ function pattern(directoryPath, rest) {
   return directoryPath === '.' ? rest : `${directoryPath}/${rest}`;
 }
 
-export function detectConfiguration(files) {
+function packageTestAdapter(packageJson) {
+  if (!packageJson) return {adapter: 'node', warning: null};
+  const scripts = packageJson.scripts && typeof packageJson.scripts === 'object' ? packageJson.scripts : {};
+  const test = typeof scripts.test === 'string' ? scripts.test : '';
+  const dependencies = {
+    ...(packageJson.dependencies && typeof packageJson.dependencies === 'object' ? packageJson.dependencies : {}),
+    ...(packageJson.devDependencies && typeof packageJson.devDependencies === 'object' ? packageJson.devDependencies : {})
+  };
+  const listed = (name) => Boolean(dependencies[name]) || new RegExp(`\\b${name}\\b`).test(test);
+  const vitest = listed('vitest');
+  const jest = listed('jest');
+  if (vitest && jest) {
+    return {adapter: 'vitest', warning: 'Both vitest and jest are listed in package.json; chose vitest. Review the adapter and test globs.'};
+  }
+  if (vitest) return {adapter: 'vitest', warning: 'vitest is listed in package.json; the generated component runs vitest. Review it before the first run.'};
+  if (jest) return {adapter: 'jest', warning: 'jest is listed in package.json; the generated component runs jest. Review it before the first run.'};
+  return {adapter: 'node', warning: null};
+}
+
+export function detectConfiguration(files, {packageJson = null} = {}) {
   const jsFiles = files.filter((file) => JS.test(file) && !isJsTest(file) && !ignored(file));
   const jsTests = files.filter((file) => isJsTest(file) && !ignored(file));
   const pythonFiles = files.filter((file) => file.toLowerCase().endsWith('.py') && !isPythonTest(file) && !ignored(file));
@@ -55,18 +74,22 @@ export function detectConfiguration(files) {
     if (source.length === 0) {
       warnings.push('Node test files were found but no Node source files outside the tests; add the source globs by hand.');
     } else {
+      const tool = packageTestAdapter(packageJson);
+      const nameOnly = tool.adapter === 'vitest' || tool.adapter === 'jest';
       const tests = [];
       for (const file of jsTests) {
         const parent = directory(file);
         const type = extension(file);
-        if (JS_TEST.test(file)) {
+        if (nameOnly || JS_TEST.test(file)) {
+          // Vitest and Jest only run files with test-like names by default.
           tests.push(pattern(parent, `**/*.test.${type}`), pattern(parent, `**/*.spec.${type}`));
         } else {
           // Node runs every JavaScript file in a test directory. Keep that scope.
           tests.push(pattern(parent, `**/*.${type}`));
         }
       }
-      components.push({id: 'node', adapter: 'node', source, tests: sortedUnique(tests)});
+      if (tool.warning) warnings.push(tool.warning);
+      components.push({id: tool.adapter, adapter: tool.adapter, source, tests: sortedUnique(tests)});
     }
   }
 
@@ -116,7 +139,18 @@ export function initProject({root, target = null, force = false}) {
   const targetPath = path.join(resolved, name);
   if (!force && fs.existsSync(targetPath)) throw new ConfigError(`${name} already exists; use --force to replace it`);
 
-  const {config, warnings} = detectConfiguration(listRepositoryFiles(resolved));
+  let packageJson = null;
+  let packageWarning = null;
+  const manifest = path.join(resolved, 'package.json');
+  if (fs.existsSync(manifest)) {
+    try {
+      packageJson = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    } catch {
+      packageWarning = 'package.json is not valid JSON; the Node adapter was used. Review the configuration.';
+    }
+  }
+  const {config, warnings} = detectConfiguration(listRepositoryFiles(resolved), {packageJson});
+  if (packageWarning) warnings.push(packageWarning);
   validateConfig(config, name);
   try {
     fs.writeFileSync(targetPath, `${JSON.stringify(config, null, 2)}\n`, {encoding: 'utf8', flag: force ? 'w' : 'wx'});

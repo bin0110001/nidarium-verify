@@ -166,7 +166,7 @@ Rules:
 - `components` must be a non-empty list with unique ids and non-empty `source`
   and `tests` globs.
 - A test may belong to one component only. Overlap is a configuration error.
-- `adapter` is `node`, `pytest` or `command`.
+- `adapter` is `node`, `pytest`, `vitest`, `jest` or `command`.
 - A `command` component needs both `command` and `success_pattern`. A zero exit
   without the pattern is incomplete, not a pass.
 - `include` patterns must match at least one discovered test. A stale mapping
@@ -193,7 +193,7 @@ selector rather than silently updating a baseline.
 
 | Command | Purpose |
 | --- | --- |
-| `init` | Write a conservative configuration from detected tests; runs no repository command |
+| `init` | Write a conservative configuration from detected tests and the runner listed in `package.json`; runs no repository command |
 | `doctor` | Read-only diagnostics for tools, configuration, history and local state |
 | `plan` | Dry-run selection; no tests execute |
 | `run` | Select, execute, write evidence and update the snapshot on success |
@@ -219,6 +219,11 @@ inputs produce identical JSON.
 - `node`: runs `node --test` in chunks and requires a complete TAP summary.
 - `pytest`: runs the interpreter with `-m pytest` or the configured command and
   requires a result summary. Exit code 5 means no tests were collected.
+- `vitest`: runs the installed `node_modules/vitest` binary with the JSON
+  reporter and reads the report file. A missing tool or report is `incomplete`.
+- `jest`: runs the installed `node_modules/jest` binary with `--json
+  --runTestsByPath --ci` and reads the report file. A missing tool or report is
+  `incomplete`.
 - `command`: runs a configured command once per component; an optional
   `{tests}` token expands the selected test files. The success pattern is
   required.
@@ -252,7 +257,7 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   Python files are marked dynamic and their components expand.
 - There is no test-result cache, distributed execution, per-test selection,
   coverage-based mapping, UI or MCP server.
-- Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit and Graphify providers
-  are not implemented. Use the command adapter or explicit mappings meanwhile.
+- Playwright, .NET, Rust Cargo, Godot/GdUnit and Graphify providers are not
+  implemented. Use the command adapter or explicit mappings meanwhile.
 - Selection targets five seconds for typical pilot repositories. This has not
   been measured on the pilots.

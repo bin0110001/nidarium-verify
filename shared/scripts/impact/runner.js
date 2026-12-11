@@ -1,4 +1,7 @@
 import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {summarizeNodeSuite} from '../node-tap-summary.js';
 import {redactLog} from '../log-redaction.js';
@@ -154,6 +157,87 @@ function pytestRun({root, config, component, tests, timeout, env}) {
   };
 }
 
+export function resolveNodeTool(root, name) {
+  const manifestPath = path.join(root, 'node_modules', name, 'package.json');
+  if (!fs.existsSync(manifestPath)) return null;
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  } catch {
+    return null;
+  }
+  const bin = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin?.[name];
+  if (!bin) return null;
+  const script = path.resolve(path.dirname(manifestPath), bin);
+  return fs.existsSync(script) ? script : null;
+}
+
+function jsonReportRun({root, config, component, tests, timeout, env, name}) {
+  const script = resolveNodeTool(root, name);
+  if (!script) {
+    return {adapter: name, status: 'incomplete', reason: `${name} is not installed in node_modules`, runs: [], counts: {}, duration_ms: 0};
+  }
+  const runs = [];
+  const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  let failed = false;
+  let incomplete = false;
+  let reason = null;
+  for (const chunk of chunks(tests, CHUNK_SIZE)) {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), `nidarium-verify-${name}-`));
+    const reportPath = path.join(directory, 'report.json');
+    const args = name === 'vitest'
+      ? [script, 'run', '--reporter=json', `--outputFile=${reportPath}`, ...chunk]
+      : [script, '--json', `--outputFile=${reportPath}`, '--runTestsByPath', '--ci', ...chunk];
+    const execution = spawn(root, process.execPath, args, {timeout, env, maxOutput: config.execution.max_output_bytes});
+    let report = null;
+    try {
+      if (fs.existsSync(reportPath)) report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+    } catch {
+      report = null;
+    } finally {
+      fs.rmSync(directory, {recursive: true, force: true});
+    }
+    if (execution.result.error || execution.timed_out) {
+      incomplete = true;
+      reason = execution.timed_out ? `${name} run timed out` : `${name} failed to start: ${execution.result.error?.message ?? 'unknown error'}`;
+      runs.push({tests: chunk.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output});
+      continue;
+    }
+    if (!report) {
+      incomplete = true;
+      reason = reason ?? `${name} produced no JSON report`;
+      runs.push({tests: chunk.length, status: 'incomplete', exit_code: execution.result.status, duration_ms: execution.duration_ms, output: execution.output});
+      continue;
+    }
+    const local = {
+      tests: report.numTotalTests ?? 0,
+      passed: report.numPassedTests ?? 0,
+      failed: report.numFailedTests ?? 0,
+      skipped: (report.numPendingTests ?? 0) + (report.numTodoTests ?? 0)
+    };
+    for (const key of Object.keys(counts)) counts[key] += local[key];
+    const runFailed = local.failed > 0 || report.success === false || execution.result.status !== 0;
+    if (runFailed) failed = true;
+    runs.push({
+      tests: chunk.length,
+      status: runFailed ? 'failed' : local.tests === 0 ? 'no-tests-discovered' : 'passed',
+      exit_code: execution.result.status,
+      counts: local,
+      duration_ms: execution.duration_ms,
+      output: execution.output
+    });
+  }
+  return {
+    adapter: name,
+    command: [process.execPath, script, '...'],
+    status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
+    counts,
+    reason: failed ? `selected ${name} tests failed` : incomplete ? reason ?? `${name} output had no usable report` : null,
+    runs,
+    duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
+  };
+}
+
 function commandRun({root, config, component, tests, timeout, env}) {
   const args = component.command.flatMap((token) => token === '{tests}' ? tests : [token]);
   const execution = spawn(root, args[0], args.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
@@ -209,7 +293,9 @@ export function runSelection({root, config, selection, env = process.env, timeou
       ? nodeRun(options)
       : component.adapter === 'pytest'
         ? pytestRun(options)
-        : commandRun(options);
+        : component.adapter === 'vitest' || component.adapter === 'jest'
+          ? jsonReportRun({...options, name: component.adapter})
+          : commandRun(options);
     results.push({component: component.id, selected_tests: tests.length, ...result});
   }
   const statuses = results.map((result) => result.status);

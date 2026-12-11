@@ -5,6 +5,7 @@ import {discoverProject} from './discovery.js';
 import {EXIT} from './engine.js';
 import {assertRepositoryRoot, gitVersion, headCommit} from './git.js';
 import {findPython} from './python.js';
+import {resolveNodeTool} from './runner.js';
 import {normalizeRelative} from './util.js';
 
 const DOCTOR_SCHEMA = 'nidarium-verify-doctor/v1';
@@ -58,6 +59,13 @@ export function diagnose({root, configPath = null, env = process.env}) {
       checks.push(python
         ? check('ok', 'python', `${python.version} (${python.command})`)
         : check('warn', 'python', 'no interpreter found; pytest components will report incomplete execution'));
+    }
+
+    for (const name of ['vitest', 'jest']) {
+      if (!config.components.some((component) => component.adapter === name)) continue;
+      checks.push(resolveNodeTool(root, name)
+        ? check('ok', name, `node_modules/${name}`)
+        : check('warn', name, `${name} is not installed in node_modules; components will report incomplete execution`));
     }
   }
 

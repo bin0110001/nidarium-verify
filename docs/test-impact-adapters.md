@@ -52,6 +52,21 @@ selection rules or the evidence schema.
   synthetic projects. A large Python repository and the
   Tomefoundry/BookGenerator pilot remain open.
 
+### Vitest and Jest
+
+- `init` chooses Vitest or Jest when `package.json` lists that tool in its dependencies or test script; otherwise it uses the Node adapter.
+- `init` generated test globs for these adapters match only `.test.` and `.spec.` file names, so helper files in a test folder are not run.
+- Extensions: the same JavaScript and TypeScript set as the Node adapter.
+- Dependency extraction and selection use the Node scanner.
+- Vitest runs the installed `node_modules/vitest` binary with
+  `--reporter=json --outputFile` and reads the report file.
+- Jest runs the installed `node_modules/jest` binary with `--json
+  --outputFile --runTestsByPath --ci`.
+- Counts come from the JSON report. A missing tool, missing report or parse
+  failure is `incomplete`, not a skip.
+- The adapter does not accept a configured `command`; use the command adapter
+  for a custom runner.
+
 ### Generic command groups
 
 Use the command adapter for browser, integration or custom runners that cannot
@@ -89,9 +104,9 @@ change does not also need a graph fallback.
 
 ## Not implemented
 
-Vitest, Jest, Playwright, .NET project references, Rust Cargo, Godot/GDScript
-with GdUnit, Graphify-backed dependency providers and runtime coverage mapping
-remain subsequent work. Until then:
+Playwright, .NET project references, Rust Cargo, Godot/GDScript with GdUnit,
+Graphify-backed dependency providers and runtime coverage mapping remain
+subsequent work. Until then:
 
 - configure those suites with the command adapter;
 - add explicit mappings for cross-language or asset dependencies;

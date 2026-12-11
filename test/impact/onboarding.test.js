@@ -71,6 +71,42 @@ test('init detects a Python component and its import roots', (t) => {
   assert.ok(component.tests.includes('tests/**/test_*.py'));
 });
 
+test('init uses the listed test runner adapter instead of node --test', (t) => {
+  for (const tool of ['vitest', 'jest']) {
+    const repo = makeRepo(t, nodeFiles({
+      'package.json': JSON.stringify({name: 'fixture', devDependencies: {[tool]: '^1.0.0'}, scripts: {test: `${tool} run`}})
+    }));
+    const result = repo.run(['init', '--format', 'json']);
+    assert.equal(result.status, 0, result.stderr);
+    const created = JSON.parse(result.stdout);
+    assert.equal(created.config.components[0].id, tool);
+    assert.equal(created.config.components[0].adapter, tool);
+    assert.ok(created.warnings.some((warning) => warning.includes('Review it before the first run')));
+  }
+});
+
+test('init limits vitest and jest globs to test-file names', (t) => {
+  for (const tool of ['vitest', 'jest']) {
+    const repo = makeRepo(t, nodeFiles({
+      'package.json': JSON.stringify({name: 'fixture', devDependencies: {[tool]: '^1.0.0'}}),
+      'tests/helper.js': 'export function helper() {\n  return 1;\n}\n'
+    }));
+    const result = repo.run(['init', '--format', 'json']);
+    assert.equal(result.status, 0, result.stderr);
+    const component = JSON.parse(result.stdout).config.components[0];
+    assert.equal(component.adapter, tool);
+    assert.deepEqual(component.tests, ['tests/**/*.spec.js', 'tests/**/*.test.js']);
+  }
+  const nodeRepo = makeRepo(t, {
+    'package.json': '{"name":"fixture"}\n',
+    'src/util.js': 'export const value = 1;\n',
+    'tests/helper.js': 'export function helper() {\n  return 1;\n}\n'
+  });
+  const nodeResult = nodeRepo.run(['init', '--format', 'json']);
+  assert.equal(nodeResult.status, 0, nodeResult.stderr);
+  assert.deepEqual(JSON.parse(nodeResult.stdout).config.components[0].tests, ['tests/**/*.js']);
+});
+
 test('init does not run commands from the repository', (t) => {
   const repo = makeRepo(t, nodeFiles({
     'package.json': JSON.stringify({name: 'fixture', scripts: {test: 'node -e "require(\'fs\').writeFileSync(\'sentinel\', \'x\')"'}})
