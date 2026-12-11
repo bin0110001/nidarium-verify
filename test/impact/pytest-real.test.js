@@ -25,7 +25,7 @@ function findPytest() {
   return {prefix: null, tried};
 }
 
-test('The pytest adapter parses a real pytest run', (t) => {
+test('The pytest adapter parses real pytest pass and failure output', (t) => {
   const {prefix, tried} = findPytest();
   if (!prefix) {
     return t.skip(`real pytest is not available (tried: ${tried.join(', ')}); set NIDARIUM_VERIFY_PYTHON to an interpreter with pytest`);
@@ -52,4 +52,15 @@ test('The pytest adapter parses a real pytest run', (t) => {
   assert.equal(evidence.execution.components[0].adapter, 'pytest');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
   assert.equal(evidence.execution.components[0].runs[0].exit_code, 0);
+
+  repo.git('checkout', '--', 'src/shop/pricing.py');
+  repo.write({'tests/test_failing.py': 'def test_failure():\n    assert 1 == 2\n'});
+  const failure = repo.run(['run', '--working-tree', '--format', 'json']);
+  assert.equal(failure.status, 3, failure.stdout || failure.stderr);
+  const failed = JSON.parse(failure.stdout);
+  assert.equal(failed.verification_status, 'failed');
+  assert.equal(failed.selection.selected_count, 1);
+  assert.equal(failed.execution.components[0].adapter, 'pytest');
+  assert.equal(failed.execution.components[0].counts.failed, 1);
+  assert.equal(failed.execution.components[0].runs[0].exit_code, 1);
 });
