@@ -166,7 +166,7 @@ Rules:
 - `components` must be a non-empty list with unique ids and non-empty `source`
   and `tests` globs.
 - A test may belong to one component only. Overlap is a configuration error.
-- `adapter` is `node`, `pytest`, `vitest`, `jest` or `command`.
+- `adapter` is `node`, `pytest`, `vitest`, `jest`, `playwright` or `command`.
 - A `command` component needs both `command` and `success_pattern`. A zero exit
   without the pattern is incomplete, not a pass.
 - `include` patterns must match at least one discovered test. A stale mapping
@@ -224,6 +224,9 @@ inputs produce identical JSON.
 - `jest`: runs the installed `node_modules/jest` binary with `--json
   --runTestsByPath --ci` and reads the report file. A missing tool or report is
   `incomplete`.
+- `playwright`: runs the installed `node_modules/@playwright/test` binary with
+  the JSON reporter and reads the report file. A missing tool or report is
+  `incomplete`. Install browsers separately; the adapter does not.
 - `command`: runs a configured command once per component; an optional
   `{tests}` token expands the selected test files. The success pattern is
   required.
@@ -257,7 +260,7 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   Python files are marked dynamic and their components expand.
 - There is no test-result cache, distributed execution, per-test selection,
   coverage-based mapping, UI or MCP server.
-- Playwright, .NET, Rust Cargo, Godot/GdUnit and Graphify providers are not
+- .NET, Rust Cargo, Godot/GdUnit and Graphify providers are not
   implemented. Use the command adapter or explicit mappings meanwhile.
 - Selection targets five seconds for typical pilot repositories. This has not
   been measured on the pilots.

@@ -61,11 +61,11 @@ export function diagnose({root, configPath = null, env = process.env}) {
         : check('warn', 'python', 'no interpreter found; pytest components will report incomplete execution'));
     }
 
-    for (const name of ['vitest', 'jest']) {
+    for (const [name, packageName] of [['vitest', 'vitest'], ['jest', 'jest'], ['playwright', '@playwright/test']]) {
       if (!config.components.some((component) => component.adapter === name)) continue;
-      checks.push(resolveNodeTool(root, name)
-        ? check('ok', name, `node_modules/${name}`)
-        : check('warn', name, `${name} is not installed in node_modules; components will report incomplete execution`));
+      checks.push(resolveNodeTool(root, packageName)
+        ? check('ok', name, `node_modules/${packageName}`)
+        : check('warn', name, `node_modules/${packageName} is not installed; components will report incomplete execution`));
     }
   }
 

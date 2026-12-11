@@ -67,10 +67,28 @@ selection rules or the evidence schema.
 - The adapter does not accept a configured `command`; use the command adapter
   for a custom runner.
 
+### Playwright
+
+- `init` does not choose this adapter; browser suites often sit beside a unit
+  runner. Add a component with `adapter: playwright` and globs for the browser
+  test files.
+- Extensions: the same JavaScript and TypeScript set as the Node adapter.
+- Dependency extraction and selection use the Node scanner.
+- Playwright runs the installed `node_modules/@playwright/test` binary with
+  `test --reporter=json` and reads the report file named by
+  `PLAYWRIGHT_JSON_OUTPUT_NAME`.
+- Counts come from the report `stats`: `expected` and `flaky` are passed,
+  `unexpected` is failed and `skipped` is skipped.
+- A missing tool, missing report or parse failure is `incomplete`, not a skip.
+- The adapter does not install browsers. Install the browsers the suite needs
+  before the first run; a missing browser is a runner failure.
+- The adapter does not accept a configured `command`; use the command adapter
+  for a custom runner.
+
 ### Generic command groups
 
-Use the command adapter for browser, integration or custom runners that cannot
-yet use a native adapter.
+Use the command adapter for integration or custom runners that have no native
+adapter.
 
 ```yaml
 - id: browser
@@ -104,7 +122,7 @@ change does not also need a graph fallback.
 
 ## Not implemented
 
-Playwright, .NET project references, Rust Cargo, Godot/GDScript with GdUnit,
+.NET project references, Rust Cargo, Godot/GDScript with GdUnit,
 Graphify-backed dependency providers and runtime coverage mapping remain
 subsequent work. Until then:
 

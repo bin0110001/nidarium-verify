@@ -13,7 +13,7 @@ export const DEFAULT_CONFIG_NAMES = [
 ];
 
 const MODES = new Set(['affected', 'smoke', 'full']);
-const ADAPTERS = new Set(['node', 'pytest', 'vitest', 'jest', 'command']);
+const ADAPTERS = new Set(['node', 'pytest', 'vitest', 'jest', 'playwright', 'command']);
 
 function fail(message) {
   throw new ConfigError(message);
@@ -128,7 +128,7 @@ export function validateConfig(input, source = '<configuration>') {
     if (ids.has(id)) fail(`${where}.id "${id}" is duplicated`);
     ids.add(id);
     const adapter = component.adapter;
-    if (!ADAPTERS.has(adapter)) fail(`${where}.adapter must be node, pytest, vitest, jest or command`);
+    if (!ADAPTERS.has(adapter)) fail(`${where}.adapter must be node, pytest, vitest, jest, playwright or command`);
     const result = {
       id,
       source: globList(component.source ?? [], `${where}.source`, {allowEmpty: false}),
@@ -144,7 +144,7 @@ export function validateConfig(input, source = '<configuration>') {
     };
     if (adapter === 'command' && (!result.command || result.command.length === 0)) fail(`${where}.command is required for the command adapter`);
     if (adapter === 'command' && !result.success_pattern) fail(`${where}.success_pattern is required for the command adapter so a zero exit is not treated as success`);
-    if (['node', 'vitest', 'jest'].includes(adapter) && result.command) fail(`${where}.command is not supported for the ${adapter} adapter`);
+    if (['node', 'vitest', 'jest', 'playwright'].includes(adapter) && result.command) fail(`${where}.command is not supported for the ${adapter} adapter`);
     if (result.success_pattern) {
       try {
         new RegExp(result.success_pattern);

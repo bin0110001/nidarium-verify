@@ -166,7 +166,10 @@ export function resolveNodeTool(root, name) {
   } catch {
     return null;
   }
-  const bin = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin?.[name];
+  const entries = manifest.bin && typeof manifest.bin === 'object' ? Object.values(manifest.bin) : [];
+  const bin = typeof manifest.bin === 'string'
+    ? manifest.bin
+    : (manifest.bin?.[name] ?? entries.find((value) => typeof value === 'string'));
   if (!bin) return null;
   const script = path.resolve(path.dirname(manifestPath), bin);
   return fs.existsSync(script) ? script : null;
@@ -238,6 +241,76 @@ function jsonReportRun({root, config, component, tests, timeout, env, name}) {
   };
 }
 
+function playwrightRun({root, config, component, tests, timeout, env}) {
+  const script = resolveNodeTool(root, '@playwright/test');
+  if (!script) {
+    return {adapter: 'playwright', status: 'incomplete', reason: '@playwright/test is not installed in node_modules', runs: [], counts: {}, duration_ms: 0};
+  }
+  const runs = [];
+  const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  let failed = false;
+  let incomplete = false;
+  let reason = null;
+  for (const chunk of chunks(tests, CHUNK_SIZE)) {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nidarium-verify-playwright-'));
+    const reportPath = path.join(directory, 'report.json');
+    const execution = spawn(root, process.execPath, [script, 'test', '--reporter=json', ...chunk], {
+      timeout,
+      env: {...env, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath},
+      maxOutput: config.execution.max_output_bytes
+    });
+    let report = null;
+    try {
+      if (fs.existsSync(reportPath)) report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+    } catch {
+      report = null;
+    } finally {
+      fs.rmSync(directory, {recursive: true, force: true});
+    }
+    if (execution.result.error || execution.timed_out) {
+      incomplete = true;
+      reason = execution.timed_out ? 'playwright run timed out' : `playwright failed to start: ${execution.result.error?.message ?? 'unknown error'}`;
+      runs.push({tests: chunk.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output});
+      continue;
+    }
+    if (!report) {
+      incomplete = true;
+      reason = reason ?? 'playwright produced no JSON report';
+      runs.push({tests: chunk.length, status: 'incomplete', exit_code: execution.result.status, duration_ms: execution.duration_ms, output: execution.output});
+      continue;
+    }
+    const stats = report.stats ?? {};
+    const expected = Number(stats.expected ?? 0);
+    const flaky = Number(stats.flaky ?? 0);
+    const local = {
+      tests: expected + flaky + Number(stats.unexpected ?? 0) + Number(stats.skipped ?? 0),
+      passed: expected + flaky,
+      failed: Number(stats.unexpected ?? 0),
+      skipped: Number(stats.skipped ?? 0)
+    };
+    for (const key of Object.keys(counts)) counts[key] += local[key];
+    const runFailed = local.failed > 0 || execution.result.status !== 0;
+    if (runFailed) failed = true;
+    runs.push({
+      tests: chunk.length,
+      status: runFailed ? 'failed' : local.tests === 0 ? 'no-tests-discovered' : 'passed',
+      exit_code: execution.result.status,
+      counts: local,
+      duration_ms: execution.duration_ms,
+      output: execution.output
+    });
+  }
+  return {
+    adapter: 'playwright',
+    command: [process.execPath, script, 'test', '--reporter=json', '...'],
+    status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
+    counts,
+    reason: failed ? 'selected playwright tests failed' : incomplete ? reason ?? 'playwright output had no usable report' : null,
+    runs,
+    duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
+  };
+}
+
 function commandRun({root, config, component, tests, timeout, env}) {
   const args = component.command.flatMap((token) => token === '{tests}' ? tests : [token]);
   const execution = spawn(root, args[0], args.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
@@ -295,7 +368,9 @@ export function runSelection({root, config, selection, env = process.env, timeou
         ? pytestRun(options)
         : component.adapter === 'vitest' || component.adapter === 'jest'
           ? jsonReportRun({...options, name: component.adapter})
-          : commandRun(options);
+          : component.adapter === 'playwright'
+            ? playwrightRun(options)
+            : commandRun(options);
     results.push({component: component.id, selected_tests: tests.length, ...result});
   }
   const statuses = results.map((result) => result.status);
