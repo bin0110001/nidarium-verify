@@ -116,6 +116,7 @@ execution:
   max_output_bytes: 200000
   # python: [py, -3]          # optional interpreter command override
   # dotnet: [dotnet]          # optional SDK command override
+  # cargo: [cargo]            # optional Rust tool command override
 
 components:
   - id: backend
@@ -167,11 +168,12 @@ Rules:
 - `components` must be a non-empty list with unique ids and non-empty `source`
   and `tests` globs.
 - A test may belong to one component only. Overlap is a configuration error.
-- `adapter` is `node`, `pytest`, `vitest`, `jest`, `playwright`, `dotnet` or
-  `command`.
+- `adapter` is `node`, `pytest`, `vitest`, `jest`, `playwright`, `dotnet`,
+  `cargo` or `command`.
 - A `dotnet` component needs `project`, a repository-relative project or
-  solution path. The command runs the project as a whole; selection only
-  decides whether the component runs.
+  solution path. A `cargo` component needs `project`, its `Cargo.toml`. These
+  commands run the project as a whole; selection only decides whether the
+  component runs.
 - A `command` component needs both `command` and `success_pattern`. A zero exit
   without the pattern is incomplete, not a pass.
 - `include` patterns must match at least one discovered test. A stale mapping
@@ -236,6 +238,10 @@ inputs produce identical JSON.
   counts the outcomes in the report. C# dependencies use a lexical scan of
   namespaces, `using` directives and declared type names. `ProjectReference`
   and solution projects add their sources.
+- `cargo`: runs `cargo test --manifest-path <Cargo.toml> --no-fail-fast` and
+  sums the `test result:` lines. A missing cargo or summary is `incomplete`.
+  There is no Rust dependency scanner, so source changes expand to the
+  component's tests.
 - `command`: runs a configured command once per component; an optional
   `{tests}` token expands the selected test files. The success pattern is
   required.
@@ -271,7 +277,7 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   package references are not followed; no edge means a component fallback.
 - There is no test-result cache, distributed execution, per-test selection,
   coverage-based mapping, UI or MCP server.
-- Rust Cargo, Godot/GdUnit and Graphify providers are not implemented. Use
-  the command adapter or explicit mappings meanwhile.
+- Godot/GdUnit and Graphify providers are not implemented. Use the command
+  adapter or explicit mappings meanwhile.
 - Selection targets five seconds for typical pilot repositories. This has not
   been measured on the pilots.

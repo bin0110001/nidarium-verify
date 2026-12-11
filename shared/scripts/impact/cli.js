@@ -13,7 +13,7 @@ import {formatExplain, formatPlan, formatRun} from './report.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative} from './util.js';
 
-export const VERSION = '0.18.0';
+export const VERSION = '0.19.0';
 
 const HELP = `nidarium-verify ${VERSION}
 

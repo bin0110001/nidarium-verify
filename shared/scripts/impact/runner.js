@@ -6,6 +6,7 @@ import {performance} from 'node:perf_hooks';
 import {summarizeNodeSuite} from '../node-tap-summary.js';
 import {redactLog} from '../log-redaction.js';
 import {findPython} from './python.js';
+import {findCargo} from '../tool-discovery.js';
 
 const CHUNK_SIZE = 100;
 
@@ -389,6 +390,86 @@ function dotnetRun({root, config, component, tests, timeout, env}) {
   };
 }
 
+export function parseCargo(text) {
+  const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  let summaries = 0;
+  for (const match of text.matchAll(/test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; (\d+) filtered out/g)) {
+    summaries += 1;
+    counts.passed += Number(match[1]);
+    counts.failed += Number(match[2]);
+    counts.skipped += Number(match[3]);
+  }
+  counts.tests = counts.passed + counts.failed + counts.skipped;
+  return {counts, summaries};
+}
+
+function cargoRun({root, config, component, tests, timeout, env}) {
+  const base = config.execution.cargo ?? (() => {
+    const cargo = findCargo({env});
+    return cargo ? [cargo] : null;
+  })();
+  if (!base) {
+    return {
+      adapter: 'cargo',
+      status: 'incomplete',
+      reason: 'cargo command was not found (tried CARGO, PATH and CARGO_HOME); install Rust or set execution.cargo',
+      runs: [],
+      counts: {},
+      duration_ms: 0
+    };
+  }
+  const command = [...base, 'test', '--manifest-path', component.project, '--no-fail-fast'];
+  const execution = spawn(root, command[0], command.slice(1), {
+    timeout,
+    env: {...env, CARGO_TERM_COLOR: 'never'},
+    maxOutput: config.execution.max_output_bytes
+  });
+  if (execution.result.error || execution.timed_out) {
+    return {
+      adapter: 'cargo',
+      command,
+      status: 'incomplete',
+      reason: execution.timed_out
+        ? 'cargo test run timed out'
+        : execution.result.error?.code === 'ENOENT'
+          ? `cargo command was not found (${base[0]}); install Rust or set execution.cargo`
+          : `cargo test failed to start: ${execution.result.error?.message ?? 'unknown error'}`,
+      runs: [{tests: tests.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output}],
+      counts: {},
+      duration_ms: execution.duration_ms
+    };
+  }
+  const parsed = parseCargo(execution.output);
+  if (parsed.summaries === 0) {
+    return {
+      adapter: 'cargo',
+      command,
+      status: 'incomplete',
+      reason: 'cargo test produced no result summary',
+      runs: [{tests: tests.length, status: 'incomplete', exit_code: execution.result.status, duration_ms: execution.duration_ms, output: execution.output}],
+      counts: {},
+      duration_ms: execution.duration_ms
+    };
+  }
+  const failed = parsed.counts.failed > 0 || execution.result.status !== 0;
+  return {
+    adapter: 'cargo',
+    command,
+    status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+    reason: failed ? 'selected cargo tests failed' : parsed.counts.tests === 0 ? 'cargo reported no tests' : null,
+    runs: [{
+      tests: tests.length,
+      status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+      exit_code: execution.result.status,
+      counts: parsed.counts,
+      duration_ms: execution.duration_ms,
+      output: execution.output
+    }],
+    counts: parsed.counts,
+    duration_ms: execution.duration_ms
+  };
+}
+
 function commandRun({root, config, component, tests, timeout, env}) {
   const args = component.command.flatMap((token) => token === '{tests}' ? tests : [token]);
   const execution = spawn(root, args[0], args.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
@@ -450,7 +531,9 @@ export function runSelection({root, config, selection, env = process.env, timeou
             ? playwrightRun(options)
             : component.adapter === 'dotnet'
               ? dotnetRun(options)
-              : commandRun(options);
+              : component.adapter === 'cargo'
+                ? cargoRun(options)
+                : commandRun(options);
     results.push({component: component.id, selected_tests: tests.length, ...result});
   }
   const statuses = results.map((result) => result.status);

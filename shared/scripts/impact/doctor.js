@@ -7,6 +7,7 @@ import {EXIT} from './engine.js';
 import {assertRepositoryRoot, gitVersion, headCommit} from './git.js';
 import {findPython} from './python.js';
 import {resolveNodeTool} from './runner.js';
+import {findCargo} from '../tool-discovery.js';
 import {normalizeRelative} from './util.js';
 
 const DOCTOR_SCHEMA = 'nidarium-verify-doctor/v1';
@@ -60,6 +61,20 @@ export function diagnose({root, configPath = null, env = process.env}) {
       checks.push(python
         ? check('ok', 'python', `${python.version} (${python.command})`)
         : check('warn', 'python', 'no interpreter found; pytest components will report incomplete execution'));
+    }
+
+    const cargoComponents = config.components.filter((component) => component.adapter === 'cargo');
+    if (cargoComponents.length > 0) {
+      const configured = config.execution.cargo;
+      const cargo = configured?.[0] ?? findCargo({env});
+      checks.push(cargo
+        ? check('ok', 'cargo', configured ? configured.join(' ') : cargo)
+        : check('warn', 'cargo', 'cargo was not found; Rust components will report incomplete execution'));
+      for (const component of cargoComponents) {
+        checks.push(fs.existsSync(path.join(root, component.project))
+          ? check('ok', `cargo:${component.id}`, component.project)
+          : check('error', `cargo:${component.id}`, `manifest not found: ${component.project}`));
+      }
     }
 
     const dotnetComponents = config.components.filter((component) => component.adapter === 'dotnet');

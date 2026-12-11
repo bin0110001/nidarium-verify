@@ -117,6 +117,25 @@ selection rules or the evidence schema.
 - A focused test runs the adapter against a real SDK when one is available and
   skips with the reason when it is not.
 
+### Rust Cargo
+
+- `init` does not choose this adapter. Add a component with `adapter: cargo`,
+  `project` (the repository-relative `Cargo.toml`) and globs for the Rust test
+  files, usually `tests/**/*.rs`.
+- There is no Rust dependency scanner. A changed source file selects the
+  component's full test set through the no-dependents fallback. Selection is
+  test-file level; execution runs the crate or workspace as a whole.
+- The adapter runs `cargo test --manifest-path <Cargo.toml> --no-fail-fast`.
+  It finds cargo through `CARGO`, PATH or `CARGO_HOME/bin`, or uses the
+  `execution.cargo` array.
+- Counts come from each `test result:` summary line: passed, failed and
+  ignored (skipped) are summed. Cargo writes `Cargo.lock` and `target/`; add
+  both to `.gitignore` so the run does not change the workspace digest.
+- A missing cargo, missing summary or timeout is `incomplete`.
+- The adapter does not accept a configured `command` or a `{tests}` token.
+- A focused test runs against real cargo when it is found and skips with the
+  reason when it is not.
+
 ### Generic command groups
 
 Use the command adapter for integration or custom runners that have no native
@@ -154,8 +173,8 @@ change does not also need a graph fallback.
 
 ## Not implemented
 
-Rust Cargo, Godot/GDScript with GdUnit, Graphify-backed dependency providers
-and runtime coverage mapping remain subsequent work. Until then:
+Godot/GDScript with GdUnit, Graphify-backed dependency providers and runtime
+coverage mapping remain subsequent work. Until then:
 
 - configure those suites with the command adapter;
 - add explicit mappings for cross-language or asset dependencies;

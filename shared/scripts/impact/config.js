@@ -13,7 +13,7 @@ export const DEFAULT_CONFIG_NAMES = [
 ];
 
 const MODES = new Set(['affected', 'smoke', 'full']);
-const ADAPTERS = new Set(['node', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'command']);
+const ADAPTERS = new Set(['node', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'command']);
 
 function fail(message) {
   throw new ConfigError(message);
@@ -119,12 +119,13 @@ export function validateConfig(input, source = '<configuration>') {
   if (selection.granularity !== 'test_file') fail('selection.granularity must be test_file in version 1');
 
   const executionInput = root.execution === undefined ? {} : object(root.execution, 'execution');
-  keys(executionInput, ['timeout_seconds', 'max_output_bytes', 'python', 'dotnet'], 'execution');
+      keys(executionInput, ['timeout_seconds', 'max_output_bytes', 'python', 'dotnet', 'cargo'], 'execution');
   const execution = {
     timeout_seconds: executionInput.timeout_seconds === undefined ? 900 : positiveInteger(executionInput.timeout_seconds, 'execution.timeout_seconds'),
     max_output_bytes: executionInput.max_output_bytes === undefined ? 200000 : positiveInteger(executionInput.max_output_bytes, 'execution.max_output_bytes'),
     python: executionInput.python === undefined ? null : stringList(executionInput.python, 'execution.python', {allowEmpty: false}),
-    dotnet: executionInput.dotnet === undefined ? null : stringList(executionInput.dotnet, 'execution.dotnet', {allowEmpty: false})
+    dotnet: executionInput.dotnet === undefined ? null : stringList(executionInput.dotnet, 'execution.dotnet', {allowEmpty: false}),
+    cargo: executionInput.cargo === undefined ? null : stringList(executionInput.cargo, 'execution.cargo', {allowEmpty: false})
   };
 
   if (!Array.isArray(root.components) || root.components.length === 0) fail('components must be a non-empty list');
@@ -137,7 +138,7 @@ export function validateConfig(input, source = '<configuration>') {
     if (ids.has(id)) fail(`${where}.id "${id}" is duplicated`);
     ids.add(id);
     const adapter = component.adapter;
-    if (!ADAPTERS.has(adapter)) fail(`${where}.adapter must be node, pytest, vitest, jest, playwright, dotnet or command`);
+    if (!ADAPTERS.has(adapter)) fail(`${where}.adapter must be node, pytest, vitest, jest, playwright, dotnet, cargo or command`);
     const result = {
       id,
       source: globList(component.source ?? [], `${where}.source`, {allowEmpty: false}),
@@ -155,8 +156,8 @@ export function validateConfig(input, source = '<configuration>') {
     if (adapter === 'command' && (!result.command || result.command.length === 0)) fail(`${where}.command is required for the command adapter`);
     if (adapter === 'command' && !result.success_pattern) fail(`${where}.success_pattern is required for the command adapter so a zero exit is not treated as success`);
     if (['node', 'vitest', 'jest', 'playwright'].includes(adapter) && result.command) fail(`${where}.command is not supported for the ${adapter} adapter`);
-    if (adapter === 'dotnet' && !result.project) fail(`${where}.project is required for the dotnet adapter`);
-    if (adapter !== 'dotnet' && result.project) fail(`${where}.project is only supported for the dotnet adapter`);
+    if ((adapter === 'dotnet' || adapter === 'cargo') && !result.project) fail(`${where}.project is required for the ${adapter} adapter`);
+    if (!['dotnet', 'cargo'].includes(adapter) && result.project) fail(`${where}.project is only supported for the dotnet and cargo adapters`);
     if (result.success_pattern) {
       try {
         new RegExp(result.success_pattern);
