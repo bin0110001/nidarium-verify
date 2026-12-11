@@ -8,7 +8,7 @@ These are work items, not requirement records. Requirement state is in [requirem
 - Add a Graphify-backed dependency provider as an optional evidence source, never as a substitute for required checks (REQ-GRAPH-027).
 - Demonstrate a trusted verification producer and GitHub status replacement for one pilot before proposing any branch-protection change.
 - Measure selection latency against the five-second target and the 70% reduction target on pilot repositories; record false negatives and fallbacks.
-- Run a real pytest project and a large Python repository; validate interpreter and module-root configuration.
+- Run a large Python repository and the Tomefoundry/BookGenerator pytest pilot. Small local pytest pilots in `src/` and flat layouts passed on 2026-12-11, including interpreter and module-root checks.
 - Add a regression-case process for full-suite failures missed by affected selection.
 
 - Preserve source check coverage and required-case semantics while extracting independent utilities from Nidarium's EX-03-A bundle.

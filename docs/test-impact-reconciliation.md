@@ -56,6 +56,12 @@ state and open gaps are in [requirement status](requirements-status.md).
 | Node dependency resolution | Lexical; relative paths only; no TypeScript path aliases |
 | Python dependency resolution | Standard AST plus configured roots; no environment package graph |
 
+> Update 2026-12-11: a local pytest pilot on small synthetic projects passed;
+> see [impact adapters](test-impact-adapters.md). It used Python 3.15.2 and
+> pytest 9.2.0 in a repository `.venv` for a `src/` layout and a flat layout.
+> A large Python repository and the Tomefoundry/BookGenerator pilot remain
+> open. The row above keeps the delivery-time state and is unchanged.
+
 ## Simplification pass (2026-12-11)
 
 After the Pilot 1 commit, the engine was reviewed for complexity that did not
