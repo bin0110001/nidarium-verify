@@ -6,6 +6,7 @@ import {buildEvidence, writeEvidence} from './evidence.js';
 import {assertRepositoryRoot, contentDigest} from './git.js';
 import {buildGraph} from './graph.js';
 import {runSelection} from './runner.js';
+import {loadRegressionCases} from './regression.js';
 import {resolveScope} from './scopes.js';
 import {selectTests} from './selector.js';
 import {snapshotPath, writeSnapshot} from './snapshot.js';
@@ -40,7 +41,8 @@ export function planVerification({root, configPath = null, options = {}, env = p
   addChangedPathsToDiscovery(discovery, scope.changes);
   const graph = buildGraph({root, discovery, config, env});
   const mode = options.mode ?? config.selection.default_mode;
-  const selection = selectTests({config, discovery, graph, changes: scope.changes, mode});
+  const regressionCases = loadRegressionCases(root).cases;
+  const selection = selectTests({config, discovery, graph, changes: scope.changes, mode, regressionCases});
   return {
     schema: PLAN_SCHEMA,
     command: 'plan',

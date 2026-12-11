@@ -197,6 +197,32 @@ Use `--mode full` for a manual override. A scheduled full run that finds a
 failure missed by affected selection should produce a regression case for the
 selector rather than silently updating a baseline.
 
+### Regression cases
+
+A full-suite run can fail a test that affected selection did not run. Record
+that test as a regression case so later selections include it:
+
+```sh
+nidarium-verify run --mode full
+nidarium-verify regression add --test tests/price.test.js \
+  --evidence .nidarium-verify/evidence.json \
+  --reason "full suite failed while affected selection skipped this test"
+nidarium-verify regression list
+```
+
+- Recording is explicit. Adapter evidence has counts, not a portable list of
+  failed test names, so name the failed test yourself.
+- `regression add` needs a discovered test, failed evidence from a full-suite
+  run, and evidence that selected the test. It records the component, reason,
+  time and evidence digest in `.nidarium-verify/regression-cases.json`.
+- Later affected and smoke selections add each case with the
+  `regression-case` reason, even when no change selects that test. `--mode
+  full` already covers it.
+- `regression remove --test FILE` deletes a case. A case for a test that no
+  longer exists is a configuration error.
+- The cases file is local state. It is outside the content digest and is not a
+  workspace change.
+
 ## CLI and exit codes
 
 | Command | Purpose |
@@ -206,6 +232,7 @@ selector rather than silently updating a baseline.
 | `plan` | Dry-run selection; no tests execute |
 | `run` | Select, execute, write evidence and update the snapshot on success |
 | `explain --file FILE` | Show classification, mappings, dependents and selection |
+| `regression add\|list\|remove` | Record, list or delete a full-suite failure that affected selection missed |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
 
 | Exit code | Meaning |

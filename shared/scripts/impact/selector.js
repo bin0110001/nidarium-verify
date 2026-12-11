@@ -12,6 +12,7 @@ import {
 
 const RULE_ORDER = [
   'changed-test',
+  'regression-case',
   'explicit-mapping',
   'direct-dependency',
   'naming-convention',
@@ -156,10 +157,18 @@ function validateTargets(config, discovery) {
   }
 }
 
-export function selectTests({config, discovery, graph, changes, mode = 'affected'}) {
+export function selectTests({config, discovery, graph, changes, mode = 'affected', regressionCases = []}) {
   validateTargets(config, discovery);
   const selection = new Selection(discovery);
   const allTests = () => discovery.tests.map((test) => test.path);
+  const addRegressionCases = () => {
+    for (const entry of regressionCases) {
+      if (!discovery.testById.has(entry.test)) {
+        throw new ConfigError(`Regression case ${entry.test} is not a discovered test; remove the case or restore the test`);
+      }
+      selection.add(entry.test, 'regression-case', entry.reason ?? 'recorded full-suite regression case');
+    }
+  };
 
   if (mode === 'full') {
     for (const test of allTests()) selection.add(test, 'full-mode', 'explicit full-suite override');
@@ -175,6 +184,7 @@ export function selectTests({config, discovery, graph, changes, mode = 'affected
     for (const test of allTests()) {
       if (matchesAny(test, patterns)) selection.add(test, 'smoke-mode', 'configured smoke selection');
     }
+    addRegressionCases();
     return selection.finish({mode, fullSuite: false});
   }
 
@@ -284,6 +294,8 @@ export function selectTests({config, discovery, graph, changes, mode = 'affected
       }
     }
   }
+
+  addRegressionCases();
 
   for (const pattern of config.selection.mandatory_smoke) {
     for (const test of allTests()) {

@@ -13,6 +13,7 @@ nidarium-verify plan --working-tree
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main
 nidarium-verify explain --file webapp/db.py
+nidarium-verify regression add --test tests/price.test.js --evidence .nidarium-verify/evidence.json
 ```
 
 Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-impact-adapters.md), [evidence](docs/test-impact-evidence.md), [CI migration](docs/test-impact-ci-migration.md), [reconciliation](docs/test-impact-reconciliation.md), the [agent skill](skills/affected-verification/SKILL.md) and the [Nidarium example](examples/nidarium/README.md). Documentation upkeep uses the external [documentation skills](docs/documentation-skills.md) from the sibling `nidarium-documentation` suite. Nidarium Pilot 1 is recorded in the Nidarium repository with a green 2,421-test baseline and no missed affected test. Tomefoundry/BookGenerator, pytest execution on a real project and live GitHub status reporting are not done.

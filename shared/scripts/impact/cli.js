@@ -1,19 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {DEFAULT_CONFIG_NAMES, loadConfig} from './config.js';
-import {UsageError} from './errors.js';
+import {ConfigError, UsageError} from './errors.js';
 import {EXIT, exitCodeForStatus, planVerification, runVerification} from './engine.js';
-import {verifyEvidenceFile} from './evidence.js';
+import {EVIDENCE_SCHEMA, verifyEvidenceFile} from './evidence.js';
 import {assertRepositoryRoot} from './git.js';
 import {discoverProject} from './discovery.js';
 import {buildGraph} from './graph.js';
 import {formatInit, initProject} from './init.js';
 import {diagnose, formatDoctor} from './doctor.js';
 import {formatExplain, formatPlan, formatRun} from './report.js';
+import {addRegressionCase, loadRegressionCases, regressionCasesPath, removeRegressionCase} from './regression.js';
 import {explainFile} from './selector.js';
-import {isSafeRelative, normalizeRelative} from './util.js';
+import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.20.0';
+export const VERSION = '0.21.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -23,6 +24,7 @@ Usage:
   nidarium-verify plan [scope] [options]
   nidarium-verify run [scope] [options]
   nidarium-verify explain --file FILE [options]
+  nidarium-verify regression add|list|remove [options]
   nidarium-verify verify-evidence --evidence FILE [options]
 
 Comparison scope (choose one; default --working-tree):
@@ -42,6 +44,11 @@ Selection and execution:
 Setup:
   --force                      replace an existing configuration (init only)
 
+Regression cases:
+  --test FILE                  a discovered test path
+  --evidence FILE              failed full-suite evidence (default: .nidarium-verify/evidence.json)
+  --reason TEXT                why the case is recorded
+
 Evidence:
   --require-delivery           reject incremental or working-tree evidence
 
@@ -52,9 +59,9 @@ Exit codes:
   6 stale evidence or workspace
 `;
 
-const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence']);
+const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason']);
 const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version']);
-const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'verify-evidence', 'help', 'version'];
+const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'regression', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -63,10 +70,17 @@ function camel(name) {
 export function parseArgs(argv) {
   let command = argv[0] && !argv[0].startsWith('-') ? argv[0] : 'help';
   let index = argv[0] && !argv[0].startsWith('-') ? 1 : 0;
+  let action = null;
   const options = {format: 'human'};
   while (index < argv.length) {
     const token = argv[index++];
-    if (!token.startsWith('--')) throw new UsageError(`Unexpected argument "${token}"`);
+    if (!token.startsWith('--')) {
+      if (command === 'regression' && !action) {
+        action = token;
+        continue;
+      }
+      throw new UsageError(`Unexpected argument "${token}"`);
+    }
     let name = token.slice(2);
     let value = null;
     const equals = name.indexOf('=');
@@ -100,7 +114,67 @@ export function parseArgs(argv) {
   }
   if (options.workingTree && (options.base || options.incremental)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
-  return {command, options};
+  if (command === 'regression' && action && !['add', 'list', 'remove'].includes(action)) {
+    throw new UsageError('regression needs add, list or remove');
+  }
+  return {command, options, action};
+}
+
+function formatRegression(result) {
+  if (result.action === 'list') {
+    if (result.cases.length === 0) return 'No regression cases recorded.\n';
+    return `${result.cases.map((entry) => `${entry.test}  ${entry.component ?? 'unknown'}  ${entry.reason ?? ''}`.trimEnd()).join('\n')}\n`;
+  }
+  if (result.action === 'removed') return `Removed regression case ${result.test}.\n`;
+  return `Recorded regression case ${result.case.test} (${result.case.component}).\n`;
+}
+
+function regressionCommand(root, options, action) {
+  if (!['add', 'list', 'remove'].includes(action)) throw new UsageError('regression needs add, list or remove');
+  const config = loadConfig(root, options.config);
+  assertRepositoryRoot(root);
+  const discovery = discoverProject(root, config);
+  const relativePath = normalizeRelative(path.relative(root, regressionCasesPath(root)));
+  if (action === 'list') {
+    return {schema: 'nidarium-verify-regression/v1', command: 'regression', action: 'list', path: relativePath, cases: loadRegressionCases(root).cases};
+  }
+  if (!options.test) throw new UsageError(`regression ${action} needs --test`);
+  const test = normalizeRelative(options.test);
+  if (!isSafeRelative(test)) throw new UsageError('--test must be repository-relative');
+  if (action === 'remove') {
+    if (!removeRegressionCase(root, test)) throw new ConfigError(`No regression case is recorded for ${test}`);
+    return {schema: 'nidarium-verify-regression/v1', command: 'regression', action: 'removed', path: relativePath, test};
+  }
+  const component = discovery.testById.get(test);
+  if (!component) throw new ConfigError(`${test} is not a discovered test; add it to the configuration first`);
+  const evidenceFile = options.evidence ? path.resolve(root, options.evidence) : path.join(root, '.nidarium-verify', 'evidence.json');
+  if (!fs.existsSync(evidenceFile)) throw new ConfigError(`Evidence file was not found: ${evidenceFile}`);
+  let evidence;
+  try {
+    evidence = JSON.parse(fs.readFileSync(evidenceFile, 'utf8'));
+  } catch (error) {
+    throw new ConfigError(`Evidence file is not valid JSON: ${error.message}`);
+  }
+  if (evidence.schema !== EVIDENCE_SCHEMA) throw new ConfigError(`Evidence has an unexpected schema: ${evidence.schema ?? 'missing'}`);
+  if (evidence.verification_status !== 'failed') throw new ConfigError(`Evidence status is ${evidence.verification_status ?? 'unknown'}, not failed`);
+  if (evidence.selection?.full_suite !== true) throw new ConfigError('Evidence is not from a full-suite run');
+  if (!evidence.selection.selected?.some((entry) => entry.path === test)) throw new ConfigError(`Evidence did not include ${test}`);
+  const relativeEvidence = normalizeRelative(path.relative(root, evidenceFile));
+  if (!isSafeRelative(relativeEvidence)) throw new ConfigError('Evidence file must be inside the repository');
+  const entry = {
+    test,
+    component,
+    reason: options.reason ?? 'full-suite failure missed by affected selection',
+    recorded_at: new Date().toISOString(),
+    evidence: {
+      path: relativeEvidence,
+      sha256: sha256Text(fs.readFileSync(evidenceFile, 'utf8')),
+      head: evidence.workspace?.head ?? null,
+      scope: evidence.scope?.kind ?? null
+    }
+  };
+  addRegressionCase(root, entry);
+  return {schema: 'nidarium-verify-regression/v1', command: 'regression', action: 'added', path: relativePath, case: entry};
 }
 
 function print(value, format) {
@@ -131,7 +205,7 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
     if (error instanceof UsageError) process.stdout.write(HELP);
     return error.exitCode ?? EXIT.ERROR;
   }
-  const {command, options} = parsed;
+  const {command, options, action} = parsed;
   if (command === 'help') {
     process.stdout.write(HELP);
     return EXIT.OK;
@@ -169,6 +243,11 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
       });
       print(options.format === 'json' ? result.evidence : formatRun(result), options.format);
       return exitCodeForStatus(result.evidence.verification_status);
+    }
+    if (command === 'regression') {
+      const result = regressionCommand(root, options, action);
+      print(options.format === 'json' ? result : formatRegression(result), options.format);
+      return EXIT.OK;
     }
     if (command === 'explain') {
       const result = explainCommand(root, options);
