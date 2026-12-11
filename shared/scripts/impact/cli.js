@@ -193,7 +193,13 @@ function explainCommand(root, options) {
   const config = loadConfig(root, options.config);
   assertRepositoryRoot(root);
   const discovery = discoverProject(root, config);
-  return explainFile({file, config, discovery, graph: buildGraph({root, discovery, config})});
+  return explainFile({
+    file,
+    config,
+    discovery,
+    graph: buildGraph({root, discovery, config}),
+    regressionCases: loadRegressionCases(root).cases
+  });
 }
 
 export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}) {

@@ -49,6 +49,26 @@ test('A recorded full-suite failure runs in later affected selections', (t) => {
   assert.deepEqual(JSON.parse(result.stdout).selection.tests.map((entry) => entry.path), ['tests/other.test.js']);
 });
 
+test('explain includes recorded regression cases like plan', (t) => {
+  const repo = failingRepo(t);
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 3, result.stdout || result.stderr);
+  result = repo.run(['regression', 'add', '--test', 'tests/failing.test.js', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+
+  result = repo.run(['explain', '--file', 'src/other.js', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const selection = JSON.parse(result.stdout).selection;
+  const failing = selection.tests.find((entry) => entry.path === 'tests/failing.test.js');
+  assert.ok(failing, 'explain should include the recorded regression case');
+  assert.ok(failing.reasons.some((reason) => reason.rule === 'regression-case'));
+  assert.ok(selection.tests.some((entry) => entry.path === 'tests/other.test.js'));
+
+  result = repo.run(['explain', '--file', 'src/other.js']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.match(result.stdout, /tests\/failing\.test\.js \[regression-case\]/);
+});
+
 test('regression add rejects a passing run and an unknown test', (t) => {
   const repo = makeRepo(t, {
     'src/other.js': 'export const other = 1;\n',

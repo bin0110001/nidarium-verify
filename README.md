@@ -2,7 +2,7 @@
 
 Private, unpublished local extraction prototype for concrete verification utilities from Nidarium. This is a library slice, not a standalone verification service or release gate.
 
-## Test impact analysis (0.13.0)
+## Test impact analysis (0.21.0)
 
 The package now includes a standalone deterministic impact engine and the `nidarium-verify` CLI. It detects Git changes, selects affected tests from dependency and explicit evidence, runs Node test, pytest, Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit or configured command groups locally, and writes content-bound evidence. It needs no LLM, external service or database.
 
@@ -16,7 +16,7 @@ nidarium-verify explain --file webapp/db.py
 nidarium-verify regression add --test tests/price.test.js --evidence .nidarium-verify/evidence.json
 ```
 
-Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-impact-adapters.md), [evidence](docs/test-impact-evidence.md), [CI migration](docs/test-impact-ci-migration.md), [reconciliation](docs/test-impact-reconciliation.md), the [agent skill](skills/affected-verification/SKILL.md) and the [Nidarium example](examples/nidarium/README.md). Documentation upkeep uses the external [documentation skills](docs/documentation-skills.md) from the sibling `nidarium-documentation` suite. Nidarium Pilot 1 is recorded in the Nidarium repository with a green 2,421-test baseline and no missed affected test. Tomefoundry/BookGenerator, pytest execution on a real project and live GitHub status reporting are not done.
+Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-impact-adapters.md), [evidence](docs/test-impact-evidence.md), [CI migration](docs/test-impact-ci-migration.md), [reconciliation](docs/test-impact-reconciliation.md), the [agent skill](skills/affected-verification/SKILL.md) and the [Nidarium example](examples/nidarium/README.md). Documentation upkeep uses the external [documentation skills](docs/documentation-skills.md) from the sibling `nidarium-documentation` suite. Nidarium Pilot 1 is recorded in the Nidarium repository with a green 2,421-test baseline and no missed affected test. Tomefoundry/BookGenerator, a large Python repository and live GitHub status reporting are not done.
 
 ## Current slices
 

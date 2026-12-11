@@ -320,7 +320,7 @@ function applyMappings({file, config, discovery, selection}) {
   return selected;
 }
 
-export function explainFile({file, config, discovery, graph}) {
+export function explainFile({file, config, discovery, graph, regressionCases = []}) {
   const owners = componentsMatchingSourceGlob(discovery, file);
   const isTest = componentsMatchingTestGlob(discovery, file).length > 0;
   const fixture = discovery.fixtures.has(file) || isFixturePath(file);
@@ -341,6 +341,6 @@ export function explainFile({file, config, discovery, graph}) {
       .filter((component) => component.triggers.some((pattern) => matchesAny(file, [pattern])))
       .map((component) => component.id),
     dependent_tests: [...dependentsOf(graph, file)].filter((dependent) => discovery.testById.has(dependent)).sort((left, right) => left.localeCompare(right, 'en')),
-    selection: selectTests({config, discovery, graph, changes: [{status: 'M', path: file}]})
+    selection: selectTests({config, discovery, graph, changes: [{status: 'M', path: file}], regressionCases})
   };
 }

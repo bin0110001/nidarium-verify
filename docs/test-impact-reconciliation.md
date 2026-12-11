@@ -33,9 +33,15 @@ state and open gaps are in [requirement status](requirements-status.md).
   change.
 - Machine-readable reason for every selected test and every fallback.
 - Versioned configuration with strict validation; malformed input fails.
-- Node/TypeScript and Python AST dependency scanners; Node test, pytest and
-  configured command adapters.
-- Standalone CLI: `plan`, `run`, `explain`, `verify-evidence`.
+- Node/TypeScript and Python AST dependency scanners, a lexical C# scanner
+  with project references, and test adapters for Node, pytest, Vitest, Jest,
+  Playwright, .NET, Rust Cargo, Godot/GdUnit and configured commands.
+- Recorded regression cases: `regression add|list|remove` stores a test that a
+  full-suite run failed and affected selection missed. Every later affected and
+  smoke selection includes it with the `regression-case` reason.
+- Standalone CLI: `plan`, `run`, `explain`, `regression`, `verify-evidence`.
+  `explain` uses the same selection as `plan`, including recorded regression
+  cases.
 - Human and JSON output, distinct exit codes, explicit full and smoke modes.
 - Content-bound evidence, stale-content rejection and workspace change
   detection during execution.
@@ -87,12 +93,30 @@ The remaining suite passes unmodified in behavior; tests that described the
 removed cases were deleted or renamed. `npm test` is the evidence for this
 record.
 
+## Adapter and regression-case update (2026-12-11)
+
+Version 0.21.0 adds the adapters that this record first listed as deferred.
+Each one has a focused test and a real-tool test that skips with a reason when
+the tool is absent. Details are in [impact adapters](test-impact-adapters.md).
+
+- Vitest and Jest: JSON report parsing; `init` chooses one from `package.json`.
+- Playwright: JSON report parsing; browser suites sit beside a unit runner.
+- .NET: TRX parsing, a `project` key and `doctor` checks.
+- C# dependency mapping: lexical namespaces, `using`, aliases and fully
+  qualified names, plus chained `ProjectReference` sources.
+- Rust Cargo: `test result:` summary parsing and cargo discovery.
+- Godot/GdUnit: JUnit parsing and explicit exit-code handling.
+- Regression cases: a recorded full-suite failure is kept in
+  `.nidarium-verify/regression-cases.json` and added to later selections.
+
+No Rust or GDScript dependency scanner exists. A changed source file in those
+components selects the full test set through the no-dependents fallback.
+
 ## Deferred
 
-Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit, Graphify-backed
-dependencies, coverage-based mapping, test-result caching, per-test selection,
-distributed execution, UI, MCP, hosted services, LLM analysis and advanced
-analytics. These do not block the standalone MVP.
+Graphify-backed dependencies, coverage-based mapping, test-result caching,
+per-test selection, distributed execution, UI, MCP, hosted services, LLM
+analysis and advanced analytics. These do not block the standalone MVP.
 
 ## Requirement and work-item handling
 

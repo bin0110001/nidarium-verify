@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.13.0)
+# Test impact analysis and local verification (0.21.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -231,7 +231,7 @@ nidarium-verify regression list
 | `doctor` | Read-only diagnostics for tools, configuration, history and local state |
 | `plan` | Dry-run selection; no tests execute |
 | `run` | Select, execute, write evidence and update the snapshot on success |
-| `explain --file FILE` | Show classification, mappings, dependents and selection |
+| `explain --file FILE` | Show classification, mappings, dependents and selection, including recorded regression cases |
 | `regression add\|list\|remove` | Record, list or delete a full-suite failure that affected selection missed |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
 
