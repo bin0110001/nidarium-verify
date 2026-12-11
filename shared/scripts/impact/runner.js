@@ -311,6 +311,84 @@ function playwrightRun({root, config, component, tests, timeout, env}) {
   };
 }
 
+export function parseTrx(text) {
+  const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
+  const pattern = /<UnitTestResult\b[^>]*\boutcome="([^"]+)"/g;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    counts.tests += 1;
+    const outcome = match[1];
+    if (outcome === 'Passed') counts.passed += 1;
+    else if (outcome === 'NotExecuted' || outcome === 'Inconclusive') counts.skipped += 1;
+    else counts.failed += 1;
+  }
+  return counts;
+}
+
+function dotnetRun({root, config, component, tests, timeout, env}) {
+  const base = config.execution.dotnet ?? (env.NIDARIUM_VERIFY_DOTNET ? [env.NIDARIUM_VERIFY_DOTNET] : ['dotnet']);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nidarium-verify-dotnet-'));
+  const execution = spawn(root, base[0], [...base.slice(1), 'test', component.project, '--results-directory', directory, '--logger', 'trx;LogFileName=report.trx'], {
+    timeout,
+    env: {...env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1'},
+    maxOutput: config.execution.max_output_bytes
+  });
+  let trx = null;
+  try {
+    const reportPath = path.join(directory, 'report.trx');
+    if (fs.existsSync(reportPath)) trx = fs.readFileSync(reportPath, 'utf8');
+  } catch {
+    trx = null;
+  } finally {
+    fs.rmSync(directory, {recursive: true, force: true});
+  }
+  const command = [...base, 'test', component.project, '--logger', 'trx', '...'];
+  if (execution.result.error || execution.timed_out) {
+    return {
+      adapter: 'dotnet',
+      command,
+      status: 'incomplete',
+      reason: execution.timed_out
+        ? 'dotnet test run timed out'
+        : execution.result.error?.code === 'ENOENT'
+          ? `dotnet command was not found (${base[0]}); install the .NET SDK or set execution.dotnet`
+          : `dotnet test failed to start: ${execution.result.error?.message ?? 'unknown error'}`,
+      runs: [{tests: tests.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output}],
+      counts: {},
+      duration_ms: execution.duration_ms
+    };
+  }
+  if (!trx) {
+    return {
+      adapter: 'dotnet',
+      command,
+      status: 'incomplete',
+      reason: 'dotnet test produced no TRX report',
+      runs: [{tests: tests.length, status: 'incomplete', exit_code: execution.result.status, duration_ms: execution.duration_ms, output: execution.output}],
+      counts: {},
+      duration_ms: execution.duration_ms
+    };
+  }
+  const counts = parseTrx(trx);
+  const failed = counts.failed > 0 || execution.result.status !== 0;
+  return {
+    adapter: 'dotnet',
+    command,
+    status: failed ? 'failed' : counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+    reason: failed ? 'selected .NET tests failed' : counts.tests === 0 ? 'the TRX report has no test results' : null,
+    runs: [{
+      tests: tests.length,
+      status: failed ? 'failed' : counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+      exit_code: execution.result.status,
+      counts,
+      duration_ms: execution.duration_ms,
+      output: execution.output
+    }],
+    counts,
+    duration_ms: execution.duration_ms
+  };
+}
+
 function commandRun({root, config, component, tests, timeout, env}) {
   const args = component.command.flatMap((token) => token === '{tests}' ? tests : [token]);
   const execution = spawn(root, args[0], args.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
@@ -370,7 +448,9 @@ export function runSelection({root, config, selection, env = process.env, timeou
           ? jsonReportRun({...options, name: component.adapter})
           : component.adapter === 'playwright'
             ? playwrightRun(options)
-            : commandRun(options);
+            : component.adapter === 'dotnet'
+              ? dotnetRun(options)
+              : commandRun(options);
     results.push({component: component.id, selected_tests: tests.length, ...result});
   }
   const statuses = results.map((result) => result.status);

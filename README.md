@@ -4,7 +4,7 @@ Private, unpublished local extraction prototype for concrete verification utilit
 
 ## Test impact analysis (0.13.0)
 
-The package now includes a standalone deterministic impact engine and the `nidarium-verify` CLI. It detects Git changes, selects affected tests from dependency and explicit evidence, runs Node test, pytest, Vitest, Jest, Playwright or configured command groups locally, and writes content-bound evidence. It needs no LLM, external service or database.
+The package now includes a standalone deterministic impact engine and the `nidarium-verify` CLI. It detects Git changes, selects affected tests from dependency and explicit evidence, runs Node test, pytest, Vitest, Jest, Playwright, .NET or configured command groups locally, and writes content-bound evidence. It needs no LLM, external service or database.
 
 ```sh
 nidarium-verify init

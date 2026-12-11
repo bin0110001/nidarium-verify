@@ -1,3 +1,4 @@
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {loadConfig} from './config.js';
@@ -59,6 +60,20 @@ export function diagnose({root, configPath = null, env = process.env}) {
       checks.push(python
         ? check('ok', 'python', `${python.version} (${python.command})`)
         : check('warn', 'python', 'no interpreter found; pytest components will report incomplete execution'));
+    }
+
+    const dotnetComponents = config.components.filter((component) => component.adapter === 'dotnet');
+    if (dotnetComponents.length > 0) {
+      const command = config.execution.dotnet?.[0] ?? env.NIDARIUM_VERIFY_DOTNET ?? 'dotnet';
+      const probe = spawnSync(command, [...(config.execution.dotnet?.slice(1) ?? []), '--version'], {encoding: 'utf8', timeout: 30000});
+      checks.push(probe.status === 0
+        ? check('ok', 'dotnet', `SDK ${String(probe.stdout).trim()}`)
+        : check('warn', 'dotnet', `${command} did not run; .NET components will report incomplete execution`));
+      for (const component of dotnetComponents) {
+        checks.push(fs.existsSync(path.join(root, component.project))
+          ? check('ok', `dotnet:${component.id}`, component.project)
+          : check('error', `dotnet:${component.id}`, `project file not found: ${component.project}`));
+      }
     }
 
     for (const [name, packageName] of [['vitest', 'vitest'], ['jest', 'jest'], ['playwright', '@playwright/test']]) {

@@ -85,6 +85,30 @@ selection rules or the evidence schema.
 - The adapter does not accept a configured `command`; use the command adapter
   for a custom runner.
 
+### .NET
+
+- `init` does not choose this adapter. Add a component with `adapter: dotnet`,
+  `project` (the repository-relative `.csproj` or `.sln` path) and globs for
+  the C# test files.
+- There is no C# dependency scanner. A changed source file selects the
+  component's full test set through the no-dependents fallback. This is
+  conservative, not file-level mapping.
+- The component `project` runs as a whole. File-level selection decides
+  whether the component runs; it does not filter individual test methods.
+- The adapter runs `dotnet test <project> --results-directory ... --logger
+  "trx;LogFileName=report.trx"`. The SDK command is `dotnet` from
+  `NIDARIUM_VERIFY_DOTNET` or PATH, or the `execution.dotnet` array.
+- Counts come from TRX `<UnitTestResult>` outcomes: `Passed` is passed,
+  `NotExecuted` and `Inconclusive` are skipped, and any other outcome is
+  failed.
+- A missing SDK, missing TRX report or parse failure is `incomplete`, not a
+  skip.
+- `dotnet test` restores packages as usual. The host needs the SDK, the
+  project's package feeds and a matching target framework.
+- The adapter does not accept a configured `command` or a `{tests}` token.
+- A focused test runs the adapter against a real SDK when one is available and
+  skips with the reason when it is not.
+
 ### Generic command groups
 
 Use the command adapter for integration or custom runners that have no native
@@ -122,9 +146,8 @@ change does not also need a graph fallback.
 
 ## Not implemented
 
-.NET project references, Rust Cargo, Godot/GDScript with GdUnit,
-Graphify-backed dependency providers and runtime coverage mapping remain
-subsequent work. Until then:
+Rust Cargo, Godot/GDScript with GdUnit, Graphify-backed dependency providers
+and runtime coverage mapping remain subsequent work. Until then:
 
 - configure those suites with the command adapter;
 - add explicit mappings for cross-language or asset dependencies;
