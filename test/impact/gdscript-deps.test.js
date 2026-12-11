@@ -37,6 +37,51 @@ test('The GDScript scanner reads preload, load, class_name and extends', () => {
   assert.ok(scanned.referenced.includes('Util'));
 });
 
+test('A Godot project in a subfolder resolves res:// and class_name inside it', (t) => {
+  const repo = makeRepo(t, {
+    'game/project.godot': 'config_version=5\n',
+    'game/scripts/util.gd': 'class_name Util\nextends Node\n\nstatic func helper() -> int:\n\treturn 1\n',
+    'game/scripts/other.gd': 'class_name Other\nextends Node\n',
+    'game/test/test_util.gd': 'extends GdUnitTestSuite\n\nconst Util = preload("res://scripts/util.gd")\n\nfunc test_helper() -> void:\n\tassert_int(Util.helper()).is_equal(1)\n',
+    'game/test/test_other.gd': 'extends Other\n\nfunc test_other() -> void:\n\tpass\n',
+    'nidarium-verify.json': `${JSON.stringify(config([
+      {id: 'game', adapter: 'godot', source: ['game/scripts/**'], tests: ['game/test/**/*.gd'], project: 'game/project.godot'}
+    ]), null, 2)}\n`
+  });
+  repo.write({'game/scripts/util.gd': 'class_name Util\nextends Node\n\nstatic func helper() -> int:\n\treturn 2\n'});
+  let result = repo.run(['plan', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).selection.tests.map((entry) => entry.path), ['game/test/test_util.gd']);
+
+  repo.write({
+    'game/scripts/util.gd': 'class_name Util\nextends Node\n\nstatic func helper() -> int:\n\treturn 1\n',
+    'game/scripts/other.gd': 'class_name Other\nextends Node\n\nfunc label() -> String:\n\treturn "other"\n'
+  });
+  result = repo.run(['plan', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).selection.tests.map((entry) => entry.path), ['game/test/test_other.gd']);
+});
+
+test('Two Godot projects keep their class_name lookups apart', (t) => {
+  const repo = makeRepo(t, {
+    'project.godot': 'config_version=5\n',
+    'scripts/shared.gd': 'class_name Shared\nextends Node\n',
+    'test/test_shared.gd': 'extends Shared\n\nfunc test_shared() -> void:\n\tpass\n',
+    'game/project.godot': 'config_version=5\n',
+    'game/scripts/shared.gd': 'class_name Shared\nextends Node\n',
+    'game/test/test_shared.gd': 'extends Shared\n\nfunc test_shared() -> void:\n\tpass\n',
+    'game/test/test_plain.gd': 'extends GdUnitTestSuite\n\nfunc test_plain() -> void:\n\tpass\n',
+    'nidarium-verify.json': `${JSON.stringify(config([
+      {id: 'root', adapter: 'godot', source: ['scripts/**'], tests: ['test/**/*.gd'], project: 'project.godot'},
+      {id: 'game', adapter: 'godot', source: ['game/scripts/**'], tests: ['game/test/**/*.gd'], project: 'game/project.godot'}
+    ]), null, 2)}\n`
+  });
+  repo.write({'game/scripts/shared.gd': 'class_name Shared\nextends Node\n\nfunc label() -> String:\n\treturn "game"\n'});
+  const result = repo.run(['plan', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).selection.tests.map((entry) => entry.path), ['game/test/test_shared.gd']);
+});
+
 test('GDScript preload, class_name and extends paths select only dependent tests', (t) => {
   const repo = makeRepo(t, {
     ...files,

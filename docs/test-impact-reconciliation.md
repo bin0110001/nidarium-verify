@@ -122,8 +122,9 @@ fallback. Version 0.23.0 adds the scanner.
 - `res://` resolves below the Godot project that owns the script, so two
   projects in one repository do not mix. Computed paths, `@export` scene
   links, autoloads and engine classes are not followed.
-- An unresolved path keeps the no-dependents fallback. The focused test
-  checks a direct preload, a `class_name` reference and a transitive edge.
+- An unresolved path keeps the no-dependents fallback. The focused tests
+  check a direct preload, a `class_name` reference, a transitive edge, a
+  project in a subfolder and two projects that declare the same class name.
 
 ## Failed names and case review (0.22.0)
 
