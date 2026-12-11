@@ -11,6 +11,7 @@ an acceptance claim.
 - [GitHub Actions migration](test-impact-ci-migration.md)
 - [Portable agent skill](../skills/affected-verification/SKILL.md)
 - [Proposed requirements](../requirements/test-impact.sdoc)
+- [Requirement status](requirements-status.md)
 
 ## Quick start
 

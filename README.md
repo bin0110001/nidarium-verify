@@ -13,7 +13,7 @@ nidarium-verify run --base origin/main
 nidarium-verify explain --file webapp/db.py
 ```
 
-Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-impact-adapters.md), [evidence](docs/test-impact-evidence.md), [CI migration](docs/test-impact-ci-migration.md), [reconciliation](docs/test-impact-reconciliation.md), the [agent skill](skills/affected-verification/SKILL.md) and the [Nidarium example](examples/nidarium/README.md). Nidarium Pilot 1 is recorded in the Nidarium repository with a green 2,421-test baseline and no missed affected test. Tomefoundry/BookGenerator, pytest execution on a real project and live GitHub status reporting are not done.
+Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-impact-adapters.md), [evidence](docs/test-impact-evidence.md), [CI migration](docs/test-impact-ci-migration.md), [reconciliation](docs/test-impact-reconciliation.md), the [agent skill](skills/affected-verification/SKILL.md) and the [Nidarium example](examples/nidarium/README.md). Documentation upkeep uses the external [documentation skills](docs/documentation-skills.md) from the sibling `nidarium-documentation` suite. Nidarium Pilot 1 is recorded in the Nidarium repository with a green 2,421-test baseline and no missed affected test. Tomefoundry/BookGenerator, pytest execution on a real project and live GitHub status reporting are not done.
 
 ## Current slices
 
@@ -30,7 +30,7 @@ Run `npm test` with Node 22 or newer. Tests use a small synthetic lockfile fixtu
 
 ## Boundaries and remaining work
 
-Nidarium consumes these helpers through a private local archive and compatibility entrypoints. Nidarium retains check selection, release policy, evidence registration, scan triage and operational authority. This extraction does not establish any associated requirement as fulfilled, portable distribution, publication or state transfer. See [architecture](docs/architecture.md), [getting started](docs/getting-started.md), [migration](docs/migration.md) and the [backlog](docs/backlog.md).
+Nidarium consumes these helpers through a private local archive and compatibility entrypoints. Nidarium retains check selection, release policy, evidence registration, scan triage and operational authority. This extraction does not establish any associated requirement as fulfilled, portable distribution, publication or state transfer. See [architecture](docs/architecture.md), [getting started](docs/getting-started.md), [migration](docs/migration.md), [requirement status](docs/requirements-status.md) and the [backlog](docs/backlog.md).
 
 The per-UID ownership review preserves the exact Proposed statements for REQ-QA-003 and REQ-QA-008 and routes every other quality/artifact UID externally with reason and evidence. See [source inventory](docs/extraction-inventory.md), [requirement continuity](docs/requirements-index.md), and the [UID ownership review](docs/uid-ownership-review.md). The source checkout has no root LICENSE file, so this private prototype makes no licensing claim; do not redistribute or publish until the owner resolves licensing.
 

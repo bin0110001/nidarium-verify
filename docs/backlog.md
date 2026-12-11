@@ -1,5 +1,7 @@
 # Backlog
 
+These are work items, not requirement records. Requirement state is in [requirement status](requirements-status.md).
+
 - Run Pilot 1 on Nidarium: create a reviewed configuration, record a full-suite baseline, compare representative changes, measure selection and execution savings and keep delivery scope separate from incremental runs.
 - Run Pilot 2 on Tomefoundry/BookGenerator: Python and browser tests, database and shared fixtures, explicit template and asset mappings, agent skill adoption and measured savings.
 - Add Vitest, Jest, Playwright, .NET, Rust Cargo and Godot/GdUnit adapters; keep the command adapter and explicit mappings as interim paths.

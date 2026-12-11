@@ -1,7 +1,8 @@
 # P0 reconciliation: test impact analysis and local verification
 
 Date: 2026-12-10. Scope: the first standalone MVP. This is a working record,
-not a requirement acceptance or a production authorization.
+not a requirement acceptance or a production authorization. Per-requirement
+state and open gaps are in [requirement status](requirements-status.md).
 
 ## Existing material found
 

@@ -12,4 +12,4 @@ The standalone `nidarium-verify-tap` command captures an explicitly selected Nod
 
 The [bounded JSON worker](json-worker-v1.md) runs a caller-selected subprocess with output and time bounds. The caller owns environment, authorization, result validation and policy.
 
-The impact MVP is tested on synthetic Git repositories. The Nidarium and Tomefoundry pilots, a real pytest project, performance savings and any replacement of a required GitHub check remain unverified. `REQ-VIMP-001` to `REQ-VIMP-012` are proposed, not accepted.
+The impact MVP is tested on synthetic Git repositories. The Nidarium and Tomefoundry pilots, a real pytest project, performance savings and any replacement of a required GitHub check remain unverified. `REQ-VIMP-001` to `REQ-VIMP-012` are proposed, not accepted; see [requirement status](requirements-status.md).
