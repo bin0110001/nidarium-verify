@@ -2,7 +2,22 @@
 
 Private, unpublished local extraction prototype for concrete verification utilities from Nidarium. This is a library slice, not a standalone verification service or release gate.
 
+## Test impact analysis (0.13.0)
+
+The package now includes a standalone deterministic impact engine and the `nidarium-verify` CLI. It detects Git changes, selects affected tests from dependency and explicit evidence, runs Node, pytest or configured command groups locally, and writes content-bound evidence. It needs no LLM, external service or database.
+
+```sh
+nidarium-verify plan --working-tree
+nidarium-verify run --working-tree
+nidarium-verify run --base origin/main
+nidarium-verify explain --file webapp/db.py
+```
+
+Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-impact-adapters.md), [evidence](docs/test-impact-evidence.md), [CI migration](docs/test-impact-ci-migration.md), [reconciliation](docs/test-impact-reconciliation.md), the [agent skill](skills/affected-verification/SKILL.md) and the [Nidarium example](examples/nidarium/README.md). Nidarium Pilot 1 is recorded in the Nidarium repository with a green 2,421-test baseline and no missed affected test. Tomefoundry/BookGenerator, pytest execution on a real project and live GitHub status reporting are not done.
+
 ## Current slices
+
+- `src/impact/` exposes change detection, configuration, dependency graphs, deterministic selection, local execution, evidence and the standalone CLI. See [test impact analysis](docs/test-impact-analysis.md).
 
 - `src/repository-scan.js` exposes the existing bounded pattern scanner and local image-reference inspector. The caller supplies input text and paths, traverses Git, decides fixture classification and triage, and owns release policy. These patterns have known false positives and omissions; they do not validate credentials or prove an image safe. The transfer preserves source behavior from Nidarium `5e7c074c3327851a4de83807030f6030ab0f8998`, including redacted samples and its 4,000-character line cutoff.
 

@@ -1,0 +1,25 @@
+version: 1
+
+selection:
+  default_mode: affected
+  unknown_impact: component_or_full
+  granularity: test_file
+
+components:
+  - id: verify
+    adapter: node
+    source:
+      - src/**
+      - bin/**
+    tests:
+      - test/**/*.test.js
+      - test/**/*.test.mjs
+
+full_suite_triggers:
+  - package.json
+  - package-lock.json
+  - .github/workflows/ci.yml
+
+regression:
+  schedule: daily
+  before_stable_release: full

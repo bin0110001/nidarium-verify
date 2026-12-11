@@ -6,6 +6,6 @@ Trace Nidarium scripts/verify-local.js findCargo and its callers. Preserve expli
 
 Relevant ownership: EX-B06 / EX-03-A; REQ-QA-008 remains proposed and deferred, and REQ-CI-009 is a pinned proposed reference. This is a preservation slice, not acceptance. Run the focused destination tests while editing, then npm test and both requirement handoff checks with the pinned source available. Hand back the source and destination revisions, changed exports, focused and native results, known differences and rollback. Root integration requires consumer tests, a clean archive install and provenance before replacing its current helper.
 
-Status: the scoped local package transfer is implemented in 0.9.0; integration evidence and a new task should be recorded by the Nidarium integration owner.
+Status: the scoped local package transfer is implemented in 0.9.0; integration evidence and a new task should be recorded by the Nidarium integration owner. The 0.13.0 impact MVP is implemented in this checkout. Nidarium Pilot 1 is complete and recorded in that repository; the next pilot is Tomefoundry/BookGenerator, not another extraction slice.
 
 The 0.10.0 standalone Node TAP command is implemented and tested separately; the next implementation task should be scoped from the remaining backlog with the integration owner. Do not treat this historical tool-discovery task as pending.

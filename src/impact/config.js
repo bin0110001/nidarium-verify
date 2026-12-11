@@ -1,0 +1,190 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {ConfigError} from './errors.js';
+import {matchesGlob} from './glob.js';
+import {parseYaml} from './yaml.js';
+import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
+
+export const DEFAULT_CONFIG_NAMES = [
+  'nidarium-verify.yaml',
+  'nidarium-verify.yml',
+  '.nidarium-verify.yaml',
+  '.nidarium-verify.yml',
+  'nidarium-verify.json'
+];
+
+const MODES = new Set(['affected', 'smoke', 'full']);
+const UNKNOWN_IMPACT = new Set(['full', 'component', 'component_or_full']);
+const ADAPTERS = new Set(['node', 'pytest', 'command']);
+
+function fail(message) {
+  throw new ConfigError(message);
+}
+
+function object(value, where) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) fail(`${where} must be a mapping`);
+  return value;
+}
+
+function keys(value, allowed, where) {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) fail(`${where} has unknown key "${key}"`);
+  }
+}
+
+function nonEmptyString(value, where) {
+  if (typeof value !== 'string' || value.trim() === '') fail(`${where} must be a non-empty string`);
+  return value;
+}
+
+function stringList(value, where, {allowEmpty = true} = {}) {
+  if (!Array.isArray(value)) fail(`${where} must be a list`);
+  if (!allowEmpty && value.length === 0) fail(`${where} must not be empty`);
+  return value.map((entry, index) => nonEmptyString(entry, `${where}[${index}]`));
+}
+
+function globList(value, where, options) {
+  return stringList(value, where, options).map((glob, index) => {
+    if (/^[A-Za-z]:/.test(glob) || glob.startsWith('/') || glob.startsWith('\\')) {
+      fail(`${where}[${index}] must be a repository-relative glob`);
+    }
+    const normalized = normalizeRelative(glob);
+    if (!isSafeRelative(normalized)) fail(`${where}[${index}] must be a repository-relative glob`);
+    return normalized;
+  });
+}
+
+function positiveInteger(value, where) {
+  if (!Number.isSafeInteger(value) || value <= 0) fail(`${where} must be a positive integer`);
+  return value;
+}
+
+function checkMode(value, where) {
+  if (!MODES.has(value)) fail(`${where} must be one of affected, smoke or full`);
+  return value;
+}
+
+export function loadConfig(root, requested) {
+  let configPath = requested || null;
+  if (!configPath) {
+    for (const name of DEFAULT_CONFIG_NAMES) {
+      const candidate = path.join(root, name);
+      if (fs.existsSync(candidate)) {
+        configPath = candidate;
+        break;
+      }
+    }
+    if (!configPath) fail(`No impact configuration found in ${root}. Expected one of: ${DEFAULT_CONFIG_NAMES.join(', ')}`);
+  } else if (!path.isAbsolute(configPath)) {
+    configPath = path.join(root, configPath);
+  }
+  if (!fs.existsSync(configPath)) fail(`Impact configuration does not exist: ${configPath}`);
+  let raw;
+  try {
+    raw = fs.readFileSync(configPath, 'utf8');
+  } catch (error) {
+    fail(`Cannot read impact configuration: ${error.message}`);
+  }
+  let parsed;
+  try {
+    parsed = configPath.toLowerCase().endsWith('.json') ? JSON.parse(raw) : parseYaml(raw);
+  } catch (error) {
+    fail(`Invalid impact configuration ${configPath}: ${error.message}`);
+  }
+  const config = validateConfig(parsed, configPath);
+  config.configPath = configPath;
+  config.configSha256 = sha256Text(raw);
+  config.configVersion = config.version;
+  return config;
+}
+
+export function validateConfig(input, source = '<configuration>') {
+  const root = object(input, 'configuration');
+  keys(root, ['version', 'selection', 'components', 'mappings', 'full_suite_triggers', 'fixtures', 'regression', 'execution'], 'configuration');
+  if (root.version !== 1) fail(`${source}: version must be 1`);
+
+  const selectionInput = root.selection === undefined ? {} : object(root.selection, 'selection');
+  keys(selectionInput, ['default_mode', 'unknown_impact', 'granularity', 'mandatory_smoke'], 'selection');
+  const selection = {
+    default_mode: checkMode(selectionInput.default_mode ?? 'affected', 'selection.default_mode'),
+    unknown_impact: selectionInput.unknown_impact ?? 'component_or_full',
+    granularity: selectionInput.granularity ?? 'test_file',
+    mandatory_smoke: globList(selectionInput.mandatory_smoke ?? [], 'selection.mandatory_smoke')
+  };
+  if (!UNKNOWN_IMPACT.has(selection.unknown_impact)) fail('selection.unknown_impact must be full, component or component_or_full');
+  if (selection.granularity !== 'test_file') fail('selection.granularity must be test_file in version 1');
+
+  const executionInput = root.execution === undefined ? {} : object(root.execution, 'execution');
+  keys(executionInput, ['timeout_seconds', 'max_output_bytes', 'python'], 'execution');
+  const execution = {
+    timeout_seconds: executionInput.timeout_seconds === undefined ? 900 : positiveInteger(executionInput.timeout_seconds, 'execution.timeout_seconds'),
+    max_output_bytes: executionInput.max_output_bytes === undefined ? 200000 : positiveInteger(executionInput.max_output_bytes, 'execution.max_output_bytes'),
+    python: executionInput.python === undefined ? null : stringList(executionInput.python, 'execution.python', {allowEmpty: false})
+  };
+
+  if (!Array.isArray(root.components) || root.components.length === 0) fail('components must be a non-empty list');
+  const ids = new Set();
+  const components = root.components.map((entry, index) => {
+    const where = `components[${index}]`;
+    const component = object(entry, where);
+    keys(component, ['id', 'source', 'tests', 'adapter', 'command', 'success_pattern', 'timeout_seconds', 'smoke', 'triggers', 'fixtures', 'python_roots'], where);
+    const id = nonEmptyString(component.id, `${where}.id`);
+    if (ids.has(id)) fail(`${where}.id "${id}" is duplicated`);
+    ids.add(id);
+    const adapter = component.adapter;
+    if (!ADAPTERS.has(adapter)) fail(`${where}.adapter must be node, pytest or command`);
+    const result = {
+      id,
+      source: globList(component.source ?? [], `${where}.source`, {allowEmpty: false}),
+      tests: globList(component.tests ?? [], `${where}.tests`, {allowEmpty: false}),
+      adapter,
+      command: component.command === undefined ? null : stringList(component.command, `${where}.command`, {allowEmpty: false}),
+      success_pattern: component.success_pattern === undefined ? null : nonEmptyString(component.success_pattern, `${where}.success_pattern`),
+      timeout_seconds: component.timeout_seconds === undefined ? null : positiveInteger(component.timeout_seconds, `${where}.timeout_seconds`),
+      smoke: globList(component.smoke ?? [], `${where}.smoke`),
+      triggers: globList(component.triggers ?? [], `${where}.triggers`),
+      fixtures: globList(component.fixtures ?? [], `${where}.fixtures`),
+      python_roots: globList(component.python_roots ?? [], `${where}.python_roots`)
+    };
+    if (adapter === 'command' && (!result.command || result.command.length === 0)) fail(`${where}.command is required for the command adapter`);
+    if (adapter === 'command' && !result.success_pattern) fail(`${where}.success_pattern is required for the command adapter so a zero exit is not treated as success`);
+    if (adapter !== 'command' && result.command && adapter === 'node') fail(`${where}.command is not supported for the node adapter`);
+    if (result.success_pattern) {
+      try {
+        new RegExp(result.success_pattern);
+      } catch (error) {
+        fail(`${where}.success_pattern is not a valid regular expression: ${error.message}`);
+      }
+    }
+    return result;
+  });
+
+  if (root.fixtures !== undefined) globList(root.fixtures, 'fixtures');
+  const fixtures = globList(root.fixtures ?? [], 'fixtures');
+  const triggers = globList(root.full_suite_triggers ?? [], 'full_suite_triggers');
+
+  if (root.mappings !== undefined && !Array.isArray(root.mappings)) fail('mappings must be a list');
+  const mappings = (root.mappings ?? []).map((entry, index) => {
+    const where = `mappings[${index}]`;
+    const mapping = object(entry, where);
+    keys(mapping, ['changed', 'include', 'exclude'], where);
+    return {
+      changed: globList(mapping.changed ?? [], `${where}.changed`, {allowEmpty: false}),
+      include: globList(mapping.include ?? [], `${where}.include`, {allowEmpty: false}),
+      exclude: globList(mapping.exclude ?? [], `${where}.exclude`)
+    };
+  });
+
+  const regressionInput = root.regression === undefined ? {} : object(root.regression, 'regression');
+  keys(regressionInput, ['schedule', 'before_stable_release'], 'regression');
+  const regression = {
+    schedule: regressionInput.schedule === undefined ? null : nonEmptyString(regressionInput.schedule, 'regression.schedule'),
+    before_stable_release: regressionInput.before_stable_release === undefined ? null : nonEmptyString(regressionInput.before_stable_release, 'regression.before_stable_release')
+  };
+
+  return {version: 1, selection, execution, components, mappings, full_suite_triggers: triggers, fixtures, regression};
+}
+
+export function configTriggersFullSuite(config, file) {
+  return config.full_suite_triggers.some((pattern) => matchesGlob(file, pattern));
+}

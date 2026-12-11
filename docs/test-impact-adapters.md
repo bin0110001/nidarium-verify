@@ -1,0 +1,93 @@
+# Impact adapters
+
+The selector is language-neutral at the file level. A component chooses an
+adapter for test execution and the dependency scanner is chosen from the file
+extension. Adapters are replaceable; adding a runner does not change the
+selection rules or the evidence schema.
+
+## Implemented in the MVP
+
+### Node.js JavaScript and TypeScript
+
+- Extensions: `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`, `.cts`.
+- Extracts static `import ... from`, `export ... from`, `require(...)` and
+  literal `import(...)`.
+- Resolves only project-relative specifiers. It tries the exact path, the
+  supported extensions and `index` files. Bare packages are external.
+- Path aliases (`@/`, `~/`, `#`) are unresolved and cause a component fallback.
+- A non-literal dynamic import or require marks the file dynamic.
+- Comments and shebangs are removed before scanning; this is a lexical scan,
+  not a full language parser.
+- Execution: `node --test <files>` in chunks. A complete TAP summary is
+  required. Timeouts, missing totals, cancelled tests and nonzero exits do not
+  pass.
+
+### Python
+
+- Extensions: `.py`, `.pyi`.
+- Dependency extraction runs a bundled standard-library script that uses
+  Python's `ast` module. It records imports, relative levels, submodule aliases
+  and dynamic `__import__` or `importlib.import_module` calls.
+- The interpreter is selected from `NIDARIUM_VERIFY_PYTHON`, the
+  `execution.python` array, `.venv` or `venv` under the repository root, then
+  `python3`, `python` and `py -3`.
+- Module candidates are tried under the repository root and each component's
+  `python_roots` and source-glob prefixes. Missing modules keep a logical
+  candidate path so deleted or renamed modules still create reverse edges.
+- If Python is unavailable, every Python file is marked dynamic and its
+  component expands. This is conservative, not a silent skip.
+- Execution: `python -m pytest <files>` with `-p no:cacheprovider`, no color
+  and quiet output, or the component's configured command. The adapter needs a
+  pytest result summary, not only an exit code. Exit code 5 is reported as no
+  tests collected.
+- The destination suite tests the adapter command and summary path with a
+  synthetic interpreter command because this host does not have pytest
+  installed. A real pytest project is a pilot task.
+
+### Generic command groups
+
+Use the command adapter for browser, integration or custom runners that cannot
+yet use a native adapter.
+
+```yaml
+- id: browser
+  adapter: command
+  source: [webapp/static/**, webapp/templates/**]
+  tests: [tests/*-ui-test.js]
+  command: [node, scripts/run-ui-tests.js, '{tests}']
+  success_pattern: 'UI tests passed'
+```
+
+- `{tests}` expands to the selected files. Without the token the command runs
+  once for the component.
+- `success_pattern` is mandatory. A zero exit without a matching line is
+  `incomplete`.
+- The command is executed without a shell. Use an executable plus arguments.
+
+### Explicit mappings
+
+Mappings are the reliable path for templates, assets, schemas, API contracts,
+configuration and generated files that imports cannot reveal.
+
+```yaml
+mappings:
+  - changed: [webapp/templates/**]
+    include: [tests/*-ui-test.js]
+    exclude: [tests/*-legacy-ui-test.js]
+```
+
+A mapping that matches no discovered test is a configuration error. A mapped
+change does not also need a graph fallback.
+
+## Not implemented
+
+Vitest, Jest, Playwright, .NET project references, Rust Cargo, Godot/GDScript
+with GdUnit, Graphify-backed dependency providers and runtime coverage mapping
+remain subsequent work. Until then:
+
+- configure those suites with the command adapter;
+- add explicit mappings for cross-language or asset dependencies;
+- use `--mode full` where the adapter cannot provide trustworthy selection.
+
+Do not claim that a command adapter provides test-level or file-level mapping.
+It runs the configured group and records that group's evidence.

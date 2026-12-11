@@ -1,0 +1,42 @@
+version: 1
+
+# Pilot 1 configuration for Nidarium's Node test suite.
+# Example copied from Nidarium Pilot 1; review the globs and the owner
+# decision before use. Scope: the files `npm test` discovers. Browser, Rust
+# and container suites are separate commands and are not represented here.
+# Unknown paths expand to the full Node suite.
+selection:
+  default_mode: affected
+  unknown_impact: full
+  granularity: test_file
+
+execution:
+  timeout_seconds: 1800
+  max_output_bytes: 200000
+
+components:
+  - id: factory
+    adapter: node
+    source:
+      - src/**
+      - scripts/**
+      - extensions/**
+    tests:
+      - test/**/*.test.js
+      - test/**/*.test.mjs
+    timeout_seconds: 1800
+
+full_suite_triggers:
+  - package.json
+  - package-lock.json
+  - Dockerfile*
+  - compose/**
+  - requirements*.txt
+  - requirements-strictdoc.lock
+  - schemas/**
+  - config/**
+  - .github/**
+
+regression:
+  schedule: daily
+  before_stable_release: full

@@ -1,0 +1,74 @@
+[DOCUMENT]
+TITLE: Test impact analysis and selective verification requirements (proposed)
+
+[REQUIREMENT]
+UID: REQ-VIMP-001
+TITLE: Deterministic selection with evidence
+STATEMENT: The verification tool shall select tests from an explicit change set by deterministic rules and shall record a machine-readable reason for every selected test.
+COMMENT: Proposed for the Nidarium Verify 0.13.0 impact MVP. No requirement acceptance is claimed. Source reconciliation is in docs/test-impact-reconciliation.md.
+
+[REQUIREMENT]
+UID: REQ-VIMP-002
+TITLE: Distinct comparison scopes
+STATEMENT: The tool shall distinguish incremental changes since the last successfully validated workspace snapshot from delivery changes relative to a target baseline and shall never present incremental evidence as delivery evidence.
+COMMENT: Proposed. Delivery scope uses the merge base plus working-tree changes; incremental scope uses a stored snapshot bound to tested content.
+
+[REQUIREMENT]
+UID: REQ-VIMP-003
+TITLE: Conservative fallback
+STATEMENT: When the tool cannot determine the impact of a change reliably, it shall expand selection to the owning component or the full suite according to configuration and shall record the fallback reason.
+COMMENT: Proposed. Dynamic imports, unresolved dependencies, deleted or renamed modules, unmapped executable files and unknown build inputs are conservative cases.
+
+[REQUIREMENT]
+UID: REQ-VIMP-004
+TITLE: Validated project configuration
+STATEMENT: The tool shall validate a versioned project configuration and shall treat malformed configuration as an error, not as permission to skip tests.
+COMMENT: Proposed. The version 1 schema is documented in docs/test-impact-analysis.md.
+
+[REQUIREMENT]
+UID: REQ-VIMP-005
+TITLE: Replaceable language and runner adapters
+STATEMENT: The tool shall select files independently of language and shall execute them through replaceable adapters that declare their supported test runner.
+COMMENT: Proposed. The MVP provides Node, pytest and configured command adapters.
+
+[REQUIREMENT]
+UID: REQ-VIMP-006
+TITLE: Content-bound verification evidence
+STATEMENT: The tool shall bind verification evidence to the exact tested content, selection policy and configuration digest, and shall reject evidence after relevant content changes.
+COMMENT: Proposed. Evidence is not an authorization for a required check unless it comes from the authorized verification boundary.
+
+[REQUIREMENT]
+UID: REQ-VIMP-007
+TITLE: Truthful execution outcomes
+STATEMENT: The tool shall distinguish no tests required, no tests discovered, incomplete execution, failed execution and successful execution, and shall not treat a zero process exit or incomplete output as success.
+COMMENT: Proposed.
+
+[REQUIREMENT]
+UID: REQ-VIMP-008
+TITLE: Workspace reuse
+STATEMENT: The tool shall support repeated validation in one workspace, recalculate changes after repairs, invalidate stale dependency information and detect changes made during execution.
+COMMENT: Proposed. The MVP stores local snapshots and evidence files; it does not introduce a service or database.
+
+[REQUIREMENT]
+UID: REQ-VIMP-009
+TITLE: Controlled full regression
+STATEMENT: The tool shall support configured full regression triggers for scheduled runs, stable releases, dependency changes, shared infrastructure, unknown impact, policy changes and manual overrides.
+COMMENT: Proposed. The configuration records the policy; scheduling and release authorization remain with the consumer.
+
+[REQUIREMENT]
+UID: REQ-VIMP-010
+TITLE: Agent verification workflow
+STATEMENT: A coding agent shall run affected selection after a change, repair selected failures, recalculate impact after further changes and use delivery-scope validation before completing the task, and shall not remove selected tests or weaken policy to obtain a pass.
+COMMENT: Proposed. The portable skill is skills/affected-verification/SKILL.md.
+
+[REQUIREMENT]
+UID: REQ-VIMP-011
+TITLE: Trusted status reporting
+STATEMENT: A required-check status shall be reported only from evidence produced at the authorized verification boundary and bound to the tested commit or content digest.
+COMMENT: Proposed. The reporter refuses unsigned passing evidence; the authoring agent must not assert its own required-check result.
+
+[REQUIREMENT]
+UID: REQ-VIMP-012
+TITLE: Standalone operation
+STATEMENT: The tool shall run as a standalone local command without an LLM, an external service, a persistent daemon or a database for normal execution.
+COMMENT: Proposed. The MVP is a Node package and CLI with a local file-based evidence and snapshot store.

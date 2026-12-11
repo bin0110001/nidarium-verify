@@ -1,0 +1,261 @@
+# Test impact analysis and local verification (0.13.0)
+
+This page describes the standalone impact MVP in `@nidarium/verify`. It selects
+the tests affected by a Git change, runs them locally and writes evidence bound
+to the tested content. It is a library and CLI, not a service, a release gate or
+an acceptance claim.
+
+- [Reconciliation and scope](test-impact-reconciliation.md)
+- [Language and runner adapters](test-impact-adapters.md)
+- [Evidence and trusted status](test-impact-evidence.md)
+- [GitHub Actions migration](test-impact-ci-migration.md)
+- [Portable agent skill](../skills/affected-verification/SKILL.md)
+- [Proposed requirements](../requirements/test-impact.sdoc)
+
+## Quick start
+
+Requirements: Node 22 or newer and Git. Python is required only for Python
+dependencies and pytest. No runtime npm dependencies are declared.
+
+```sh
+npm ci --offline --ignore-scripts
+npm test
+node bin/nidarium-verify.js version
+```
+
+In an external repository, copy or install the package, add a configuration and
+run:
+
+```sh
+nidarium-verify plan --working-tree
+nidarium-verify run --working-tree
+nidarium-verify run --base origin/main
+nidarium-verify run --mode smoke
+nidarium-verify run --mode full
+nidarium-verify explain --file webapp/db.py
+nidarium-verify run --format json
+```
+
+The command reads `nidarium-verify.yaml`, `nidarium-verify.yml`,
+`.nidarium-verify.yaml`, `.nidarium-verify.yml` or `nidarium-verify.json` from
+the repository root. Use `--config FILE` to select another file and `--root DIR`
+to select another repository root. The root must be the Git top level.
+
+## Comparison scopes
+
+| Scope | Changes included | Delivery claim |
+| --- | --- | --- |
+| `--working-tree` (default) | Staged, unstaged and untracked files against `HEAD` | No |
+| `--base REF` | Merge base of `REF` and `HEAD`, plus the working tree | Yes; recorded as delivery |
+| `--commit FROM..TO` | Changes between two commits | No |
+| `--incremental` | Changes since the last successful snapshot, plus new commits | No |
+
+`--incremental` needs `.nidarium-verify/snapshot.json`. The snapshot stores the
+commit, the tested content digest and the per-file hashes of the content that
+was dirty when validation passed. A later run excludes files whose hash still
+matches that snapshot. The snapshot is written only after a successful run,
+not after a failure, timeout or workspace change.
+
+Missing commits, an unresolvable reference, a merge base that does not exist
+and an unusable snapshot are explicit errors. Incremental output always says
+that it is not delivery validation.
+
+## Selection rules
+
+The selector takes the union of:
+
+1. Changed test files.
+2. Explicit `mappings` entries.
+3. Direct test dependents of a changed source file.
+4. Transitive test dependents, traversed through the reverse dependency graph
+   with cycle protection.
+5. Test naming and directory conventions.
+6. `selection.mandatory_smoke` tests.
+7. Component-wide validation from `components[].triggers`.
+8. Configured `full_suite_triggers`.
+
+Every selected test carries one or more reasons with the rule name, a detail
+and, for dependency reasons, the dependency chain. Reasons are sorted so that
+identical inputs produce identical JSON.
+
+The dependency graph is built from current files. For deletions and renames,
+a baseline graph at the delivery merge base, commit `FROM` or snapshot commit
+is also consulted. An import of a deleted or renamed module still creates a
+reverse edge from the importing test.
+
+### Conservative fallback
+
+The selector expands instead of assuming that unselected tests are safe:
+
+| Situation | Fallback |
+| --- | --- |
+| Changed source has no discoverable test dependent | All tests in its component |
+| Deleted or renamed source or test | All tests in its component |
+| Changed source, or a selected test, has a dynamic, unresolved or unparsable dependency | All tests in its component |
+| Shared fixture has no discoverable dependent | All tests of its owning components |
+| Build or dependency configuration changed | Full suite |
+| Unknown, unmapped file | Full suite unless `unknown_impact` says otherwise |
+| Full-suite trigger matched | Full suite |
+
+`selection.unknown_impact` accepts `full`, `component` or `component_or_full`.
+The last value uses the owning component when it can be identified; otherwise
+it uses the full suite. Naming conventions alone never justify exclusion.
+
+## Configuration (version 1)
+
+```yaml
+version: 1
+
+selection:
+  default_mode: affected
+  unknown_impact: component_or_full
+  granularity: test_file
+  mandatory_smoke:
+    - tests/smoke.test.js
+
+execution:
+  timeout_seconds: 900
+  max_output_bytes: 200000
+  # python: [py, -3]          # optional interpreter command override
+
+components:
+  - id: backend
+    source:
+      - webapp/**
+    tests:
+      - tests/test_*.py
+    adapter: pytest
+    python_roots:
+      - webapp
+    timeout_seconds: 600
+
+  - id: browser
+    source:
+      - webapp/static/**
+      - webapp/templates/**
+    tests:
+      - tests/*-ui-test.js
+    adapter: command
+    command: [node, scripts/run-ui-tests.js, '{tests}']
+    success_pattern: 'UI tests passed'
+    smoke:
+      - tests/ui-smoke-test.js
+
+mappings:
+  - changed:
+      - webapp/db.py
+    include:
+      - tests/test_database*.py
+      - tests/test_migrations*.py
+
+full_suite_triggers:
+  - pyproject.toml
+  - requirements*.txt
+  - package-lock.json
+  - Dockerfile
+
+fixtures:
+  - test/fixtures/**
+
+regression:
+  schedule: daily
+  before_stable_release: full
+```
+
+Rules:
+
+- `version` must be `1`.
+- `components` must be a non-empty list with unique ids and non-empty `source`
+  and `tests` globs.
+- A test may belong to one component only. Overlap is a configuration error.
+- `adapter` is `node`, `pytest` or `command`.
+- A `command` component needs both `command` and `success_pattern`. A zero exit
+  without the pattern is incomplete, not a pass.
+- `include` patterns must match at least one discovered test. A stale mapping
+  is a configuration error.
+- `mandatory_smoke` patterns must match at least one discovered test.
+- Unknown keys, tabs, duplicate keys and unsupported YAML constructs are
+  errors.
+- Globs are repository-relative. `**` crosses directories; `*` and `?` do not.
+- Files under `.nidarium-verify/` are local state and are not changes.
+
+Use `fixtures` or component `fixtures` for shared test data. Files under a
+test directory are inferred as fixtures too. A changed fixture selects the
+tests that depend on it, or the owning component when no dependency is known.
+
+### Full regression policy
+
+`regression.schedule` and `regression.before_stable_release` are recorded in
+the plan and evidence. The tool does not schedule jobs or authorize a release.
+Use `--mode full` for a manual override. A scheduled full run that finds a
+failure missed by affected selection should produce a regression case for the
+selector rather than silently updating a baseline.
+
+## CLI and exit codes
+
+| Command | Purpose |
+| --- | --- |
+| `plan` | Dry-run selection; no tests execute |
+| `run` | Select, execute, write evidence and update the snapshot on success |
+| `explain --file FILE` | Show classification, mappings, dependents and selection |
+| `verify-evidence --evidence FILE` | Recheck evidence against current content |
+| `report-github` | Report a verified status to GitHub |
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Success or no tests required |
+| 1 | Internal error |
+| 2 | No tests discovered unexpectedly |
+| 3 | Selected tests failed |
+| 4 | Invalid configuration, history or usage |
+| 5 | Incomplete execution: timeout, missing runner or no trustworthy summary |
+| 6 | Stale evidence or workspace changed during execution |
+
+Human output lists changes, selected and excluded counts, reasons and fallback
+reasons. `--format json` returns the plan or evidence object. Identical plan
+inputs produce identical JSON.
+
+## Execution results
+
+- `node`: runs `node --test` in chunks and requires a complete TAP summary.
+- `pytest`: runs the interpreter with `-m pytest` or the configured command and
+  requires a result summary. Exit code 5 means no tests were collected.
+- `command`: runs a configured command once per component; an optional
+  `{tests}` token expands the selected test files. The success pattern is
+  required.
+
+A timeout, a missing summary or a zero exit without required evidence is an
+`incomplete` result. Test output is redacted with the existing `redactLog`
+helper and bounded.
+
+## Evidence and local state
+
+`run` writes `.nidarium-verify/evidence.json` unless `--no-report` is given.
+`--report FILE` writes another path. Evidence contains:
+
+- comparison scope and delivery flag;
+- commit and content digest before and after execution;
+- configuration path and SHA-256;
+- changed files and every selection reason and fallback;
+- execution status, counts, duration and bounded output;
+- Node, Git, Python, platform, architecture and OS identity.
+
+The run is `stale-workspace` and exits 6 if the content digest changes during
+execution. No snapshot is written. See [evidence and trusted status](test-impact-evidence.md).
+
+## Limits
+
+- The MVP selects at test-file granularity.
+- The Node scanner is lexical and resolves relative imports only. Bare package
+  imports are external. Path aliases are unresolved and trigger a component
+  fallback.
+- Python dependencies use the Python `ast` module. If no interpreter is found,
+  Python files are marked dynamic and their components expand.
+- The baseline graph is capped at 4,000 files. A truncated baseline is recorded
+  and deletions or renames stay conservative.
+- There is no test-result cache, distributed execution, per-test selection,
+  coverage-based mapping, UI or MCP server.
+- Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit and Graphify providers
+  are not implemented. Use the command adapter or explicit mappings meanwhile.
+- Selection targets five seconds for typical pilot repositories. This has not
+  been measured on the pilots.

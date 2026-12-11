@@ -1,5 +1,15 @@
 # Getting started
 
+The standalone impact command is available after checkout:
+
+```sh
+node bin/nidarium-verify.js version
+node bin/nidarium-verify.js plan --working-tree --config path/to/nidarium-verify.yaml
+node bin/nidarium-verify.js run --working-tree --format json
+```
+
+It needs a Git repository with at least one commit and a version 1 configuration. See [test impact analysis](test-impact-analysis.md). The existing TAP, scanning, SBOM and fixture helpers remain available.
+
 Use Node 22 or newer and Git. No external runtime dependencies are declared. From this checkout run:
 
 ```sh

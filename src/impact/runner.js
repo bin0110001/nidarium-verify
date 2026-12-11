@@ -1,0 +1,229 @@
+import {spawnSync} from 'node:child_process';
+import {performance} from 'node:perf_hooks';
+import {summarizeNodeSuite} from '../node-tap-summary.js';
+import {redactLog} from '../log-redaction.js';
+import {findPython} from './python.js';
+
+const CHUNK_SIZE = 100;
+
+function chunks(values, size) {
+  const result = [];
+  for (let index = 0; index < values.length; index += size) result.push(values.slice(index, index + size));
+  return result;
+}
+
+function timeoutMs(config, component, override) {
+  const seconds = override ?? component.timeout_seconds ?? config.execution.timeout_seconds;
+  return seconds * 1000;
+}
+
+function output(result, env, limit) {
+  return redactLog(`${result.stdout ?? ''}${result.stderr ?? ''}`, env).slice(-limit);
+}
+
+export function parsePytest(text) {
+  const counts = {};
+  for (const [name, pattern] of [
+    ['passed', /(\d+) passed/],
+    ['failed', /(\d+) failed/],
+    ['errors', /(\d+) errors?/],
+    ['skipped', /(\d+) skipped/],
+    ['tests', /(\d+) (?:tests? )?collected/]
+  ]) {
+    const match = pattern.exec(text);
+    if (match) counts[name] = Number(match[1]);
+  }
+  return {counts, found: Boolean(/(?:passed|failed|errors?|skipped|collected|no tests ran)/.test(text))};
+}
+
+function spawn(root, command, args, {timeout, env, maxOutput}) {
+  const started = performance.now();
+  // A nested invocation inherits the outer Node test-runner context. Remove it
+  // so the selected suite produces its own complete TAP summary.
+  const childEnv = {...env};
+  delete childEnv.NODE_TEST_CONTEXT;
+  const result = spawnSync(command, args, {
+    cwd: root,
+    env: childEnv,
+    encoding: 'utf8',
+    timeout,
+    maxBuffer: Math.max(maxOutput * 4, 16 * 1024 * 1024),
+    shell: false,
+    windowsHide: true
+  });
+  return {
+    result,
+    duration_ms: Math.round(performance.now() - started),
+    timed_out: result.error?.code === 'ETIMEDOUT',
+    output: output(result, env, maxOutput)
+  };
+}
+
+function nodeRun({root, config, component, tests, timeout, env}) {
+  const runs = [];
+  const counts = {tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0};
+  let failed = false;
+  let incomplete = false;
+  let reason = null;
+  for (const chunk of chunks(tests, CHUNK_SIZE)) {
+    const execution = spawn(root, process.execPath, ['--test', ...chunk], {timeout, env, maxOutput: config.execution.max_output_bytes});
+    if (execution.result.error || execution.timed_out) {
+      incomplete = true;
+      reason = execution.timed_out ? 'Node test run timed out' : `Node test run failed to start: ${execution.result.error?.message ?? 'unknown error'}`;
+      runs.push({tests: chunk.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output});
+      continue;
+    }
+    const summary = summarizeNodeSuite({status: execution.result.status, tap: execution.result.stdout ?? '', interruption: execution.timed_out ? 'timed out' : ''});
+    for (const key of Object.keys(counts)) counts[key] += summary.counts[key] ?? 0;
+    const summaryComplete = summary.counts.tests !== null;
+    const runFailed = execution.result.status !== 0 || (summaryComplete && (summary.fail > 0 || summary.cancelled > 0));
+    if (runFailed) failed = true;
+    if (!summaryComplete) incomplete = true;
+    runs.push({
+      tests: chunk.length,
+      status: runFailed ? 'failed' : summary.counts.tests === null ? 'incomplete' : 'passed',
+      exit_code: execution.result.status,
+      counts: summary.counts,
+      detail: summary.detail,
+      duration_ms: execution.duration_ms,
+      output: execution.output
+    });
+  }
+  return {
+    adapter: 'node',
+    command: [process.execPath, '--test', '...'],
+    status: failed ? 'failed' : incomplete ? 'incomplete' : counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+    counts,
+    reason: failed ? 'selected Node tests failed' : incomplete ? reason ?? 'Node output had no complete TAP summary' : null,
+    runs,
+    duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
+  };
+}
+
+function pytestRun({root, config, component, tests, timeout, env}) {
+  const interpreter = findPython({root, config, env});
+  if (!interpreter) {
+    return {adapter: 'pytest', status: 'incomplete', reason: 'Python interpreter was not found', runs: [], counts: {}, duration_ms: 0};
+  }
+  const base = component.command
+    ? component.command
+    : [interpreter.command, ...interpreter.args, '-m', 'pytest'];
+  const runs = [];
+  const counts = {passed: 0, failed: 0, errors: 0, skipped: 0, tests: 0};
+  let failed = false;
+  let incomplete = false;
+  let reason = null;
+  for (const chunk of chunks(tests, CHUNK_SIZE)) {
+    const args = base.includes('{tests}')
+      ? base.flatMap((token) => token === '{tests}' ? chunk : [token])
+      : [...base, '-p', 'no:cacheprovider', '--color=no', '-q', ...chunk];
+    const execution = spawn(root, args[0], args.slice(1), {
+      timeout,
+      env: {...env, PYTHONDONTWRITEBYTECODE: '1'},
+      maxOutput: config.execution.max_output_bytes
+    });
+    if (execution.result.error || execution.timed_out) {
+      incomplete = true;
+      reason = execution.timed_out ? 'pytest run timed out' : `pytest failed to start: ${execution.result.error?.message ?? 'unknown error'}`;
+      runs.push({tests: chunk.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output});
+      continue;
+    }
+    const parsed = parsePytest(`${execution.result.stdout ?? ''}${execution.result.stderr ?? ''}`);
+    for (const [key, value] of Object.entries(parsed.counts)) counts[key] = (counts[key] ?? 0) + value;
+    const noTests = execution.result.status === 5 || /no tests ran/.test(execution.output);
+    const runFailed = !noTests && execution.result.status !== 0;
+    if (runFailed) failed = true;
+    if (!parsed.found) incomplete = true;
+    runs.push({
+      tests: chunk.length,
+      status: noTests ? 'no-tests-discovered' : runFailed ? 'failed' : !parsed.found ? 'incomplete' : 'passed',
+      exit_code: execution.result.status,
+      counts: parsed.counts,
+      duration_ms: execution.duration_ms,
+      output: execution.output
+    });
+  }
+  return {
+    adapter: 'pytest',
+    command: base,
+    status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
+    counts,
+    reason: failed ? 'selected pytest tests failed' : incomplete ? reason ?? 'pytest output did not contain a result summary' : null,
+    runs,
+    duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
+  };
+}
+
+function commandRun({root, config, component, tests, timeout, env}) {
+  const args = component.command.flatMap((token) => token === '{tests}' ? tests : [token]);
+  const execution = spawn(root, args[0], args.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
+  if (execution.result.error || execution.timed_out) {
+    return {
+      adapter: 'command',
+      status: 'incomplete',
+      reason: execution.timed_out ? 'Configured command timed out' : `Configured command failed to start: ${execution.result.error?.message ?? 'unknown error'}`,
+      runs: [{tests: tests.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output}],
+      counts: {},
+      duration_ms: execution.duration_ms
+    };
+  }
+  const matched = new RegExp(component.success_pattern).test(execution.output);
+  const failed = execution.result.status !== 0;
+  return {
+    adapter: 'command',
+    command: component.command,
+    status: failed ? 'failed' : matched ? 'passed' : 'incomplete',
+    reason: failed ? 'Configured command exited nonzero' : matched ? null : 'Configured command exited zero without its success pattern',
+    runs: [{
+      tests: tests.length,
+      status: failed ? 'failed' : matched ? 'passed' : 'incomplete',
+      exit_code: execution.result.status,
+      duration_ms: execution.duration_ms,
+      output: execution.output
+    }],
+    counts: {},
+    duration_ms: execution.duration_ms
+  };
+}
+
+export function runSelection({root, config, selection, env = process.env, timeout = null}) {
+  const started = performance.now();
+  const results = [];
+  const byComponent = new Map();
+  for (const test of selection.tests) {
+    if (!byComponent.has(test.component)) byComponent.set(test.component, []);
+    byComponent.get(test.component).push(test.path);
+  }
+  for (const component of [...config.components].sort((left, right) => left.id.localeCompare(right.id, 'en'))) {
+    const tests = byComponent.get(component.id);
+    if (!tests || tests.length === 0) continue;
+    const options = {
+      root,
+      config,
+      component,
+      tests: [...tests].sort((left, right) => left.localeCompare(right, 'en')),
+      timeout: timeoutMs(config, component, timeout),
+      env
+    };
+    const result = component.adapter === 'node'
+      ? nodeRun(options)
+      : component.adapter === 'pytest'
+        ? pytestRun(options)
+        : commandRun(options);
+    results.push({component: component.id, selected_tests: tests.length, ...result});
+  }
+  const statuses = results.map((result) => result.status);
+  let status;
+  if (selection.tests.length === 0) status = selection.fallbacks.length > 0 ? 'no-tests-discovered' : 'no-tests-required';
+  else if (statuses.includes('failed')) status = 'failed';
+  else if (statuses.includes('incomplete')) status = 'incomplete';
+  else if (statuses.includes('no-tests-discovered')) status = 'no-tests-discovered';
+  else status = 'passed';
+  return {
+    status,
+    selected_tests: selection.tests.length,
+    executed_tests: results.reduce((sum, result) => sum + result.selected_tests, 0),
+    components: results,
+    duration_ms: Math.round(performance.now() - started)
+  };
+}

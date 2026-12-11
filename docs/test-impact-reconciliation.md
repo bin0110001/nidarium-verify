@@ -1,0 +1,83 @@
+# P0 reconciliation: test impact analysis and local verification
+
+Date: 2026-12-10. Scope: the first standalone MVP. This is a working record,
+not a requirement acceptance or a production authorization.
+
+## Existing material found
+
+| Source | What exists | Disposition |
+| --- | --- | --- |
+| Nidarium Verify `command-check/v1`, `command-check/v2`, `node-tap-summary` | Bounded command probe, required TAP cases and complete TAP summary parsing | Reused for execution and trust checks |
+| Nidarium Verify `git-scan/v1` | Tracked-file and history secret scanning | Not change detection; left unchanged |
+| Nidarium Verify `tool-discovery/v1` | Cargo discovery | Not test selection; left unchanged |
+| Nidarium Verify `json-worker/v1`, `release-sbom`, `postgres-fixture` | Bounded subprocess, SBOM and fixture helpers | Not needed for the MVP |
+| Nidarium `scripts/verify-local.js` | Full local verification: disposable PostgreSQL, full Node suite, StrictDoc, Podman, static and toolchain checks | Baseline behavior; no selective path existed |
+| Nidarium `npm test` and `.github/workflows/ci.yml` | Full Node suites on Ubuntu and Windows plus brand, Rust and container jobs | Retained; replacement not approved |
+| Nidarium code intelligence | `REQ-GRAPH-027` (accepted, deferred from release) says graph-derived impact and test selection are recommendations and never skip a required regression check. Incoming Graphify `GI-027` proposes test selection from graph dependencies | Kept as an optional future provider; deterministic selection is independent of Graphify |
+| Ecosystem extraction plan | Verify owns test/check execution, normalization, evidence and history; Nidarium owns release and repair policy | Followed. The engine lives in Verify; no release policy moved |
+| Nidarium quality requirements | `REQ-QA-003`, `REQ-QA-008` proposed and release-deferred; `REQ-CI-009` proposed | No acceptance changed |
+
+## Implemented in this MVP
+
+- Git scopes: working tree (staged, unstaged, untracked), commit range, delivery
+  merge base plus working tree, and incremental snapshot.
+- Add, modify, delete and rename detection; path normalization; missing history
+  and merge-base errors; multi-component repositories.
+- Selection union: changed tests, mappings, direct and transitive reverse
+  dependencies, naming conventions, mandatory smoke, component triggers and
+  full-suite triggers.
+- Cycle-safe traversal, baseline graph for deletions and renames, dynamic and
+  unresolved fallback scoped to the changed file or a selected test, and shared
+  fixture handling. An unrelated dynamic file does not expand every change.
+- Machine-readable reason for every selected test and every fallback.
+- Versioned configuration with strict validation; malformed input fails.
+- Node/TypeScript and Python AST dependency scanners; Node test, pytest and
+  configured command adapters.
+- Standalone CLI: `plan`, `run`, `explain`, `verify-evidence`, `report-github`.
+- Human and JSON output, distinct exit codes, explicit full and smoke modes.
+- Content-bound evidence, HMAC signing, stale-content rejection and workspace
+  change detection during execution.
+- Incremental snapshots with per-file hashes; failed runs do not advance them.
+- Portable agent skill.
+- Synthetic regression corpus covering the requested deterministic cases.
+
+## Partial or unverified
+
+| Item | State |
+| --- | --- |
+| Pytest execution | Adapter and summary parsing tested with a synthetic interpreter command; no pytest installation on this host and no real pytest pilot |
+| GitHub status replacement | Reporter implemented and dry-run tested; no live GitHub status, no signed producer deployment, no branch-protection change |
+| Nidarium pilot | Pilot 1 is recorded in the Nidarium repository. Its frozen snapshot baseline was green at 2,421 tests with 0 failures and 35 skips; a 53-file logging selection ran 341 tests in 105 s; a logging fault produced 7 failures, all selected, with 0 missed affected tests. Nidarium owns the project configuration and wrapper; Verify owns the reusable engine. |
+| Tomefoundry / BookGenerator pilot | Not started |
+| Other pilots | Not started |
+| Five-second selection target | Not measured on pilots |
+| Baseline graph | Capped at 4,000 files; a truncated graph is recorded |
+| Node dependency resolution | Lexical; relative paths only; no TypeScript path aliases |
+| Python dependency resolution | Standard AST plus configured roots; no environment package graph |
+
+## Deferred
+
+Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit, Graphify-backed
+dependencies, coverage-based mapping, test-result caching, per-test selection,
+distributed execution, UI, MCP, hosted services, LLM analysis and advanced
+analytics. These do not block the standalone MVP.
+
+## Requirement and work-item handling
+
+- Proposed IDs `REQ-VIMP-001` to `REQ-VIMP-012` are in
+  `requirements/test-impact.sdoc`. They are not accepted.
+- `REQ-GRAPH-027` remains the accepted recommendation-only constraint; this
+  tool never turns graph-derived information into a required-check replacement.
+- No Nidarium requirement is marked accepted and no acceptance record changed.
+- This MVP is treated as P0 for the Verify destination. Unrelated enhancements
+  were not implemented in this change.
+- No scheduler work item was created; this document is the delivery record until
+  the work is registered.
+
+## Selection decision
+
+The engine belongs in Nidarium Verify, consistent with the extraction plan. It
+extends the existing Node package and reuses its command and TAP helpers. It
+does not add a second verification service, a database or a competing factory
+implementation. Nidarium retains check selection, release policy, evidence
+authority and merge gates.

@@ -1,6 +1,6 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,16 +12,21 @@
     "./postgres-fixture/v1": "./src/postgres-fixture.js",
     "./tool-discovery/v1": "./src/tool-discovery.js",
     "./command-check/v2": "./src/command-check-v2.js",
-    "./json-worker/v1": "./src/json-worker-v1.js"
+    "./json-worker/v1": "./src/json-worker-v1.js",
+    "./impact/v1": "./src/impact/engine.js",
+    "./impact/config/v1": "./src/impact/config.js",
+    "./impact/selector/v1": "./src/impact/selector.js"
   },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "test": "node --test",
+    "verify:affected": "node bin/nidarium-verify.js run --working-tree",
     "command-provenance:check": "node scripts/check-command-provenance.js"
   },
   "bin": {
-    "nidarium-verify-tap": "./bin/verify-tap.js"
+    "nidarium-verify-tap": "./bin/verify-tap.js",
+    "nidarium-verify": "./bin/nidarium-verify.js"
   }
 }
