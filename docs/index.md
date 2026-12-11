@@ -26,10 +26,6 @@ Entry points. Each fact has one home; follow the link rather than copying it.
 
 - [Migration](migration.md), [extraction inventory](extraction-inventory.md).
 
-## Incoming proposals
-
-- [Standalone distribution and generalized verification](incoming/standalone-expansion/index.md): supplemental handoff, unreviewed and private; split into seven topic parts.
-
 ## Documentation upkeep
 
 - [Documentation skills](documentation-skills.md): external maintenance, reconciliation and README skills.
