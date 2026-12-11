@@ -41,7 +41,9 @@ selection rules or the evidence schema.
   pytest result summary, not only an exit code. Exit code 5 is reported as no
   tests collected.
 - The destination suite tests the adapter command and summary path with a
-  synthetic interpreter command. A local pilot on 2026-12-11 used Python
+  synthetic interpreter command. A focused test runs the adapter against a
+  real pytest when the host has one and skips with the reason when no
+  candidate interpreter has pytest. A local pilot on 2026-12-11 used Python
   3.15.2 and pytest 9.2.0 in a repository `.venv`. It covered a `src/`
   layout with `python_roots: [src]` and a flat layout with root modules.
   Selection found direct and transitive tests, a deleted source expanded to
