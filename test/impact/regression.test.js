@@ -93,6 +93,32 @@ test('regression add infers the failed test file from a file-qualified name', (t
   assert.deepEqual(added.evidence.failed_tests, ['tests/failing.test.js::test_fails']);
 });
 
+test('A regression case whose test was deleted is noted, not a config error', (t) => {
+  const repo = failingRepo(t);
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 3, result.stdout || result.stderr);
+  result = repo.run(['regression', 'add', '--test', 'tests/failing.test.js', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+
+  repo.remove('tests/failing.test.js');
+  repo.write({'src/other.js': 'export const other = 2;\n'});
+  result = repo.run(['plan', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const plan = JSON.parse(result.stdout);
+  assert.deepEqual(plan.selection.tests.map((entry) => entry.path), ['tests/other.test.js']);
+  assert.ok(plan.selection.notes.some((note) => note.includes('tests/failing.test.js')), JSON.stringify(plan.selection.notes));
+
+  result = repo.run(['regression', 'list', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const cases = JSON.parse(result.stdout).cases;
+  assert.equal(cases.length, 1);
+  assert.equal(cases[0].missing, true);
+
+  result = repo.run(['regression', 'list']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.match(result.stdout, /missing test/);
+});
+
 test('A regression case records a review date, and confirm moves it', (t) => {
   const repo = failingRepo(t);
   let result = repo.run(['run', '--mode', 'full', '--format', 'json']);

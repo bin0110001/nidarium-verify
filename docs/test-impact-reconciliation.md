@@ -126,6 +126,15 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Deleted regression tests (0.26.0)
+
+- A regression case whose test file was deleted no longer stops a plan with a
+  config error. The plan notes the missing case, keeps the other cases, and
+  `regression list` marks it as missing.
+- The case stays in the record until an operator removes it or restores the
+  test. The focused test deletes a recorded test file and checks the note, the
+  other selection and the missing mark.
+
 ## Incomplete Node runs (0.25.0)
 
 - A Node TAP run that ends without a complete summary is `incomplete`, not

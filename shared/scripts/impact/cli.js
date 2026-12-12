@@ -23,7 +23,7 @@ import {
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.25.0';
+export const VERSION = '0.26.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -138,7 +138,7 @@ export function parseArgs(argv) {
 function formatRegression(result) {
   if (result.action === 'list') {
     if (result.cases.length === 0) return 'No regression cases recorded.\n';
-    return `${result.cases.map((entry) => `${entry.test}  ${entry.component ?? 'unknown'}  review ${entry.review_after ?? 'none'}${entry.review_due ? ' (due)' : ''}  ${entry.reason ?? ''}`.trimEnd()).join('\n')}\n`;
+    return `${result.cases.map((entry) => `${entry.test}  ${entry.component ?? 'unknown'}${entry.missing ? '  (missing test)' : ''}  review ${entry.review_after ?? 'none'}${entry.review_due ? ' (due)' : ''}  ${entry.reason ?? ''}`.trimEnd()).join('\n')}\n`;
   }
   if (result.action === 'removed') return `Removed regression case ${result.test}.\n`;
   if (result.action === 'confirmed') return `Confirmed regression case ${result.case.test} until ${result.case.review_after}.\n`;
@@ -157,7 +157,11 @@ function regressionCommand(root, options, action) {
       command: 'regression',
       action: 'list',
       path: relativePath,
-      cases: loadRegressionCases(root).cases.map((entry) => ({...entry, review_due: reviewDue(entry)}))
+      cases: loadRegressionCases(root).cases.map((entry) => ({
+        ...entry,
+        missing: !discovery.testById.has(entry.test),
+        review_due: reviewDue(entry)
+      }))
     };
   }
   if (options.test) {

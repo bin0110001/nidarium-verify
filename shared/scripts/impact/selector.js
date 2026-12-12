@@ -165,7 +165,10 @@ export function selectTests({config, discovery, graph, changes, mode = 'affected
   const addRegressionCases = () => {
     for (const entry of regressionCases) {
       if (!discovery.testById.has(entry.test)) {
-        throw new ConfigError(`Regression case ${entry.test} is not a discovered test; remove the case or restore the test`);
+        // A deleted test must not stop every plan. Keep the case, note it and
+        // let the operator remove it or restore the test.
+        selection.note(`Regression case ${entry.test} is not a discovered test; the case was kept and not selected`);
+        continue;
       }
       selection.add(entry.test, 'regression-case', entry.reason ?? 'recorded full-suite regression case');
       if (reviewDue(entry, now)) {

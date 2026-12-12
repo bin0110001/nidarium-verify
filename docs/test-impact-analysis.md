@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.25.0)
+# Test impact analysis and local verification (0.26.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -222,6 +222,9 @@ nidarium-verify regression list
 - The record holds the component, reason, time, evidence digest and the failed
   names reported for that component. It is stored in
   `.nidarium-verify/regression-cases.json`.
+- A case whose test file was deleted stays in the record. The plan notes it
+  and does not select it, and `regression list` marks it as missing. Remove the
+  case or restore the test.
 - Each case has a review date, 90 days after it is recorded or confirmed.
   `regression confirm --test FILE --days N` moves the date.
 - Later affected and smoke selections add each case with the
