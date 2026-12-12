@@ -1,4 +1,5 @@
 import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,11 +26,53 @@ function output(result, env, limit) {
   return redactLog(`${result.stdout ?? ''}${result.stderr ?? ''}`, env).slice(-limit);
 }
 
-// Adapters report failed test names only where the tool prints them. The name
-// stays a string; a file-level name lets a regression case be inferred later.
-function tapFailures(tap) {
+// Node TAP prints a failed test title and, in its diagnostic block, a location
+// such as C:\\repo\\tests\\a.test.js:4:1. Turn the location into a repository
+// path so the name identifies the test file and a regression case can be
+// inferred later. A failure without a location keeps its title alone.
+function relativeTestFile(location, root) {
+  let value = location;
+  if (value.startsWith('file://')) {
+    try {
+      value = fileURLToPath(value);
+    } catch {
+      return null;
+    }
+  } else {
+    value = value.replace(/\\\\/g, '\\');
+  }
+  value = value.replace(/:\d+:\d+$/, '');
+  if (!path.isAbsolute(value)) return null;
+  const relative = path.relative(root, value).split(path.sep).join('/');
+  return relative.startsWith('..') ? null : relative;
+}
+
+function tapFailures(tap, root, testFiles) {
+  const failures = [];
+  let current = null;
+  for (const line of tap.split('\n')) {
+    const failed = /^[ \t]*not ok \d+ - (.+)$/.exec(line);
+    if (failed) {
+      current = {title: failed[1].trim(), location: null};
+      failures.push(current);
+      continue;
+    }
+    if (/^[ \t]*(?:ok \d+ - |1\.\.\d+)/.test(line)) {
+      current = null;
+      continue;
+    }
+    if (current && !current.location) {
+      const match = /^[ \t]*location: '(.+)'[ \t]*$/.exec(line);
+      if (match) current.location = match[1];
+    }
+  }
   const names = new Set();
-  for (const match of tap.matchAll(/^[ \t]*not ok \d+ - (.+)$/gm)) names.add(match[1].trim());
+  for (const failure of failures) {
+    const file = failure.location ? relativeTestFile(failure.location, root) : null;
+    // A failure in an imported helper names the helper, not the test. Keep the
+    // plain title then, so the evidence never points at a source file.
+    names.add(file && testFiles.includes(file) ? `${file} :: ${failure.title}` : failure.title);
+  }
   return names;
 }
 
@@ -122,8 +165,7 @@ function nodeRun({root, config, component, tests, timeout, env}) {
       continue;
     }
     const summary = summarizeNodeSuite({status: execution.result.status, tap: execution.result.stdout ?? '', interruption: execution.timed_out ? 'timed out' : ''});
-    // Node TAP names a failed test by title, not by file. Keep the title.
-    for (const name of tapFailures(execution.result.stdout ?? '')) failedNames.add(name);
+    for (const name of tapFailures(execution.result.stdout ?? '', root, chunk)) failedNames.add(name);
     for (const name of summary.cancelledTests ?? []) failedNames.add(name);
     for (const key of Object.keys(counts)) counts[key] += summary.counts[key] ?? 0;
     const summaryComplete = summary.counts.tests !== null;

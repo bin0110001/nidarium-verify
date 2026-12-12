@@ -23,7 +23,7 @@ import {
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.24.0';
 
 const HELP = `nidarium-verify ${VERSION}
 

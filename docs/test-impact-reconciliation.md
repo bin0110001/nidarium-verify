@@ -126,6 +126,19 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Node failed-file names (0.24.0)
+
+- A failed Node test is recorded as `FILE :: title` from the TAP `location`
+  block. `regression add` infers the file without `--test` for the adapter that
+  most repositories use.
+- A location that does not name a selected test file, or a failure with no
+  location, keeps its title alone. That name cannot be inferred, and
+  `regression add` still asks for `--test`.
+- A throw inside an imported helper still reports the selected test file,
+  and the focused test asserts that attribution.
+- The focused test runs a failing Node file, reads the evidence name and then
+  records the case without `--test`.
+
 ## Failed names and case review (0.22.0)
 
 - Each adapter records the failed test names that its tool prints. The command

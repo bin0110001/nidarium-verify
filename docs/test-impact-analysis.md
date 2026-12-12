@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.23.0)
+# Test impact analysis and local verification (0.24.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -216,8 +216,9 @@ nidarium-verify regression list
 - `regression add` needs failed evidence from a full-suite run and evidence
   that selected the test. Name the test with `--test FILE`, or omit it when the
   evidence names exactly one failed test file; the command infers that file
-  and reports the candidates when there are several. Method names without a
-  file, such as .NET test names, still need `--test`.
+  and reports the candidates when there are several. Node names carry the
+  failed file from the TAP location when the runner prints it. Method names
+  without a file, such as .NET test names, still need `--test`.
 - The record holds the component, reason, time, evidence digest and the failed
   names reported for that component. It is stored in
   `.nidarium-verify/regression-cases.json`.

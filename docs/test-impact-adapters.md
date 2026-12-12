@@ -6,10 +6,11 @@ extension. Adapters are replaceable; adding a runner does not change the
 selection rules or the evidence schema.
 
 Each adapter records `failed_tests` for the component where its tool prints
-names. Node TAP titles, pytest `FAILED` lines, Vitest and Jest JSON assertions,
-Playwright JSON specs, TRX test names, Cargo `FAILED` lines and JUnit cases all
-produce names. The command adapter reports none. A name does not change the
-status; counts and exit codes still decide it.
+names. Node TAP titles with the failed file from the TAP `location`, pytest
+`FAILED` lines, Vitest and Jest JSON assertions, Playwright JSON specs, TRX
+test names, Cargo `FAILED` lines and JUnit cases all produce names. The
+command adapter reports none. A name does not change the status; counts and
+exit codes still decide it.
 
 ## Implemented in the MVP
 
@@ -27,6 +28,11 @@ status; counts and exit codes still decide it.
 - Execution: `node --test <files>` in chunks. A complete TAP summary is
   required. Timeouts, missing totals, cancelled tests and nonzero exits do not
   pass.
+- A failed test is recorded as `FILE :: title`, using the location in the TAP
+  diagnostic block when it names a selected test file. `regression add` can
+  then infer the file without `--test`. A location that does not name a
+  selected test file, or a failure with no location, keeps its title alone
+  and needs `--test`.
 
 ### Python
 

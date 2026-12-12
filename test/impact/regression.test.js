@@ -49,11 +49,36 @@ test('A recorded full-suite failure runs in later affected selections', (t) => {
   assert.deepEqual(JSON.parse(result.stdout).selection.tests.map((entry) => entry.path), ['tests/other.test.js']);
 });
 
+test('regression add infers a Node test file from the TAP location', (t) => {
+  const repo = failingRepo(t);
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 3, result.stdout || result.stderr);
+  const failed = JSON.parse(result.stdout).execution.components[0].failed_tests;
+  assert.ok(failed.some((name) => name.startsWith('tests/failing.test.js :: ')), failed.join(', '));
+
+  result = repo.run(['regression', 'add', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const added = JSON.parse(result.stdout).case;
+  assert.equal(added.test, 'tests/failing.test.js');
+  assert.ok(added.evidence.failed_tests.some((name) => name.startsWith('tests/failing.test.js :: ')));
+});
+
+test('A Node failure thrown in a helper is attributed to the test file', (t) => {
+  const repo = makeRepo(t, {
+    'src/util.js': 'export const value = 1;\n',
+    'tests/helper.js': 'export function check(value) {\n  if (value !== 2) throw new Error("bad");\n}\n',
+    'tests/helper.test.js': 'import test from "node:test";\nimport {check} from "./helper.js";\ntest("helper_fails", () => check(1));\n',
+    'nidarium-verify.json': `${JSON.stringify(config([component]), null, 2)}\n`
+  });
+  const result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 3, result.stdout || result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).execution.components[0].failed_tests, ['tests/helper.test.js :: helper_fails']);
+});
+
 test('regression add infers the failed test file from a file-qualified name', (t) => {
   const repo = failingRepo(t);
   let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
   assert.equal(result.status, 3, result.stdout || result.stderr);
-  assert.ok(JSON.parse(result.stdout).execution.components[0].failed_tests.includes('fails'));
 
   // A pytest, Playwright, Vitest or Jest report names the file with the test.
   const evidenceFile = path.join(repo.root, '.nidarium-verify', 'evidence.json');
