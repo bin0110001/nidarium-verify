@@ -126,6 +126,17 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Incomplete Node runs (0.25.0)
+
+- A Node TAP run that ends without a complete summary is `incomplete`, not
+  `failed`. A crash or a signal kill leaves no known test result, and a
+  nonzero exit alone does not prove a test failed.
+- A complete summary still decides: a failed or cancelled test, or a nonzero
+  exit, is failed.
+- The focused test kills the TAP runner from a test file, checks the
+  `incomplete` evidence status and exit code 5, and leaves the failure paths
+  unchanged.
+
 ## Node failed-file names (0.24.0)
 
 - A failed Node test is recorded as `FILE :: title` from the TAP `location`

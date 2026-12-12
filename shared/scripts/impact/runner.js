@@ -169,7 +169,9 @@ function nodeRun({root, config, component, tests, timeout, env}) {
     for (const name of summary.cancelledTests ?? []) failedNames.add(name);
     for (const key of Object.keys(counts)) counts[key] += summary.counts[key] ?? 0;
     const summaryComplete = summary.counts.tests !== null;
-    const runFailed = execution.result.status !== 0 || (summaryComplete && (summary.fail > 0 || summary.cancelled > 0));
+    // Without a complete summary no test result is known. A crash or a signal
+    // kill leaves the run incomplete, not failed, even when the exit is nonzero.
+    const runFailed = summaryComplete && (execution.result.status !== 0 || summary.fail > 0 || summary.cancelled > 0);
     if (runFailed) failed = true;
     if (!summaryComplete) incomplete = true;
     runs.push({

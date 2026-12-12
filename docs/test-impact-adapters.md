@@ -26,8 +26,9 @@ exit codes still decide it.
 - Comments and shebangs are removed before scanning; this is a lexical scan,
   not a full language parser.
 - Execution: `node --test <files>` in chunks. A complete TAP summary is
-  required. Timeouts, missing totals, cancelled tests and nonzero exits do not
-  pass.
+  required. A timeout, a crash or a signal kill before the summary is
+  `incomplete`, because no test result is known. A complete summary with a
+  failed or cancelled test, or a nonzero exit, is failed.
 - A failed test is recorded as `FILE :: title`, using the location in the TAP
   diagnostic block when it names a selected test file. `regression add` can
   then infer the file without `--test`. A location that does not name a

@@ -32,6 +32,20 @@ test('Report parsers name the failed cases', () => {
   assert.deepEqual(junit.failed, ['res://test/price.gd::total']);
 });
 
+test('A Node run without a complete TAP summary is incomplete, not failed', (t) => {
+  const component = {id: 'app', adapter: 'node', source: ['src/**'], tests: ['tests/*.test.js']};
+  const repo = makeRepo(t, {
+    'src/util.js': 'export const value = 1;\n',
+    'tests/crash.test.js': 'import test from "node:test";\ntest("kills the runner", () => {\n  process.kill(process.ppid, "SIGKILL");\n});\n',
+    'nidarium-verify.json': `${JSON.stringify(config([component]), null, 2)}\n`
+  });
+  const result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 5, result.stdout || result.stderr);
+  const evidence = JSON.parse(result.stdout);
+  assert.equal(evidence.verification_status, 'incomplete');
+  assert.equal(evidence.execution.components[0].status, 'incomplete');
+});
+
 test('The pytest adapter uses a configured command and selected files', (t) => {
   const prefix = pythonPrefix();
   if (!prefix) return t.skip('Python is not available');
