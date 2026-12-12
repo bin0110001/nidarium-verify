@@ -126,6 +126,16 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Adapter output and ignore rules (0.27.0)
+
+- `doctor` warns when adapter output is not ignored: `Cargo.lock` and
+  `target/` for cargo, `.godot/` for Godot. A run changes the workspace digest
+  and can then report `stale-workspace`.
+- The check uses `git check-ignore` and writes nothing. It prints no result
+  when the paths are ignored.
+- The focused test runs `doctor` before and after a `.gitignore` edit and
+  checks the warning and its absence.
+
 ## Deleted regression tests (0.26.0)
 
 - A regression case whose test file was deleted no longer stops a plan with a

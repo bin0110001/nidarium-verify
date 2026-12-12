@@ -12,7 +12,7 @@ node shared/scripts/nidarium-verify.js run --working-tree --format json
 
 It needs a Git repository with at least one commit and a version 1 configuration. See [test impact analysis](test-impact-analysis.md). The existing TAP, scanning, SBOM and fixture helpers remain available.
 
-`init` writes a conservative version 1 configuration from detected Node and Python tests. It runs no repository command, and it refuses to replace an existing file without `--force`. Review the generated globs and warnings before the first run. `doctor` is read-only. It reports Node, Git, the repository, the configuration, test discovery, the Python interpreter and local state.
+`init` writes a conservative version 1 configuration from detected Node and Python tests. It runs no repository command, and it refuses to replace an existing file without `--force`. Review the generated globs and warnings before the first run. `doctor` is read-only. It reports Node, Git, the repository, the configuration, test discovery, the Python interpreter, the tool for each adapter, adapter output that is not ignored and local state.
 
 Use Node 22 or newer and Git. No external runtime dependencies are declared. From this checkout run:
 

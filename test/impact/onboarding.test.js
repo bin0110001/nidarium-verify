@@ -142,6 +142,42 @@ test('doctor reports a usable setup as ok', (t) => {
   assert.ok(report.checks.some((entry) => entry.name === 'component:app' && entry.status === 'ok'));
 });
 
+test('doctor warns when adapter output is not ignored', (t) => {
+  const config = {
+    version: 1,
+    components: [
+      {id: 'rust', adapter: 'cargo', source: ['src/**'], tests: ['tests/**/*.rs'], project: 'Cargo.toml'},
+      {id: 'game', adapter: 'godot', source: ['scripts/**'], tests: ['test/**/*.gd'], project: 'project.godot'}
+    ]
+  };
+  const repo = makeRepo(t, {
+    'nidarium-verify.json': `${JSON.stringify(config, null, 2)}\n`,
+    'Cargo.toml': '[package]\nname = "fixture"\nversion = "0.1.0"\n',
+    'src/lib.rs': 'pub fn value() -> i32 {\n    1\n}\n',
+    'tests/app.rs': '#[test]\nfn app() {\n    assert_eq!(1, 1);\n}\n',
+    'project.godot': 'config_version=5\n',
+    'addons/gdUnit4/bin/GdUnitCmdTool.gd': 'extends SceneTree\n',
+    'scripts/game.gd': 'extends Node\n',
+    'test/test_game.gd': 'extends GdUnitTestSuite\n'
+  });
+  let result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  let report = JSON.parse(result.stdout);
+  assert.equal(report.status, 'warnings');
+  const rust = report.checks.find((entry) => entry.name === 'ignore:rust');
+  assert.equal(rust.status, 'warn');
+  assert.match(rust.detail, /Cargo\.lock, target\//);
+  const game = report.checks.find((entry) => entry.name === 'ignore:game');
+  assert.equal(game.status, 'warn');
+  assert.match(game.detail, /\.godot\//);
+
+  repo.write({'.gitignore': 'Cargo.lock\ntarget/\n.godot/\n'});
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  report = JSON.parse(result.stdout);
+  assert.ok(report.checks.every((entry) => !entry.name.startsWith('ignore:')), JSON.stringify(report.checks.filter((entry) => entry.name.startsWith('ignore:'))));
+});
+
 test('doctor warns when a component matches no tests', (t) => {
   const config = {
     version: 1,

@@ -150,6 +150,7 @@ exit codes still decide it.
 - Counts come from each `test result:` summary line: passed, failed and
   ignored (skipped) are summed. Cargo writes `Cargo.lock` and `target/`; add
   both to `.gitignore` so the run does not change the workspace digest.
+  `doctor` warns when either path is not ignored.
 - A missing cargo, missing summary or timeout is `incomplete`.
 - The adapter does not accept a configured `command` or a `{tests}` token.
 - A focused test runs against real cargo when it is found and skips with the
@@ -183,8 +184,8 @@ exit codes still decide it.
   version) and 105 (script parse error) are `incomplete`. A missing Godot,
   missing report or timeout is also `incomplete`.
 - Godot 4 creates a `.godot/` cache. Add it to `.gitignore`, or the run can
-  change the workspace digest. The temporary report directory is removed after
-  the run.
+  change the workspace digest. `doctor` warns when it is not ignored. The
+  temporary report directory is removed after the run.
 - The project must contain the GdUnit4 addon at
   `addons/gdUnit4/bin/GdUnitCmdTool.gd`; `doctor` checks this path.
 - The real-tool test runs Godot with a stub command script in a disposable

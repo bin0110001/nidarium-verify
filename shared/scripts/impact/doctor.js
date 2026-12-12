@@ -16,6 +16,11 @@ function check(status, name, detail) {
   return {status, name, detail};
 }
 
+function gitIgnored(root, relative) {
+  const result = spawnSync('git', ['-C', root, 'check-ignore', '-q', '--', relative], {encoding: 'utf8'});
+  return result.status === 0;
+}
+
 export function diagnose({root, configPath = null, env = process.env}) {
   const checks = [];
   const nodeVersion = process.versions.node;
@@ -54,6 +59,21 @@ export function diagnose({root, configPath = null, env = process.env}) {
       }
     } catch (error) {
       checks.push(check('error', 'discovery', error.message));
+    }
+
+    // An adapter that writes files the repository does not ignore changes the
+    // workspace digest during a run, and the run can then fail as stale.
+    for (const component of config.components) {
+      if (!['cargo', 'godot'].includes(component.adapter) || !component.project) continue;
+      const directory = path.posix.dirname(component.project);
+      const prefix = directory === '.' ? '' : `${directory}/`;
+      const artifacts = component.adapter === 'cargo'
+        ? [`${prefix}Cargo.lock`, `${prefix}target/`]
+        : [`${prefix}.godot/`];
+      const missing = artifacts.filter((file) => !gitIgnored(root, file));
+      if (missing.length > 0) {
+        checks.push(check('warn', `ignore:${component.id}`, `${missing.join(', ')} not ignored; a run changes the workspace and can report stale-workspace`));
+      }
     }
 
     if (config.components.some((component) => component.adapter === 'pytest') || config.execution.python) {
