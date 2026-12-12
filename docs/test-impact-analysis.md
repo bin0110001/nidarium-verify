@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.28.0)
+# Test impact analysis and local verification (0.29.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound

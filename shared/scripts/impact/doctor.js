@@ -5,6 +5,7 @@ import {loadConfig} from './config.js';
 import {discoverProject} from './discovery.js';
 import {EXIT} from './engine.js';
 import {assertRepositoryRoot, gitVersion, headCommit} from './git.js';
+import {inspectRunLock} from './lock.js';
 import {findPython} from './python.js';
 import {resolveNodeTool} from './runner.js';
 import {findCargo} from '../tool-discovery.js';
@@ -138,6 +139,12 @@ export function diagnose({root, configPath = null, env = process.env}) {
         ? check('ok', name, `node_modules/${packageName}`)
         : check('warn', name, `node_modules/${packageName} is not installed; components will report incomplete execution`));
     }
+  }
+
+  const lock = inspectRunLock(root);
+  if (lock && !lock.alive) {
+    const relative = normalizeRelative(path.relative(root, lock.file));
+    checks.push(check('warn', 'run-lock', `${relative} is stale (${lock.holder}); the next run reclaims it`));
   }
 
   for (const [name, file] of [['evidence', 'evidence.json'], ['snapshot', 'snapshot.json']]) {

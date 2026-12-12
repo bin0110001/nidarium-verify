@@ -126,6 +126,18 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Stale run lock warning (0.29.0)
+
+- `doctor` warns when `.nidarium-verify/run.lock` has no readable content or
+  names a process that is not running. The warning names the holder and says
+  that the next run reclaims the lock.
+- A stale lock does not block a run, because the next run reclaims it. Exit
+  code 6 means the lock names a process that is still alive.
+- The check is a warning only. It removes nothing and does not change the
+  `doctor` exit code.
+- The focused test uses a lock from a finished child process and an empty lock,
+  and checks that `doctor` exits 0 and keeps the file.
+
 ## Atomic state and the run lock (0.28.0)
 
 - Evidence, regression cases and the incremental snapshot go through one

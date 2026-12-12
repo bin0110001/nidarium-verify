@@ -30,11 +30,20 @@ function holderAlive(info) {
 }
 
 function describe(info) {
-  if (!info) return 'holder unknown';
+  if (!info) return 'no readable content';
   const parts = [];
   if (Number.isInteger(info.pid)) parts.push(`pid ${info.pid}`);
   if (typeof info.started_at === 'string') parts.push(`started ${info.started_at}`);
   return parts.length > 0 ? parts.join(', ') : 'holder unknown';
+}
+
+// Doctor reports a stale lock and leaves it for the next run to reclaim. A
+// lock whose process is alive is the one that stops a run with exit code 6.
+export function inspectRunLock(root) {
+  const file = lockPath(root);
+  if (!fs.existsSync(file)) return null;
+  const info = readLock(file);
+  return {file, alive: holderAlive(info), holder: describe(info)};
 }
 
 // Two runs write the same evidence and snapshot. Hold one lock per workspace

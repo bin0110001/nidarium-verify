@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {makeRepo, nodeConfig, passingTest} from './helpers.js';
@@ -192,4 +193,32 @@ test('doctor warns when a component matches no tests', (t) => {
   const report = JSON.parse(result.stdout);
   assert.equal(report.status, 'warnings');
   assert.ok(report.checks.some((entry) => entry.name === 'component:app' && entry.status === 'warn'));
+});
+
+test('doctor warns about a stale run lock and still exits 0', (t) => {
+  const repo = makeRepo(t, nodeFiles({'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`}));
+  const lock = '.nidarium-verify/run.lock';
+
+  // A lock whose process has exited is what a crash leaves behind.
+  const exited = spawnSync(process.execPath, ['-e', ''], {encoding: 'utf8'});
+  repo.write({[lock]: `${JSON.stringify({pid: exited.pid, started_at: new Date().toISOString()})}\n`});
+  let result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  let report = JSON.parse(result.stdout);
+  assert.equal(report.errors, 0);
+  let entry = report.checks.find((item) => item.name === 'run-lock');
+  assert.equal(entry.status, 'warn');
+  assert.match(entry.detail, /is stale/);
+  assert.match(entry.detail, new RegExp(`pid ${exited.pid}`));
+  assert.match(entry.detail, /the next run reclaims it/);
+  assert.ok(fs.existsSync(path.join(repo.root, lock)));
+
+  // An empty lock has no readable holder.
+  repo.write({[lock]: ''});
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  report = JSON.parse(result.stdout);
+  entry = report.checks.find((item) => item.name === 'run-lock');
+  assert.equal(entry.status, 'warn');
+  assert.match(entry.detail, /no readable content/);
 });
