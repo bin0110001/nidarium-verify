@@ -56,6 +56,7 @@ Never present local evidence as proof that a required check passed.
   with exit code 6 and does not touch the evidence or the snapshot. If a run
   crashed, its lock names the process; a lock with a dead process or no content
   is reclaimed by the next run.
-- `doctor` warns about a leftover run lock and names its holder. The warning
-  removes nothing; the next run reclaims a stale lock.
+- `doctor` names the run lock holder. A stale lock is a warning, because the
+  next run reclaims it. A lock whose process is alive is informational, and it
+  says that a run now stops with exit code 6. `doctor` removes nothing.
 - Evidence from one workspace or digest must not be reused for another.

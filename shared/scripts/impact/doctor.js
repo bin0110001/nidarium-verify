@@ -142,9 +142,11 @@ export function diagnose({root, configPath = null, env = process.env}) {
   }
 
   const lock = inspectRunLock(root);
-  if (lock && !lock.alive) {
+  if (lock) {
     const relative = normalizeRelative(path.relative(root, lock.file));
-    checks.push(check('warn', 'run-lock', `${relative} is stale (${lock.holder}); the next run reclaims it`));
+    checks.push(lock.alive
+      ? check('ok', 'run-lock', `${relative} is held (${lock.holder}); a run now stops with exit code 6`)
+      : check('warn', 'run-lock', `${relative} is stale (${lock.holder}); the next run reclaims it`));
   }
 
   for (const [name, file] of [['evidence', 'evidence.json'], ['snapshot', 'snapshot.json']]) {

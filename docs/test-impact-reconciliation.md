@@ -126,6 +126,16 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Run lock holder check (0.30.0)
+
+- `doctor` adds a `run-lock` line when `.nidarium-verify/run.lock` names a
+  process that is still alive. The line is informational. It says that a run
+  now stops with exit code 6.
+- This case is the one that blocks a run. A stale lock stays a warning.
+- Only an error changes the `doctor` exit code.
+- The focused test writes the test process id into the lock and checks the
+  informational line, the wording and that the file stays.
+
 ## Stale run lock warning (0.29.0)
 
 - `doctor` warns when `.nidarium-verify/run.lock` has no readable content or

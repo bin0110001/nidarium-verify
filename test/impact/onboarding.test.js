@@ -195,7 +195,7 @@ test('doctor warns when a component matches no tests', (t) => {
   assert.ok(report.checks.some((entry) => entry.name === 'component:app' && entry.status === 'warn'));
 });
 
-test('doctor warns about a stale run lock and still exits 0', (t) => {
+test('doctor reports a stale or held run lock and still exits 0', (t) => {
   const repo = makeRepo(t, nodeFiles({'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`}));
   const lock = '.nidarium-verify/run.lock';
 
@@ -221,4 +221,16 @@ test('doctor warns about a stale run lock and still exits 0', (t) => {
   entry = report.checks.find((item) => item.name === 'run-lock');
   assert.equal(entry.status, 'warn');
   assert.match(entry.detail, /no readable content/);
+
+  // A live holder is the case that blocks the next run.
+  repo.write({[lock]: `${JSON.stringify({pid: process.pid, started_at: new Date().toISOString()})}\n`});
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  report = JSON.parse(result.stdout);
+  entry = report.checks.find((item) => item.name === 'run-lock');
+  assert.equal(entry.status, 'ok');
+  assert.match(entry.detail, /is held/);
+  assert.match(entry.detail, new RegExp(`pid ${process.pid}`));
+  assert.match(entry.detail, /exit code 6/);
+  assert.ok(fs.existsSync(path.join(repo.root, lock)));
 });
