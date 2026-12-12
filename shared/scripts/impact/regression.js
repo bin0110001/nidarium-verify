@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {ConfigError} from './errors.js';
-import {normalizeRelative} from './util.js';
+import {normalizeRelative, writeJsonAtomic} from './util.js';
 
 export const REGRESSION_SCHEMA = 'nidarium-verify-regression-cases/v1';
 export const REVIEW_DAYS = 90;
@@ -71,10 +71,7 @@ export function loadRegressionCases(root) {
 }
 
 export function saveRegressionCases(root, data) {
-  const file = regressionCasesPath(root);
-  fs.mkdirSync(path.dirname(file), {recursive: true});
-  fs.writeFileSync(file, `${JSON.stringify({version: 1, cases: data.cases}, null, 2)}\n`, 'utf8');
-  return file;
+  return writeJsonAtomic(regressionCasesPath(root), {version: 1, cases: data.cases});
 }
 
 export function addRegressionCase(root, entry) {

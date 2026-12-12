@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {contentDigest} from './git.js';
+import {writeJsonAtomic} from './util.js';
 
 export const EVIDENCE_SCHEMA = 'nidarium-verify-evidence/v1';
 
@@ -66,9 +67,7 @@ export function buildEvidence({
 }
 
 export function writeEvidence(file, evidence) {
-  fs.mkdirSync(path.dirname(file), {recursive: true});
-  fs.writeFileSync(file, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
-  return file;
+  return writeJsonAtomic(file, evidence);
 }
 
 export function verifyEvidenceFile({file, root, config = null, requireDelivery = false}) {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {GitError} from './errors.js';
 import {headCommit, isAncestor} from './git.js';
+import {writeJsonAtomic} from './util.js';
 
 export const STATE_DIR = '.nidarium-verify';
 export const SNAPSHOT_FILE = 'snapshot.json';
@@ -34,8 +35,6 @@ export function assertSnapshotUsable(root, snapshot) {
 }
 
 export function writeSnapshot(root, {head, contentDigest, fileHashes, scope, configSha256}) {
-  const file = snapshotPath(root);
-  fs.mkdirSync(path.dirname(file), {recursive: true});
   const snapshot = {
     version: 1,
     head,
@@ -45,6 +44,5 @@ export function writeSnapshot(root, {head, contentDigest, fileHashes, scope, con
     config_sha256: configSha256,
     validated_at: new Date().toISOString()
   };
-  fs.writeFileSync(file, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
-  return file;
+  return writeJsonAtomic(snapshotPath(root), snapshot);
 }

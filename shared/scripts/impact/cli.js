@@ -23,7 +23,7 @@ import {
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.27.0';
+export const VERSION = '0.28.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -66,7 +66,7 @@ Exit codes:
   0 success or no tests required   1 internal error
   2 no tests discovered            3 selected tests failed
   4 invalid configuration/usage    5 incomplete execution
-  6 stale evidence or workspace
+  6 stale evidence or workspace, or a run lock is held
 `;
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days']);

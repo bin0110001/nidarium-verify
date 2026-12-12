@@ -49,4 +49,11 @@ Never present local evidence as proof that a required check passed.
 - Evidence contains test output. Protect the path and retention policy.
 - A snapshot is written only after a successful or no-tests-required run.
 - A failed, incomplete or stale run leaves the previous snapshot in place.
+- Evidence, regression cases and the snapshot are written to a temporary file
+  and then renamed into place. A crash or a full disk leaves the previous file
+  valid, not a partial one.
+- A run holds `.nidarium-verify/run.lock` while it works. A second run stops
+  with exit code 6 and does not touch the evidence or the snapshot. If a run
+  crashed, its lock names the process; a lock with a dead process or no content
+  is reclaimed by the next run.
 - Evidence from one workspace or digest must not be reused for another.

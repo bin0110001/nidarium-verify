@@ -126,6 +126,21 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Atomic state and the run lock (0.28.0)
+
+- Evidence, regression cases and the incremental snapshot go through one
+  writer. It writes the complete JSON to a temporary file and renames it into
+  place. A failure removes the temporary file and keeps the previous content.
+- `run` holds `.nidarium-verify/run.lock` for the whole run. A second run stops
+  with exit code 6 before it plans or executes, so the two runs cannot write
+  the same evidence and snapshot.
+- A lock left by a crash names its process. The next run reclaims a lock with
+  no content or with a process that is gone. The reclaim reads the lock and
+  then removes it, so a run that starts in that short gap can overlap; the
+  atomic writes keep both files valid. The focused test makes a write fail and
+  starts a run while the lock is held, then reclaims an empty lock and a lock
+  whose process has exited.
+
 ## Adapter output and ignore rules (0.27.0)
 
 - `doctor` warns when adapter output is not ignored: `Cargo.lock` and

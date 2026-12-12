@@ -6,6 +6,7 @@ import {buildEvidence, writeEvidence} from './evidence.js';
 import {assertRepositoryRoot, contentDigest} from './git.js';
 import {buildGraph} from './graph.js';
 import {runSelection} from './runner.js';
+import {acquireRunLock, releaseRunLock} from './lock.js';
 import {loadRegressionCases} from './regression.js';
 import {resolveScope} from './scopes.js';
 import {selectTests} from './selector.js';
@@ -82,14 +83,16 @@ export function planVerification({root, configPath = null, options = {}, env = p
   };
 }
 
-export function runVerification({
-  root,
-  configPath = null,
-  options = {},
-  env = process.env,
-  report = null,
-  noReport = false
-}) {
+export function runVerification(args) {
+  const lock = acquireRunLock(args.root);
+  try {
+    return executeRun(args);
+  } finally {
+    releaseRunLock(lock);
+  }
+}
+
+function executeRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false}) {
   const plan = planVerification({root, configPath, options, env});
   const digestBefore = contentDigest(root);
   if (plan.workspace.content_digest !== digestBefore.digest) {

@@ -1,4 +1,25 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+// A crash or a parallel writer must not leave partial JSON in the target file.
+// Write the whole file next to the target, then rename it into place. The
+// rename replaces the target in one step; a failure removes the temporary file
+// and leaves the previous content as it was.
+let tempCount = 0;
+
+export function writeJsonAtomic(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.${++tempCount}.tmp`;
+  try {
+    fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, {encoding: 'utf8', flag: 'wx'});
+    fs.renameSync(temp, file);
+  } catch (error) {
+    fs.rmSync(temp, {force: true});
+    throw error;
+  }
+  return file;
+}
 
 export function toPosix(value) {
   return String(value).replace(/\\/g, '/');
