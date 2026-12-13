@@ -1,20 +1,7 @@
-import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';
+import {createHandoff} from './handoff/index.mjs';
+
 const cfg={"name":"verify","script":"shared/scripts/check-improvement-handoff.mjs","manifest":"docs/improvement-requirement-references.json","owner":"nidarium-verify","ownerMarker":"nidarium-verify","sourceFiles":["requirements/improvement.sdoc"],"matrix":"docs/production-plan/requirements-matrix.md","review":"docs/architecture/residual-product-governance-review.md","pins":[{"path":"requirements/improvement.sdoc","revision":"8cea5d6f09716850c87401f44365d7bb27512e6d","object":"54c1d6008c683b52adb3086484e5b14b565617a9"},{"path":"docs/acceptance-record.md","revision":"8cea5d6f09716850c87401f44365d7bb27512e6d","object":"e9d6df9303ff573bf84c1de1169cf482735d8058"},{"path":"docs/production-plan/requirements-matrix.md","revision":"8cea5d6f09716850c87401f44365d7bb27512e6d","object":"afd3e86e647445c893eab7ddc760ffd156273fa6"},{"path":"docs/architecture/residual-product-governance-review.md","revision":"8f09d02a6c3984e255d4b18d31bcfde394142ec9","object":"2b95bd414435c93217d3e8d0981bfe3f1a8d95ff"}],"routes":[{"uid":"REQ-CI-009","file":"requirements/improvement.sdoc","acceptance":"Proposed","scope":"Deferred from release"}],"interpretation":"Pinned canonical Nidarium references for proposed verify obligations. No requirement block, acceptance, authority or fulfillment claim moves."};
-const hash=x=>createHash('sha256').update(x).digest('hex');
-const field=(block,name)=>new RegExp('^'+name+': (.*)$','m').exec(block)?.[1];
-const blocks=text=>[...text.matchAll(/^\[REQUIREMENT\]\s*$/gm)].map((m,i,a)=>text.slice(m.index,a[i+1]?.index??text.length).replace(/\n+$/,''));
-export function buildRoutes({sources,matrix,review}){
- const all=new Map();for(const [file,text] of Object.entries(sources))for(const block of blocks(text)){const uid=field(block,'UID');if(uid){assert.ok(!all.has(uid),'duplicate UID '+uid);all.set(uid,{file,block});}}
- return cfg.routes.map(spec=>{
-  const entry=all.get(spec.uid);assert.ok(entry,'missing '+spec.uid);assert.equal(entry.file,spec.file,'source file '+spec.uid);const title=field(entry.block,'TITLE'),statement=field(entry.block,'STATEMENT');assert.ok(title&&statement,'incomplete '+spec.uid);
-  const lines=entry.block.split('\n'),at=lines.indexOf('RELATIONS:'),relations=[];if(at>=0)for(const line of lines.slice(at+1)){if(!line.trim())break;relations.push(line);}
-  const rows=matrix.split('\n').filter(line=>line.startsWith('| '+spec.uid+' |'));assert.equal(rows.length,1,'matrix '+spec.uid);const cells=rows[0].split('|').map(x=>x.trim());assert.equal(cells[4],spec.acceptance,'acceptance '+spec.uid);assert.equal(cells[6],spec.scope,'scope '+spec.uid);
-  const reviewRows=review.split('\n').filter(line=>line.startsWith('| '+String.fromCharCode(96)+spec.uid+String.fromCharCode(96)));assert.equal(reviewRows.length,1,'review '+spec.uid);assert.ok(reviewRows[0].includes(cfg.ownerMarker),'route '+spec.uid);
-  return {uid:spec.uid,sourceFile:entry.file,title,statement,sourceBlockSha256:hash(entry.block),relations,matrixRow:rows[0],reviewRowSha256:hash(reviewRows[0]),canonicalOwner:'nidarium',proposedOwner:cfg.owner,acceptance:cells[4],releaseScope:cells[6],transfer:'pinned-reference',noFulfillmentClaim:true};
- });
-}
-export function buildManifest(sourceRoot){
- const git=(...args)=>execFileSync('git',['-c','safe.directory='+sourceRoot.replaceAll('\\','/'),'-C',sourceRoot,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']});const content=new Map();for(const pin of cfg.pins){assert.equal(git('rev-parse',pin.revision+':'+pin.path).trim(),pin.object,'pinned blob '+pin.path);content.set(pin.path,git('show',pin.revision+':'+pin.path).replace(/\r\n/g,'\n'));}
- const sources=Object.fromEntries(cfg.sourceFiles.map(file=>[file,content.get(file)]));const routes=buildRoutes({sources,matrix:content.get(cfg.matrix),review:content.get(cfg.review)});return {schemaVersion:1,interpretation:cfg.interpretation,pins:cfg.pins,routes};
-}
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){const option=process.argv[2],root=path.resolve(process.argv[3]??'../Nidarium');if(!['--write','--check'].includes(option))throw Error('Usage: node '+cfg.script+' --write|--check [source-root]');const content=JSON.stringify(buildManifest(root),null,2)+'\n',file=path.resolve(cfg.manifest);if(option==='--write')fs.writeFileSync(file,content);else assert.equal(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n'),content,'Pinned handoff changed');console.log(cfg.routes.length+' pinned canonical references');}
+
+const {buildManifest, buildRoutes, runIfMain} = createHandoff(cfg);
+export {buildManifest, buildRoutes};
+runIfMain(import.meta.url);
