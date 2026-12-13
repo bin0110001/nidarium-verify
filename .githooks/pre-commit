@@ -1,0 +1,9 @@
+#!/bin/sh
+# Installed by "scm hooks install". Runs the shared source-control policy checks.
+# Resolution: $SCM_CLI, then a sibling nidarium-scm checkout. A missing tool is reported, not silent.
+cli="${SCM_CLI:-$(git rev-parse --show-toplevel)/../nidarium-scm/bin/scm.js}"
+if [ ! -f "$cli" ]; then
+  echo "scm: pre-commit hook skipped because the scm CLI was not found (set SCM_CLI)." >&2
+  exit 0
+fi
+exec node "$cli" hook pre-commit "$@"

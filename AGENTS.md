@@ -7,3 +7,5 @@ Verify is a private Node library. Keep release policy, evidence registration, or
 Batch related work. Run npm test once when the destination bundle is ready; for edited behavior run the relevant node --test files. For a source handoff set NIDARIUM_SOURCE_DIR to a checkout with the pinned Git objects and run the commands in docs/getting-started.md. The Nidarium integration owner controls package mirrors and root lockfiles; do not push a default branch without the required authorization.
 
 Navigation: [docs/index.md](docs/index.md). Documentation upkeep uses `documentation-maintenance`, `documentation-reconciliation` and `readme-maintenance` per [docs/documentation-skills.md](docs/documentation-skills.md).
+
+Source control: branches, commit messages and landing on `main` follow `scm-policy.json`, enforced by `../nidarium-scm` (`node ../nidarium-scm/bin/scm.js start|check|merge`). Start tasks with `scm start <key>`; it uses the scheduler when configured and a local worktree otherwise. Run `scm hooks install` once per clone to enable the committed `.githooks` shims. Policy requirements are proposed in `../nidarium-scm/requirements/scm.sdoc`.
