@@ -140,9 +140,11 @@ test('Full-suite triggers, build configuration and unmapped executables fall bac
   result = plan(repo);
   assert.ok(result.selection.fallbacks.some((fallback) => fallback.rule === 'fallback-build-config'));
 
+  repo.git('checkout', '--', 'package.json');
   repo.write({'tools/run.js': 'console.log("tool");\n'});
   result = plan(repo);
   assert.ok(result.selection.fallbacks.some((fallback) => fallback.rule === 'fallback-unknown-impact'));
+  assert.equal(result.selection.selected_count, result.selection.total_count, 'REQ-AW-VERIFY unknown files widen coverage');
 });
 
 test('Documentation-only changes require no tests', (t) => {

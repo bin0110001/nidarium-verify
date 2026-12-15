@@ -72,3 +72,9 @@ UID: REQ-VIMP-012
 TITLE: Standalone operation
 STATEMENT: The tool shall run as a standalone local command without an LLM, an external service, a persistent daemon or a database for normal execution.
 COMMENT: Proposed. The MVP is a Node package and CLI with a local file-based evidence and snapshot store.
+
+[REQUIREMENT]
+UID: REQ-AW-VERIFY
+TITLE: Reusable evidence for required checks
+STATEMENT: Verify shall expose reusable evidence validation that detects absent, stale, skipped, incomplete or contradictory required checks for a specific tree and test policy.
+COMMENT: Proposed in bin0110001/nidarium-verify#1. Extends REQ-VIMP-006 and REQ-VIMP-007 to reconcile selected and mandatory suites against observed verdicts for the current base, runner and relevant environment. REQ-VIMP-003 governs uncertain impact and REQ-VIMP-008 covers repairs. Acceptance remains open.
