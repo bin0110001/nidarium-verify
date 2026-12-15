@@ -60,3 +60,34 @@ Never present local evidence as proof that a required check passed.
   next run reclaims it. A lock whose process is alive is informational, and it
   says that a run now stops with exit code 6. `doctor` removes nothing.
 - Evidence from one workspace or digest must not be reused for another.
+
+## Portable gate evidence
+
+For proposed [REQ-AW-VERIFY](../requirements/test-impact.sdoc), import
+`validateGateEvidence(expected, evidence)` from `@nidarium/verify/gate-evidence/v1`.
+The [portable JSON example](../examples/gate-evidence.json) pairs an independent
+plan and a clean observation for tests. In use, derive the current plan from
+trusted inputs. Never read it back from the candidate evidence.
+
+- Pin `base` to the resolved revision, `tree` to the exact tested content,
+  `policy` to the gate and configuration digest, `runner` to the toolchain
+  identity and `environment` to a fingerprint of relevant non-secret inputs.
+  Use nonempty strings. Replan and rerun after repairs or base updates.
+- Populate `selected` from the impact plan after conservative fallback and
+  `mandatory` independently from host policy. Use deterministic array order,
+  unique IDs per list and a nonempty union. Map suite IDs to exact, unique
+  case IDs in `requiredCases`. An omitted suite key requires at least one
+  passing verdict with no additional name constraints.
+- Snapshot that plan in `binding` when executing. The trusted host adapter
+  supplies exactly one run per suite, all case verdicts and independent summary
+  counts. Set `complete` only after uninterrupted capture with stable content.
+  Use `passed`, `failed`, `skipped` or `cancelled`. Any skip disqualifies v1.
+  Process exit alone, a TAP summary or a bounded CLI output tail cannot
+  establish these facts. Keep raw logs private. Unknown fields fail closed.
+
+The result reports `selected`, `mandatory`, `executed` (planned suites with
+run records, including failures), `missing` (no run record), `valid` and
+deduplicated `reasons`. Inspect the [negative fixtures](../test/gate-evidence.test.js)
+for rejection codes. A stale binding invalidates the whole batch. This pure
+check cannot authenticate the producer, detect evidence omitted by a dishonest
+adapter, authorize delivery or publish status.

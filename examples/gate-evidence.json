@@ -1,0 +1,85 @@
+{
+  "expected": {
+    "base": "base-1",
+    "tree": "tree-1",
+    "policy": "checks-v2",
+    "runner": "runner-3",
+    "environment": "env-4",
+    "selected": [
+      "unit"
+    ],
+    "mandatory": [
+      "smoke"
+    ],
+    "requiredCases": {
+      "unit": [
+        "sum"
+      ],
+      "smoke": [
+        "launch"
+      ]
+    }
+  },
+  "evidence": {
+    "schema": "nidarium-verify-gates/v1",
+    "binding": {
+      "base": "base-1",
+      "tree": "tree-1",
+      "policy": "checks-v2",
+      "runner": "runner-3",
+      "environment": "env-4",
+      "selected": [
+        "unit"
+      ],
+      "mandatory": [
+        "smoke"
+      ],
+      "requiredCases": {
+        "unit": [
+          "sum"
+        ],
+        "smoke": [
+          "launch"
+        ]
+      }
+    },
+    "runs": [
+      {
+        "suite": "unit",
+        "exit": 0,
+        "complete": true,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0,
+          "cancelled": 0
+        },
+        "cases": [
+          {
+            "id": "sum",
+            "status": "passed"
+          }
+        ]
+      },
+      {
+        "suite": "smoke",
+        "exit": 0,
+        "complete": true,
+        "counts": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0,
+          "cancelled": 0
+        },
+        "cases": [
+          {
+            "id": "launch",
+            "status": "passed"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -6,6 +6,7 @@ Verify has no approved active requirements. The documentation standard counts ou
 
 | Set | State | Record |
 | --- | --- | --- |
+| [REQ-AW-VERIFY](../requirements/test-impact.sdoc) | Proposed, local fixture scope only | [Gate evidence](test-impact-evidence.md#portable-gate-evidence), [tests](../test/gate-evidence.test.js). Host adapter and trust remain external. |
 | Verify impact proposals | Proposed; not accepted | [test-impact.sdoc](../requirements/test-impact.sdoc) |
 | Copied quality proposals (`REQ-QA-003`, `REQ-QA-008`) | Proposed, deferred from release; not accepted | [quality.sdoc](../requirements/quality.sdoc) |
 | Pinned improvement reference (`REQ-CI-009`) | Proposed, deferred from release; reference only | [handoff](improvement-requirement-handoff.md) |

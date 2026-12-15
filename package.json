@@ -15,7 +15,8 @@
     "./json-worker/v1": "./shared/scripts/json-worker-v1.js",
     "./impact/v1": "./shared/scripts/impact/engine.js",
     "./impact/config/v1": "./shared/scripts/impact/config.js",
-    "./impact/selector/v1": "./shared/scripts/impact/selector.js"
+    "./impact/selector/v1": "./shared/scripts/impact/selector.js",
+    "./gate-evidence/v1": "./shared/scripts/gate-evidence.js"
   },
   "files": [
     "shared/scripts/",
