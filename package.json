@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./trusted-profile/v1": "./shared/scripts/trusted-profile.js",
     "./node-tap-summary": "./shared/scripts/node-tap-summary.js",
     "./release-sbom": "./shared/scripts/release-sbom.js",
     "./command-check/v1": "./shared/scripts/command-check.js",
