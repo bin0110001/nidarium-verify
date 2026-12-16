@@ -1,0 +1,8 @@
+[DOCUMENT]
+TITLE: Select trusted local checks from repository evidence
+
+[REQUIREMENT]
+UID: REQ-AUTO-PROFILE-001
+TITLE: Select trusted local checks from repository evidence
+STATEMENT: Verify shall map repository evidence to an approved verification profile and require fresh results for the exact candidate and integration tree.
+COMMENT: Proposed for the unattended delivery program. Does not grant execution authority.
