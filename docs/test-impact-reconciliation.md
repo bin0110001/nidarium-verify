@@ -126,6 +126,29 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Run history and coverage map (0.31.0)
+
+- Each run appends a compact record to `.nidarium-verify/history.jsonl`, under
+  the run lock; `history` lists it and skips unreadable lines.
+- `coverage import|list|remove` maintain `.nidarium-verify/coverage-map.json`
+  from per-test LCOV output. The selector adds mapped tests with the
+  `coverage-map` rule and never removes a test.
+- `graphify import|show|remove` keeps recommendation-only edges in
+  `.nidarium-verify/graphify-edges.json`; the selector adds tests with the
+  `graphify-recommendation` rule and keeps every fallback (`REQ-GRAPH-027`).
+- The Node TAP summary now names `uncaughtException`, `unhandledRejection` and
+  `hookFailed` entries as `runnerErrors` and in the detail line. Ordinary
+  assertion failures (`testCodeFailure`) are not runner errors. This is code
+  behavior only; `REQ-QA-008` stays proposed and unaccepted.
+- Not done: running coverage or Graphify, judging map freshness, history
+  retention or signing.
+- `doctor` warns with a `stale-evidence` line when `.nidarium-verify/evidence.json`
+  exists and the workspace changed since it was written. The warning keeps
+  exit 0.
+- Focused tests: `test/impact/history.test.js`, `test/impact/coverage.test.js` and
+  `test/impact/graphify.test.js`. The stale-evidence line is covered in
+  `test/impact/onboarding.test.js`.
+
 ## Run lock holder check (0.30.0)
 
 - `doctor` adds a `run-lock` line when `.nidarium-verify/run.lock` names a
@@ -218,7 +241,7 @@ fallback. Version 0.23.0 adds the scanner.
 
 ## Deferred
 
-Graphify-backed dependencies, coverage-based mapping, test-result caching,
+test-result caching,
 per-test selection, distributed execution, UI, MCP, hosted services, LLM
 analysis and advanced analytics. These do not block the standalone MVP.
 

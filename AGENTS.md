@@ -9,3 +9,7 @@ Batch related work. Run npm test once when the destination bundle is ready; for 
 Navigation: [docs/index.md](docs/index.md). Documentation upkeep uses `documentation-maintenance`, `documentation-reconciliation` and `readme-maintenance` per [docs/documentation-skills.md](docs/documentation-skills.md).
 
 Source control: branches, commit messages and landing on `main` follow `scm-policy.json`, enforced by `../nidarium-scm` (`node ../nidarium-scm/bin/scm.js start|check|merge`). Start tasks with `scm start <key>`; it uses the scheduler when configured and a local worktree otherwise. Run `scm hooks install` once per clone to enable the committed `.githooks` shims. Policy requirements are proposed in `../nidarium-scm/requirements/scm.sdoc`.
+
+## Incoming requirement decisions
+
+For an owner-authorized reconciliation, use the Nidarium documentation suite's documentation-reconciliation skill. Run its read-only `scripts/approval.mjs --root <checkout>` against this checkout and follow the root `docs-governance.json`. Use manual review if the policy is absent or invalid. Record decisions and rationale under the project's existing rules. This setting covers incoming requirements only. Preserve stricter acceptance rules, pinned upstream records, execution permissions and owner review gates.

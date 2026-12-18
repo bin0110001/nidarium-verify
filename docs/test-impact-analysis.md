@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.30.0)
+# Test impact analysis and local verification (0.31.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -246,6 +246,9 @@ nidarium-verify regression list
 | `run` | Select, execute, write evidence and update the snapshot on success |
 | `explain --file FILE` | Show classification, mappings, dependents and selection, including recorded regression cases |
 | `regression add\|list\|remove\|confirm` | Record, list, delete or review a full-suite failure that affected selection missed |
+| `coverage import\|list\|remove` | Record which source files a test executed (from LCOV) so a change to one of them selects that test |
+| `graphify import\|show\|remove` | Record Graphify edges that recommend extra tests; never replace a required check |
+| `history [--limit N]` | List the recorded runs, newest last |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
 
 | Exit code | Meaning |
@@ -309,6 +312,40 @@ helper and bounded.
 - execution status, counts, duration and bounded output;
 - Node, Git, Python, platform, architecture and OS identity.
 
+Every run also appends one line to `.nidarium-verify/history.jsonl`
+(`nidarium-verify-history/v1`): time, status, scope, commit, content digest,
+configuration digest, selected and total counts, and the evidence path and
+SHA-256 when evidence was written. The file is append-only and is written while
+the run lock is held, so parallel runs cannot interleave. `history` lists it and
+counts unreadable lines instead of failing. Nothing prunes it; the consumer
+decides retention. It is local state, not signed evidence.
+
+### Coverage map
+
+`.nidarium-verify/coverage-map.json` (`nidarium-verify-coverage-map/v1`) maps a
+test to the repository files it executed. Run one test with your coverage tool,
+then `coverage import --test TESTFILE --lcov lcov.info` records the files whose
+lines ran. A changed or renamed file in the map selects its tests with the rule
+`coverage-map`. The map only adds tests: it never removes a test another rule
+chose, it counts as a dependent for the no-dependents fallback, and the unknown
+dependency fallbacks still apply. A mapped test that is no longer discovered is
+noted and not selected. The plan reports the map path, digest and test count.
+The tool does not run coverage or judge whether a map is current; the consumer
+refreshes it.
+
+### Graphify recommendations
+
+`.nidarium-verify/graphify-edges.json` (`nidarium-verify-graphify-edges/v1`)
+holds edges `{from, to}` meaning `from` depends on `to`. `graphify import
+--graph FILE` writes it from an edge list or a node-link graph (`nodes` with
+`id` and `source_file`, plus `links`), keeping only edges between two distinct
+repository files. A changed file recommends the tests that depend on it through
+the edges, up to four steps away, with the rule `graphify-recommendation`.
+Recommendations only add tests (`REQ-GRAPH-027`): they do not count as a
+discovered dependent, so every fallback still applies, and they never remove or
+replace a required check. The tool does not run Graphify; the node-link shape is
+a best-effort reading, and the edge list is the stable contract.
+
 The run is `stale-workspace` and exits 6 if the content digest changes during
 execution. No snapshot is written. See [evidence](test-impact-evidence.md).
 
@@ -331,8 +368,8 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   script. Computed paths, `@export` scene links, autoloads and engine classes
   are not followed; no edge means a component fallback.
 - There is no test-result cache, distributed execution, per-test selection,
-  coverage-based mapping, UI or MCP server.
-- Graphify providers are not implemented. Use the command adapter or explicit
-  mappings meanwhile.
+  UI or MCP server. Coverage maps are consumer-supplied (see above).
+- Graphify support is recommendation-only and reads an imported edge file; it
+  does not run Graphify or replace a deterministic dependency.
 - Selection targets five seconds for typical pilot repositories. This has not
   been measured on the pilots.

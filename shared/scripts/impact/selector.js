@@ -2,6 +2,8 @@ import path from 'node:path';
 import {ConfigError} from './errors.js';
 import {componentsMatchingSourceGlob, componentsMatchingTestGlob} from './discovery.js';
 import {matchesAny} from './glob.js';
+import {testsCovering} from './coverage.js';
+import {graphifyDependents} from './graphify.js';
 import {dependentsOf, reverseClosure} from './graph.js';
 import {reviewDue} from './regression.js';
 import {
@@ -15,6 +17,8 @@ const RULE_ORDER = [
   'changed-test',
   'regression-case',
   'explicit-mapping',
+  'coverage-map',
+  'graphify-recommendation',
   'direct-dependency',
   'naming-convention',
   'transitive-dependency',
@@ -158,7 +162,7 @@ function validateTargets(config, discovery) {
   }
 }
 
-export function selectTests({config, discovery, graph, changes, mode = 'affected', regressionCases = [], now = new Date()}) {
+export function selectTests({config, discovery, graph, changes, mode = 'affected', regressionCases = [], coverageMap = null, graphifyEdges = null, now = new Date()}) {
   validateTargets(config, discovery);
   const selection = new Selection(discovery);
   const allTests = () => discovery.tests.map((test) => test.path);
@@ -225,7 +229,8 @@ export function selectTests({config, discovery, graph, changes, mode = 'affected
     const fixture = discovery.fixtures.has(file) || isFixturePath(file);
     const documentation = isDocumentationPath(file) && !isExecutableSourcePath(file);
     const owners = [...new Set([...sourceOwners, ...oldSourceOwners])];
-    const mappingSelected = applyMappings({file, config, discovery, selection});
+    const mappingSelected = applyMappings({file, config, discovery, selection}) +
+      applyCoverage({files: [file, oldPath].filter(Boolean), coverageMap, discovery, selection});
 
     if (isTest) {
       if (change.status === 'D' || (change.status === 'R' && !discovery.testById.has(file))) {
@@ -244,6 +249,16 @@ export function selectTests({config, discovery, graph, changes, mode = 'affected
         if (!matchesAny(file, [pattern])) continue;
         selection.addComponentTests(componentId, 'component-trigger', `${file} matches component trigger ${pattern}`);
         triggered = true;
+      }
+    }
+
+    // Graphify edges only recommend. They are not counted as discovered
+    // dependents, so every fallback below still applies (REQ-GRAPH-027).
+    if (!isTest) {
+      for (const [dependent, distance] of graphifyDependents(graphifyEdges, [file, oldPath].filter(Boolean))) {
+        if (discovery.testById.has(dependent)) {
+          selection.add(dependent, 'graphify-recommendation', `${file} reaches ${dependent} in the Graphify graph (distance ${distance})`);
+        }
       }
     }
 
@@ -327,7 +342,20 @@ function applyMappings({file, config, discovery, selection}) {
   return selected;
 }
 
-export function explainFile({file, config, discovery, graph, regressionCases = []}) {
+// A coverage map adds the tests that executed a changed file. A mapped test that
+// is no longer discovered is noted and skipped, like a stale regression case.
+function applyCoverage({files, coverageMap, discovery, selection}) {
+  let selected = 0;
+  for (const file of files) {
+    for (const test of testsCovering(coverageMap, file)) {
+      if (selection.add(test, 'coverage-map', `${test} executed ${file}`)) selected += 1;
+      else selection.note(`Coverage map names ${test}, which is not a discovered test; it was not selected`);
+    }
+  }
+  return selected;
+}
+
+export function explainFile({file, config, discovery, graph, regressionCases = [], coverageMap = null, graphifyEdges = null}) {
   const owners = componentsMatchingSourceGlob(discovery, file);
   const isTest = componentsMatchingTestGlob(discovery, file).length > 0;
   const fixture = discovery.fixtures.has(file) || isFixturePath(file);
@@ -348,6 +376,6 @@ export function explainFile({file, config, discovery, graph, regressionCases = [
       .filter((component) => component.triggers.some((pattern) => matchesAny(file, [pattern])))
       .map((component) => component.id),
     dependent_tests: [...dependentsOf(graph, file)].filter((dependent) => discovery.testById.has(dependent)).sort((left, right) => left.localeCompare(right, 'en')),
-    selection: selectTests({config, discovery, graph, changes: [{status: 'M', path: file}], regressionCases})
+    selection: selectTests({config, discovery, graph, changes: [{status: 'M', path: file}], regressionCases, coverageMap, graphifyEdges})
   };
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {makeRepo, nodeConfig, passingTest} from './helpers.js';
+import {changedUtil, makeRepo, nodeConfig, passingTest} from './helpers.js';
 
 function nodeFiles(extra = {}) {
   return {
@@ -233,4 +233,27 @@ test('doctor reports a stale or held run lock and still exits 0', (t) => {
   assert.match(entry.detail, new RegExp(`pid ${process.pid}`));
   assert.match(entry.detail, /exit code 6/);
   assert.ok(fs.existsSync(path.join(repo.root, lock)));
+});
+
+test('doctor reports stale evidence and still exits 0', (t) => {
+  const repo = makeRepo(t, nodeFiles({
+    'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,
+    'src/util.js': changedUtil
+  }));
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.ok(!JSON.parse(result.stdout).checks.some((item) => item.name === 'stale-evidence'));
+
+  repo.write({'src/util.js': 'export const value = 3;\n'});
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.errors, 0);
+  const entry = report.checks.find((item) => item.name === 'stale-evidence');
+  assert.equal(entry.status, 'warn');
+  assert.match(entry.detail, /is stale/);
+  assert.match(entry.detail, /workspace changed/);
 });

@@ -7,6 +7,9 @@ import {assertRepositoryRoot, contentDigest} from './git.js';
 import {buildGraph} from './graph.js';
 import {runSelection} from './runner.js';
 import {acquireRunLock, releaseRunLock} from './lock.js';
+import {loadCoverageMap} from './coverage.js';
+import {appendHistory, historyRecord} from './history.js';
+import {loadGraphifyEdges} from './graphify.js';
 import {loadRegressionCases} from './regression.js';
 import {resolveScope} from './scopes.js';
 import {selectTests} from './selector.js';
@@ -43,7 +46,9 @@ export function planVerification({root, configPath = null, options = {}, env = p
   const graph = buildGraph({root, discovery, config, env});
   const mode = options.mode ?? config.selection.default_mode;
   const regressionCases = loadRegressionCases(root).cases;
-  const selection = selectTests({config, discovery, graph, changes: scope.changes, mode, regressionCases});
+  const coverageMap = loadCoverageMap(root);
+  const graphifyEdges = loadGraphifyEdges(root);
+  const selection = selectTests({config, discovery, graph, changes: scope.changes, mode, regressionCases, coverageMap, graphifyEdges});
   return {
     schema: PLAN_SCHEMA,
     command: 'plan',
@@ -75,6 +80,8 @@ export function planVerification({root, configPath = null, options = {}, env = p
       selection: config.selection,
       regression: config.regression
     },
+    coverage_map: coverageMap ? {path: coverageMap.path, sha256: coverageMap.sha256, tests: coverageMap.tests.size} : null,
+    graphify: graphifyEdges ? {path: graphifyEdges.path, sha256: graphifyEdges.sha256, edges: graphifyEdges.edges} : null,
     graph: {
       python: graph.python,
       dynamic_files: [...graph.dynamic].sort((left, right) => left.localeCompare(right, 'en')),
@@ -118,6 +125,7 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
     evidenceFile = report || path.join(root, '.nidarium-verify', 'evidence.json');
     writeEvidence(evidenceFile, evidence);
   }
+  appendHistory(root, historyRecord({evidence, evidenceFile, root}));
   let snapshot = null;
   if (evidence.verification_status === 'passed' || evidence.verification_status === 'no-tests-required') {
     snapshot = writeSnapshot(root, {

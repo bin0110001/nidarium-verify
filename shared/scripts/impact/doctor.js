@@ -4,7 +4,7 @@ import path from 'node:path';
 import {loadConfig} from './config.js';
 import {discoverProject} from './discovery.js';
 import {EXIT} from './engine.js';
-import {assertRepositoryRoot, gitVersion, headCommit} from './git.js';
+import {assertRepositoryRoot, contentDigest, gitVersion, headCommit} from './git.js';
 import {inspectRunLock} from './lock.js';
 import {findPython} from './python.js';
 import {resolveNodeTool} from './runner.js';
@@ -159,6 +159,16 @@ export function diagnose({root, configPath = null, env = process.env}) {
         ? `status ${data.verification_status ?? 'unknown'}`
         : `HEAD ${String(data.head ?? 'unknown').slice(0, 12)}`;
       checks.push(check('ok', name, `${relative} (${detail})`));
+      if (name === 'evidence') {
+        // A Git failure is already reported by the repository check.
+        let current = null;
+        try {
+          current = contentDigest(root).digest;
+        } catch {}
+        if (current && data.workspace?.content_digest !== current) {
+          checks.push(check('warn', 'stale-evidence', `${relative} is stale: the workspace changed since it was written`));
+        }
+      }
     } catch {
       checks.push(check('warn', name, `${relative} is not valid JSON`));
     }

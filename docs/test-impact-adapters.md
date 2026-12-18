@@ -229,8 +229,10 @@ change does not also need a graph fallback.
 
 ## Not implemented
 
-Graphify-backed dependency providers and runtime coverage mapping remain
-subsequent work. Until then:
+Graphify support is a recommendation-only edge import and runtime coverage
+mapping is a consumer-supplied map of tests to files; both are described in the
+analysis guide and neither replaces the deterministic graph. For suites they do
+not cover:
 
 - configure those suites with the command adapter;
 - add explicit mappings for cross-language or asset dependencies;

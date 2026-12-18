@@ -59,4 +59,8 @@ Never present local evidence as proof that a required check passed.
 - `doctor` names the run lock holder. A stale lock is a warning, because the
   next run reclaims it. A lock whose process is alive is informational, and it
   says that a run now stops with exit code 6. `doctor` removes nothing.
+- `doctor` warns with a `stale-evidence` line when evidence exists and the
+  workspace changed since it was written. The warning is informational, because
+  the next run writes new evidence. `doctor` removes nothing and keeps exit
+  code 0.
 - Evidence from one workspace or digest must not be reused for another.

@@ -20,10 +20,13 @@ import {
   reviewDue,
   REVIEW_DAYS
 } from './regression.js';
+import {loadCoverageMap, parseLcov, recordCoverage, removeCoverage, coverageMapPath} from './coverage.js';
+import {importGraphify, loadGraphifyEdges, removeGraphify} from './graphify.js';
+import {readHistory} from './history.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.30.0';
+export const VERSION = '0.31.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -34,6 +37,9 @@ Usage:
   nidarium-verify run [scope] [options]
   nidarium-verify explain --file FILE [options]
   nidarium-verify regression add|list|remove|confirm [options]
+  nidarium-verify coverage import|list|remove [options]
+  nidarium-verify graphify import|show|remove [options]
+  nidarium-verify history [options]
   nidarium-verify verify-evidence --evidence FILE [options]
 
 Comparison scope (choose one; default --working-tree):
@@ -59,6 +65,16 @@ Regression cases:
   --reason TEXT                why the case is recorded
   --days N                     review interval for add or confirm (default: 90)
 
+Coverage map (adds tests to a selection; never removes one):
+  --test FILE                  the test the coverage belongs to
+  --lcov FILE                  LCOV output from running that test alone (import)
+
+Graphify recommendations (add tests; never replace a required check):
+  --graph FILE                 edge list or node-link graph JSON (import)
+
+History:
+  --limit N                    show the last N runs (default: 20)
+
 Evidence:
   --require-delivery           reject incremental or working-tree evidence
 
@@ -69,9 +85,9 @@ Exit codes:
   6 stale evidence or workspace, or a run lock is held
 `;
 
-const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days']);
+const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph']);
 const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version']);
-const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'regression', 'verify-evidence', 'help', 'version'];
+const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'regression', 'coverage', 'graphify', 'history', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -85,7 +101,7 @@ export function parseArgs(argv) {
   while (index < argv.length) {
     const token = argv[index++];
     if (!token.startsWith('--')) {
-      if (command === 'regression' && !action) {
+      if ((command === 'regression' || command === 'coverage' || command === 'graphify') && !action) {
         action = token;
         continue;
       }
@@ -126,6 +142,17 @@ export function parseArgs(argv) {
     const days = Number(options.days);
     if (!Number.isSafeInteger(days) || days <= 0) throw new UsageError('--days must be a positive integer number of days');
     options.days = days;
+  }
+  if (options.limit !== undefined) {
+    const limit = Number(options.limit);
+    if (!Number.isSafeInteger(limit) || limit <= 0) throw new UsageError('--limit must be a positive integer');
+    options.limit = limit;
+  }
+  if (command === 'coverage' && action && !['import', 'list', 'remove'].includes(action)) {
+    throw new UsageError('coverage needs import, list or remove');
+  }
+  if (command === 'graphify' && action && !['import', 'show', 'remove'].includes(action)) {
+    throw new UsageError('graphify needs import, show or remove');
   }
   if (options.workingTree && (options.base || options.incremental)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
@@ -238,6 +265,81 @@ function regressionCommand(root, options, action) {
   return {schema: 'nidarium-verify-regression/v1', command: 'regression', action: 'added', path: relativePath, case: entry};
 }
 
+function formatCoverage(result) {
+  if (result.action === 'list') {
+    if (result.tests.length === 0) return 'No coverage map recorded.\n';
+    return `${result.tests.map((entry) => `${entry.test}  ${entry.files} file(s)${entry.missing ? '  (missing test)' : ''}`).join('\n')}\n`;
+  }
+  if (result.action === 'removed') return `Removed coverage for ${result.test}.\n`;
+  return `Recorded ${result.files.length} file(s) for ${result.test}.\n`;
+}
+
+function coverageCommand(root, options, action) {
+  if (!['import', 'list', 'remove'].includes(action)) throw new UsageError('coverage needs import, list or remove');
+  const config = loadConfig(root, options.config);
+  assertRepositoryRoot(root);
+  const discovery = discoverProject(root, config);
+  const relativePath = normalizeRelative(path.relative(root, coverageMapPath(root)));
+  const schema = 'nidarium-verify-coverage/v1';
+  if (action === 'list') {
+    const map = loadCoverageMap(root);
+    return {
+      schema,
+      command: 'coverage',
+      action: 'list',
+      path: relativePath,
+      sha256: map?.sha256 ?? null,
+      tests: map
+        ? [...map.tests].map(([test, files]) => ({test, files: files.size, missing: !discovery.testById.has(test)}))
+          .sort((left, right) => left.test.localeCompare(right.test, 'en'))
+        : []
+    };
+  }
+  if (!options.test) throw new UsageError(`coverage ${action} needs --test`);
+  const test = normalizeRelative(options.test);
+  if (!isSafeRelative(test)) throw new UsageError('--test must be repository-relative');
+  if (action === 'remove') {
+    if (!removeCoverage(root, test)) throw new ConfigError(`No coverage is recorded for ${test}`);
+    return {schema, command: 'coverage', action: 'removed', path: relativePath, test};
+  }
+  if (!discovery.testById.has(test)) throw new ConfigError(`${test} is not a discovered test; add it to the configuration first`);
+  if (!options.lcov) throw new UsageError('coverage import needs --lcov');
+  const lcovFile = path.resolve(root, options.lcov);
+  if (!fs.existsSync(lcovFile)) throw new ConfigError(`LCOV file was not found: ${lcovFile}`);
+  const files = parseLcov(fs.readFileSync(lcovFile, 'utf8'), root).filter((file) => file !== test);
+  if (files.length === 0) throw new ConfigError('The LCOV file lists no executed repository file');
+  const recorded = recordCoverage(root, test, files);
+  return {schema, command: 'coverage', action: 'imported', path: recorded.path, test, files: recorded.files};
+}
+
+function graphifyCommand(root, options, action) {
+  if (!['import', 'show', 'remove'].includes(action)) throw new UsageError('graphify needs import, show or remove');
+  const schema = 'nidarium-verify-graphify/v1';
+  if (action === 'import') {
+    if (!options.graph) throw new UsageError('graphify import needs --graph');
+    return {schema, command: 'graphify', action: 'imported', ...importGraphify(root, path.resolve(root, options.graph))};
+  }
+  if (action === 'remove') {
+    if (!removeGraphify(root)) throw new ConfigError('No Graphify edges are recorded');
+    return {schema, command: 'graphify', action: 'removed'};
+  }
+  const graph = loadGraphifyEdges(root);
+  return {schema, command: 'graphify', action: 'show', path: graph?.path ?? null, edges: graph?.edges ?? 0, sha256: graph?.sha256 ?? null};
+}
+
+function formatGraphify(result) {
+  if (result.action === 'removed') return 'Removed the Graphify edges.\n';
+  if (result.action === 'imported') return `Imported ${result.edges} edge(s) into ${result.path}.\n`;
+  return result.path ? `${result.edges} edge(s) in ${result.path}\n` : 'No Graphify edges recorded.\n';
+}
+
+function formatHistory(result) {
+  if (result.records.length === 0) return `No runs recorded in ${result.path}.\n`;
+  const lines = result.records.map((record) => `${record.recorded_at}  ${record.status}  ${record.scope.kind}${record.scope.delivery ? ' (delivery)' : ''}  ${record.selected_count}/${record.total_count} tests  ${String(record.head ?? '').slice(0, 12)}`);
+  const footer = result.skipped > 0 ? `\n${result.skipped} unreadable line(s) skipped` : '';
+  return `${lines.join('\n')}${footer}\n`;
+}
+
 function print(value, format) {
   process.stdout.write(format === 'json' ? `${JSON.stringify(value, null, 2)}\n` : value);
 }
@@ -259,7 +361,9 @@ function explainCommand(root, options) {
     config,
     discovery,
     graph: buildGraph({root, discovery, config}),
-    regressionCases: loadRegressionCases(root).cases
+    regressionCases: loadRegressionCases(root).cases,
+    coverageMap: loadCoverageMap(root),
+    graphifyEdges: loadGraphifyEdges(root)
   });
 }
 
@@ -314,6 +418,21 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
     if (command === 'regression') {
       const result = regressionCommand(root, options, action);
       print(options.format === 'json' ? result : formatRegression(result), options.format);
+      return EXIT.OK;
+    }
+    if (command === 'coverage') {
+      const result = coverageCommand(root, options, action);
+      print(options.format === 'json' ? result : formatCoverage(result), options.format);
+      return EXIT.OK;
+    }
+    if (command === 'graphify') {
+      const result = graphifyCommand(root, options, action);
+      print(options.format === 'json' ? result : formatGraphify(result), options.format);
+      return EXIT.OK;
+    }
+    if (command === 'history') {
+      const result = {schema: 'nidarium-verify-history-list/v1', command: 'history', ...readHistory(root, {limit: options.limit ?? 20})};
+      print(options.format === 'json' ? result : formatHistory(result), options.format);
       return EXIT.OK;
     }
     if (command === 'explain') {
