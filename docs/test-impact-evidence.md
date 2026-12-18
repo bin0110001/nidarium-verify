@@ -13,6 +13,7 @@
 - changed files, selected tests, reasons, fallbacks, notes and counts;
 - per-component execution: adapter, command summary, runs, exit codes, counts,
   duration and bounded redacted output;
+- timing: `selection_ms` (wall time, rounded);
 - Node, Git, Python, platform, architecture and OS identity.
 
 The content digest covers `HEAD`, the tree object and the hash of every tracked

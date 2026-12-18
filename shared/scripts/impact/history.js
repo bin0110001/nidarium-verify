@@ -39,6 +39,7 @@ export function historyRecord({evidence, evidenceFile = null, root}) {
     full_suite: evidence.selection.full_suite,
     selected_count: evidence.selection.selected_count,
     total_count: evidence.selection.total_count,
+    selection_ms: evidence.timing.selection_ms,
     evidence_path: evidencePath,
     evidence_sha256: evidenceSha256
   };

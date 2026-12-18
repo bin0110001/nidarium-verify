@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.31.0)
+# Test impact analysis and local verification (0.32.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -314,9 +314,9 @@ helper and bounded.
 
 Every run also appends one line to `.nidarium-verify/history.jsonl`
 (`nidarium-verify-history/v1`): time, status, scope, commit, content digest,
-configuration digest, selected and total counts, and the evidence path and
-SHA-256 when evidence was written. The file is append-only and is written while
-the run lock is held, so parallel runs cannot interleave. `history` lists it and
+configuration digest, selected and total counts, selection time, and the
+evidence path and SHA-256 when evidence was written. The file is append-only
+and is written while the run lock is held, so parallel runs cannot interleave. `history` lists it and
 counts unreadable lines instead of failing. Nothing prunes it; the consumer
 decides retention. It is local state, not signed evidence.
 
@@ -371,5 +371,6 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
   UI or MCP server. Coverage maps are consumer-supplied (see above).
 - Graphify support is recommendation-only and reads an imported edge file; it
   does not run Graphify or replace a deterministic dependency.
-- Selection targets five seconds for typical pilot repositories. This has not
-  been measured on the pilots.
+- Selection targets five seconds for typical pilot repositories. Plan output,
+  evidence and history record `selection_ms` so a pilot can measure it. This
+  has not been measured on the pilots.

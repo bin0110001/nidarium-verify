@@ -1,6 +1,6 @@
 # Requirement status
 
-Checked 2026-12-11. This page records the state of every open requirement. It changes no requirement text, approval or acceptance.
+Checked 2026-12-18. This page records the state of every open requirement. It changes no requirement text, approval or acceptance.
 
 Verify has no approved active requirements. The documentation standard counts outstanding work as approved active minus verified, so the total is not applicable, not zero and not 100%. Every open item is proposed:
 
@@ -18,7 +18,7 @@ Verify has no approved active requirements. The documentation standard counts ou
 - `REQ-VIMP-010`: the portable skill exists; adoption in a consumer repository is not observed.
 - `REQ-VIMP-011`: no reporter. Status publication and signing are consumer policy, so define it at the authorized boundary or keep it deferred.
 - `REQ-QA-003`: no implementation in this checkout; cross-provider scanner outcome policy is open.
-- `REQ-QA-008`: the TAP parser covers Node cancellation, timeout and interruption; other runner errors are open.
+- `REQ-QA-008`: the TAP parser names Node runner errors (`uncaughtException`, `unhandledRejection`, `hookFailed`) and covers cancellation and timeout; the rest of the requirement is open and proposed.
 
 ## Limits of this record
 

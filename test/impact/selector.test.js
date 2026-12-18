@@ -282,8 +282,9 @@ test('An empty test discovery is reported, not treated as success', (t) => {
 test('Identical inputs produce identical selection decisions', (t) => {
   const repo = makeRepo(t, nodeFiles());
   repo.write({'src/util.js': 'export const value = 7;\n'});
-  const first = JSON.stringify(plan(repo));
-  const second = JSON.stringify(plan(repo));
+  const withoutTiming = ({timing, ...rest}) => rest;
+  const first = JSON.stringify(withoutTiming(plan(repo)));
+  const second = JSON.stringify(withoutTiming(plan(repo)));
   assert.equal(first, second);
 });
 

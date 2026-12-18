@@ -126,6 +126,17 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Selection timing (0.32.0)
+
+- `plan` returns `timing.selection_ms`: the wall time from the start of the
+  plan to the finished selection, including file discovery and the graph.
+- `run` stores `timing.selection_ms` in the evidence file and `selection_ms` in
+  each history record.
+- The time is a wall-clock measurement with millisecond rounding. It lets a
+  pilot measure the five-second selection target; no target is claimed here.
+- The focused test in `test/impact/history.test.js` checks the plan, evidence
+  and history fields.
+
 ## Run history and coverage map (0.31.0)
 
 - Each run appends a compact record to `.nidarium-verify/history.jsonl`, under

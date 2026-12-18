@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {performance} from 'node:perf_hooks';
 import {loadConfig} from './config.js';
 import {ImpactError} from './errors.js';
 import {addChangedPathsToDiscovery, discoverProject} from './discovery.js';
@@ -38,6 +39,7 @@ export function exitCodeForStatus(status) {
 }
 
 export function planVerification({root, configPath = null, options = {}, env = process.env}) {
+  const started = performance.now();
   const config = loadConfig(root, configPath);
   assertRepositoryRoot(root);
   const scope = resolveScope({root, options});
@@ -49,13 +51,16 @@ export function planVerification({root, configPath = null, options = {}, env = p
   const coverageMap = loadCoverageMap(root);
   const graphifyEdges = loadGraphifyEdges(root);
   const selection = selectTests({config, discovery, graph, changes: scope.changes, mode, regressionCases, coverageMap, graphifyEdges});
+  const workspaceDigest = contentDigest(root).digest;
+  const selectionMs = Math.round(performance.now() - started);
   return {
     schema: PLAN_SCHEMA,
     command: 'plan',
     status: 'planned',
     mode,
     root,
-    workspace: {content_digest: contentDigest(root).digest},
+    workspace: {content_digest: workspaceDigest},
+    timing: {selection_ms: selectionMs},
     scope: scope.scope,
     changes: [...scope.changes].sort((left, right) => left.path.localeCompare(right.path, 'en')).map((change) => ({
       status: change.status,
@@ -118,6 +123,7 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
     config,
     digestBefore,
     digestAfter,
+    timing: plan.timing,
     toolchain: toolchainIdentity({root, config, env})
   });
   let evidenceFile = null;

@@ -15,6 +15,7 @@ export function buildEvidence({
   config,
   digestBefore,
   digestAfter,
+  timing,
   toolchain
 }) {
   const stable = digestBefore.digest === digestAfter.digest;
@@ -62,6 +63,7 @@ export function buildEvidence({
       notes: selection.notes
     },
     execution,
+    timing: {selection_ms: timing.selection_ms},
     toolchain
   };
 }

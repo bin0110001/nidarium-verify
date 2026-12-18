@@ -58,6 +58,23 @@ test('history lists the last runs and skips unreadable lines', (t) => {
   assert.equal(repo.run(['history', '--limit', '0']).status, 4);
 });
 
+test('plan, evidence and history record selection time', (t) => {
+  const repo = makeRepo(t, repoFiles());
+  let result = repo.run(['plan', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr);
+  const plan = JSON.parse(result.stdout);
+  assert.ok(Number.isInteger(plan.timing.selection_ms) && plan.timing.selection_ms >= 0);
+  assert.match(repo.run(['plan']).stdout, /Selection time: \d+ ms/);
+
+  result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr);
+  const evidence = JSON.parse(result.stdout);
+  assert.ok(Number.isInteger(evidence.timing.selection_ms) && evidence.timing.selection_ms >= 0);
+
+  const listed = JSON.parse(repo.run(['history', '--format', 'json']).stdout);
+  assert.equal(listed.records[0].selection_ms, evidence.timing.selection_ms);
+});
+
 test('history on a repository with no runs is empty', (t) => {
   const repo = makeRepo(t, {'nidarium-verify.json': `${JSON.stringify(config([]), null, 2)}\n`});
   const listed = JSON.parse(repo.run(['history', '--format', 'json']).stdout);

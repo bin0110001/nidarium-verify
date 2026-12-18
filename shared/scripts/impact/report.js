@@ -17,6 +17,7 @@ export function formatPlan(plan) {
     lines.push(`  ... ${plan.changes.length - shownChanges.length} more changes`);
   }
   lines.push(`Selected ${plan.selection.selected_count} of ${plan.selection.total_count} tests (${plan.selection.excluded_count} excluded)`);
+  lines.push(`Selection time: ${plan.timing.selection_ms} ms`);
   const shownTests = plan.selection.tests.slice(0, 25);
   for (const test of shownTests) {
     const reasons = test.reasons.map((reason) => reason.rule).join(', ');
