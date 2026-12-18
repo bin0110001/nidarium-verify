@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {runSelection} from '../../shared/scripts/impact/runner.js';
 import {config, makeRepo} from './helpers.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -13,7 +14,7 @@ const index = args.indexOf('--results-directory');
 const directory = args[index + 1];
 fs.mkdirSync(directory, {recursive: true});
 const outcome = process.env.FAKE_DOTNET_OUTCOME || 'Passed';
-fs.writeFileSync(path.join(directory, 'report.trx'), '<?xml version="1.0" encoding="utf-8"?><TestRun><Results><UnitTestResult testName="Test1" outcome="' + outcome + '" /></Results></TestRun>');
+fs.writeFileSync(path.join(directory, 'report.trx'), process.env.FAKE_TRX || '<?xml version="1.0" encoding="utf-8"?><TestRun><Results><UnitTestResult testName="Test1" outcome="' + outcome + '" /></Results></TestRun>');
 process.exit(outcome === 'Passed' ? 0 : 1);
 `;
 
@@ -95,7 +96,7 @@ test('The dotnet adapter passes against a real installed SDK', (t) => {
     '.gitignore': 'bin/\nobj/\n',
     'nidarium-verify.json': `${JSON.stringify(config([component]), null, 2)}\n`,
     'src/Calculator.cs': 'namespace Fixture;\npublic static class Calculator { public static int Add(int a, int b) => a + b; }\n',
-    'tests/CalculatorTests.cs': 'using Xunit;\nnamespace Fixture;\npublic class CalculatorTests {\n    [Fact]\n    public void Adds() { Assert.Equal(2, Calculator.Add(1, 1)); }\n}\n'
+    'tests/CalculatorTests.cs': 'using Xunit;\nnamespace Fixture;\npublic class CalculatorTests {\n    [Fact(Skip="optional")] public void Optional() {}\n    [Fact]\n    public void Adds() { Assert.Equal(2, Calculator.Add(1, 1)); }\n}\n'
   });
   repo.write({'src/Calculator.cs': '// Calculator helpers.\nnamespace Fixture;\npublic static class Calculator { public static int Add(int a, int b) => a + b; }\n'});
   const result = repo.run(['run', '--working-tree', '--format', 'json']);
@@ -103,6 +104,48 @@ test('The dotnet adapter passes against a real installed SDK', (t) => {
   const evidence = JSON.parse(result.stdout);
   assert.equal(evidence.verification_status, 'passed');
   assert.equal(evidence.execution.components[0].adapter, 'dotnet');
-  assert.equal(evidence.execution.components[0].counts.passed, 1);
+  assert.deepEqual(evidence.execution.components[0].counts, {tests: 2, passed: 1, failed: 0, skipped: 1});
   assert.equal(evidence.execution.components[0].runs[0].exit_code, 0);
 });
+
+const passedCase = '<UnitTestResult testName="Good" outcome="Passed" />';
+const counters = '<Counters total="1" executed="1" passed="1" failed="0" error="0" />';
+function report(outcome = 'Completed', totals = counters, cases = passedCase) {
+  return '<TestRun><Results>' + cases + '</Results><ResultSummary outcome="' + outcome + '">' +
+    totals + '</ResultSummary></TestRun>';
+}
+
+for (const [name, trx, expected] of [
+  ['failed run', report('Failed'), 'failed'],
+  ['aborted run', report('Aborted'), 'failed'],
+  ['runner error', report('Completed', counters.replace('error="0"', 'error="1"')), 'failed'],
+  ['hidden failure', report('Completed', counters.replace('failed="0"', 'failed="1"')), 'failed'],
+  ['run diagnostic', report('Completed', counters + '<RunInfos><RunInfo outcome="Error" /></RunInfos>'), 'failed'],
+  ['unknown outcome', report('Unclear'), 'incomplete'],
+  ['partial report', report().split('</Results>')[0], 'incomplete'],
+  ['mismatched total', report('Completed', counters.replace('total="1"', 'total="2"')), 'incomplete'],
+  ['mismatched executed', report('Completed', counters.replace('executed="1"', 'executed="0"')), 'incomplete'],
+  ['invalid count', report('Completed', counters.replace('passed="1"', 'passed="-1"')), 'incomplete'],
+  ['repeated counters', report('Completed', counters + counters), 'incomplete'],
+  ['comment-only case', report('Completed', counters, '<!--' + passedCase + '-->'), 'incomplete'],
+  ['diagnostic text', report('Completed', counters, '<![CDATA[' + passedCase + ']]>'), 'incomplete'],
+  ['nonterminal run', report('Completed', counters.replace('/>', ' pending="1" />')), 'incomplete'],
+  ['duplicated counter', report('Completed', counters.replace('/>', ' total="1" />')), 'incomplete'],
+  ['missing counters', report('Completed', ''), 'incomplete'],
+  ['empty run', report('Completed', '<Counters total="0" executed="0" passed="0" failed="0"/>', ''), 'no-tests-discovered'],
+  ['diagnostic with markup', report('Completed', counters + '<Output><![CDATA[<RunInfo outcome="Error"/>]]></Output>'), 'passed'],
+  ['complete run', report(), 'passed']
+]) {
+  test('REQ-QA-008: TRX ' + name + ' at exit zero', t => {
+    const repo = makeRepo(t);
+    repo.write({'tools/fake-dotnet.js': fakeDotnet});
+    const component = {id: 'app', adapter: 'dotnet', project: 'Fixture.csproj'};
+    const execution = {dotnet: [process.execPath, 'tools/fake-dotnet.js'], timeout_seconds: 30, max_output_bytes: 200};
+    const selection = {tests: [{component: 'app', path: 'tests/Test.cs'}], fallbacks: []};
+    const result = runSelection({root: repo.root, config: {components: [component], execution},
+      selection, env: {...process.env, FAKE_TRX: trx, FAKE_DOTNET_OUTCOME: 'Passed'}});
+    assert.equal(result.status, expected);
+    assert.equal(result.components[0].status, expected);
+    assert.equal(result.components[0].runs[0].status, expected);
+  });
+}

@@ -12,8 +12,10 @@ Entry points. Each fact has one home; follow the link rather than copying it.
 
 ## Features
 
-- [Test impact analysis](test-impact-analysis.md), [adapters](test-impact-adapters.md), [evidence](test-impact-evidence.md), [CI migration](test-impact-ci-migration.md), [delivery record](test-impact-reconciliation.md).
+- [Active gate sharing v1](in-flight.md) and [verification coverage](in-flight.md#verification-coverage).
+- [Test impact analysis](test-impact-analysis.md), [adapters](test-impact-adapters.md), [evidence](test-impact-evidence.md), [paired evidence](gate-pair.md), [CI migration](test-impact-ci-migration.md), [delivery record](test-impact-reconciliation.md).
 - [Standalone TAP command](standalone-tap.md), [ADR 0001: TAP summary](adr-0001-tap-summary.md).
+- [Scanner and runner outcomes v1](outcomes.md).
 - [Command check v2](command-check-v2.md), [Bounded JSON worker v1](json-worker-v1.md).
 
 ## Requirements

@@ -6,6 +6,8 @@ import path from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {summarizeNodeSuite} from '../node-tap-summary.js';
 import {redactLog} from '../log-redaction.js';
+import {parseJUnit} from './junit.js';
+import {parseTrxReport, trxVerdict} from './trx.js';
 import {findPython} from './python.js';
 import {findCargo} from '../tool-discovery.js';
 
@@ -47,12 +49,17 @@ function relativeTestFile(location, root) {
   return relative.startsWith('..') ? null : relative;
 }
 
-function tapFailures(tap, root, testFiles) {
+function tapFailures(tap, root, testFiles, todo) {
   const failures = [];
   let current = null;
-  for (const line of tap.split('\n')) {
+  for (const line of tap.split(/\r?\n/)) {
     const failed = /^[ \t]*not ok \d+ - (.+)$/.exec(line);
     if (failed) {
+      if (todo > 0 && / # TODO(?:\s|$)/.test(failed[1])) {
+        todo--;
+        current = null;
+        continue;
+      }
       current = {title: failed[1].trim(), location: null};
       failures.push(current);
       continue;
@@ -82,48 +89,174 @@ function pytestFailures(text) {
   return names;
 }
 
-function jsonReportFailures(report, root) {
-  const names = new Set();
-  for (const fileResult of report.testResults ?? []) {
-    const file = typeof fileResult.name === 'string'
-      ? path.relative(root, fileResult.name).split(path.sep).join('/')
-      : null;
-    for (const assertion of fileResult.assertionResults ?? []) {
-      if (assertion.status !== 'failed') continue;
-      const title = assertion.fullName ?? assertion.title ?? 'unnamed test';
-      names.add(file ? `${file} :: ${title}` : title);
+// REQ-QA-008. A clean exit cannot override a failed suite or assertion.
+// Older summary-only reports omit testResults. When present it must reconcile.
+function jsonReportVerdict(report, root, exit) {
+  const failures = new Set();
+  const count = value => Number.isSafeInteger(value) && value >= 0;
+  const optional = key => Object.hasOwn(report, key) ? report[key] : 0;
+  const {numTotalTests: tests, numPassedTests: passed, numFailedTests: failed,
+    numPendingTests: pending} = report;
+  const todo = optional('numTodoTests');
+  const suiteFailures = optional('numFailedTestSuites');
+  const runtimeErrors = optional('numRuntimeErrorTestSuites');
+  const validCounts = [tests, passed, failed, pending, todo].every(count) &&
+    tests === passed + failed + pending + todo;
+  const counts = validCounts ? {tests, passed, failed, skipped: pending + todo} : null;
+  let incomplete = !validCounts || report.success !== true || !count(suiteFailures) ||
+    !count(runtimeErrors) || (Object.hasOwn(report, 'wasInterrupted') && report.wasInterrupted !== false);
+  let failure = report.success === false || (count(failed) && failed > 0) ||
+    (count(suiteFailures) && suiteFailures > 0) || (count(runtimeErrors) && runtimeErrors > 0);
+  if (Object.hasOwn(report, 'testResults')) {
+    const observed = {passed: 0, failed: 0, pending: 0, todo: 0};
+    const suites = report.testResults;
+    if (!Array.isArray(suites)) incomplete = true;
+    for (const suite of Array.isArray(suites) ? suites : []) {
+      if (suite?.status === 'failed') failure = true;
+      if (!Array.isArray(suite?.assertionResults)) {
+        incomplete = true;
+        continue;
+      }
+      const file = typeof suite.name === 'string'
+        ? path.relative(root, suite.name).split(path.sep).join('/') : null;
+      for (const assertion of suite.assertionResults) {
+        const status = assertion?.status === 'skipped' ? 'pending' : assertion?.status;
+        if (typeof status !== 'string' || !Object.hasOwn(observed, status)) {
+          incomplete = true;
+          continue;
+        }
+        observed[status]++;
+        if (status !== 'failed') continue;
+        failure = true;
+        const title = [assertion.fullName, assertion.title].find(value => typeof value === 'string') ?? 'unnamed test';
+        failures.add(file ? `${file} :: ${title}` : title);
+      }
     }
+    if (observed.passed !== passed || observed.failed !== failed ||
+        observed.pending !== pending || observed.todo !== todo) incomplete = true;
   }
-  return [...names];
+  let status;
+  if (exit === null || report.wasInterrupted === true) status = 'incomplete';
+  else if (exit !== 0 || failure) status = 'failed';
+  else if (incomplete) status = 'incomplete';
+  else status = tests === 0 ? 'no-tests-discovered' : 'passed';
+  return {status, counts, failures};
 }
 
-function playwrightFailures(report) {
-  const names = new Set();
-  const walk = (suite) => {
-    const file = suite.file ?? null;
-    for (const spec of suite.specs ?? []) {
-      if (spec.ok !== false) continue;
-      names.add(file ? `${file} :: ${spec.title}` : spec.title);
+// REQ-QA-008. Reconcile final per-project verdicts, not individual retry attempts.
+function playwrightVerdict(report, exit) {
+  const {expected, flaky, unexpected, skipped} = report.stats ?? {};
+  const valid = [expected, flaky, unexpected, skipped].every(n => Number.isSafeInteger(n) && n >= 0);
+  const tests = valid ? expected + flaky + unexpected + skipped : null;
+  const counts = Number.isSafeInteger(tests)
+    ? {tests, passed: expected + flaky, failed: unexpected, skipped} : null;
+  const failures = new Set();
+  let incomplete = !counts;
+  function list(value) {
+    if (Array.isArray(value)) return value;
+    incomplete = true;
+    return [];
+  }
+  const errors = report.errors === undefined ? [] : list(report.errors);
+  if (report.suites !== undefined) {
+    const observed = {expected: 0, flaky: 0, unexpected: 0, skipped: 0};
+    const pending = list(report.suites).map(suite => ({suite}));
+    while (pending.length) {
+      const {suite, parent} = pending.pop();
+      if (!suite || typeof suite !== 'object' || Array.isArray(suite)) {
+        incomplete = true;
+        continue;
+      }
+      const file = typeof suite.file === 'string' ? suite.file : parent;
+      if (suite.suites !== undefined) {
+        for (const child of list(suite.suites)) pending.push({suite: child, parent: file});
+      }
+      if (suite.specs === undefined && suite.suites !== undefined) continue;
+      for (const spec of list(suite.specs)) {
+        let failed = spec?.ok === false;
+        const cases = list(spec?.tests);
+        if (typeof spec?.ok !== 'boolean' || !cases.length) incomplete = true;
+        for (const item of cases) {
+          const status = item?.status;
+          if (typeof status !== 'string' || !Object.hasOwn(observed, status)) {
+            incomplete = true;
+            continue;
+          }
+          observed[status]++;
+          if (status === 'unexpected') failed = true;
+          if (item.results !== undefined && status !== 'skipped') {
+            const last = list(item.results).at(-1)?.status;
+            if (last === 'interrupted' || !last) incomplete = true;
+            else if (status !== 'unexpected' && last !== item.expectedStatus) incomplete = true;
+          }
+        }
+        if (failed) {
+          const title = typeof spec.title === 'string' ? spec.title : 'unnamed test';
+          failures.add(file ? `${file} :: ${title}` : title);
+        }
+      }
     }
-    for (const child of suite.suites ?? []) walk(child);
-  };
-  for (const suite of report.suites ?? []) walk(suite);
-  return [...names];
+    if (Object.keys(observed).some(key => observed[key] !== report.stats?.[key])) incomplete = true;
+  }
+  let status;
+  if (exit === null) status = 'incomplete';
+  else if (exit !== 0 || errors.length || failures.size || (Number.isSafeInteger(unexpected) && unexpected > 0)) status = 'failed';
+  else if (incomplete) status = 'incomplete';
+  else status = tests === 0 ? 'no-tests-discovered' : 'passed';
+  return {status, counts, failures};
+}
+
+// REQ-VIMP-007: only a single terminal pytest summary can establish success.
+function pytestSummary(line) {
+  const trimmed = line.trim();
+  const text = trimmed.startsWith('=') && trimmed.endsWith('=')
+    ? trimmed.replace(/^=+|=+$/g, '').trim() : trimmed;
+  const timed = /^(.+?) in \d+(?:\.\d+)?s(?: \(\d+:\d+:\d+\))?$/.exec(text);
+  if ((timed?.[1] ?? text) === 'no tests ran') return {counts: {}, total: 0, empty: true};
+  if (!timed) return null;
+
+  const counts = {};
+  for (const field of timed[1].split(/,\s*/)) {
+    const match = /^(\d+) (passed|failed|errors?|skipped|xfailed|xpassed|warnings?|deselected|rerun)$/.exec(field);
+    if (!match) return null;
+    const key = ({error: 'errors', warning: 'warnings'})[match[2]] ?? match[2];
+    const count = Number(match[1]);
+    if (!Number.isSafeInteger(count) || Object.hasOwn(counts, key)) return null;
+    counts[key] = count;
+  }
+  const total = ['passed', 'failed', 'errors', 'skipped', 'xfailed', 'xpassed']
+    .reduce((sum, key) => sum + (counts[key] ?? 0), 0);
+  return Number.isSafeInteger(total) ? {counts, total, empty: false} : null;
 }
 
 export function parsePytest(text) {
-  const counts = {};
-  for (const [name, pattern] of [
-    ['passed', /(\d+) passed/],
-    ['failed', /(\d+) failed/],
-    ['errors', /(\d+) errors?/],
-    ['skipped', /(\d+) skipped/],
-    ['tests', /(\d+) (?:tests? )?collected/]
-  ]) {
-    const match = pattern.exec(text);
-    if (match) counts[name] = Number(match[1]);
+  let terminal = null;
+  let summaries = 0;
+  let collected = null;
+  let failed = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const collection = /^collected (\d+) items?\b/.exec(line.trim());
+    if (collection) collected = Number(collection[1]);
+    terminal = pytestSummary(line);
+    if (terminal) summaries++;
+    if (terminal?.counts.failed || terminal?.counts.errors || /^(?:FAILED|ERROR) \S+/.test(line)) failed = true;
   }
-  return {counts, found: Boolean(/(?:passed|failed|errors?|skipped|collected|no tests ran)/.test(text))};
+  const found = summaries === 1 && terminal !== null &&
+    (collected === null || (Number.isSafeInteger(collected) &&
+      collected === terminal.total + (terminal.counts.deselected ?? 0)));
+  return {found, failed, counts: found ? terminal.counts : {}, total: found ? terminal.total : null,
+    empty: found && terminal.empty, summaries};
+}
+
+function pytestStatus(exit, parsed) {
+  if (parsed.failed || (Number.isInteger(exit) && exit !== 0 && exit !== 5)) return 'failed';
+  if (exit === 5) {
+    return parsed.summaries === 0 || parsed.total === 0 ? 'no-tests-discovered' : 'incomplete';
+  }
+  if (exit !== 0 || !parsed.found) return 'incomplete';
+  if (parsed.empty) return 'no-tests-discovered';
+  return parsed.total > 0 ? 'passed' : 'incomplete';
 }
 
 function spawn(root, command, args, {timeout, env, maxOutput}) {
@@ -149,9 +282,27 @@ function spawn(root, command, args, {timeout, env, maxOutput}) {
   };
 }
 
+// REQ-QA-008. Node counts TODO cases separately from passes and skips.
+function nodeVerdict(tap, exit, root, chunk) {
+  const summary = summarizeNodeSuite({status: exit, tap});
+  const {tests, pass, fail, cancelled, skipped} = summary.counts;
+  const todos = [...tap.matchAll(/^# todo\b(.*)$/gm)];
+  const todo = todos.length === 0 ? 0
+    : todos.length === 1 && /^ \d+$/.test(todos[0][1]) ? Number(todos[0][1]) : null;
+  summary.counts.todo = Number.isSafeInteger(todo) ? todo : null;
+  const failures = tapFailures(tap, root, chunk, todo);
+  for (const name of summary.cancelledTests) failures.add(name);
+  let status;
+  if (exit === null || Object.values(summary.counts).includes(null)) status = 'incomplete';
+  else if (summary.failed || failures.size) status = 'failed';
+  else if (tests !== pass + fail + cancelled + skipped + todo) status = 'incomplete';
+  else status = tests === 0 ? 'no-tests-discovered' : 'passed';
+  return {summary, status, failures};
+}
+
 function nodeRun({root, config, component, tests, timeout, env}) {
   const runs = [];
-  const counts = {tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0};
+  const counts = {tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0};
   const failedNames = new Set();
   let failed = false;
   let incomplete = false;
@@ -164,19 +315,14 @@ function nodeRun({root, config, component, tests, timeout, env}) {
       runs.push({tests: chunk.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output});
       continue;
     }
-    const summary = summarizeNodeSuite({status: execution.result.status, tap: execution.result.stdout ?? '', interruption: execution.timed_out ? 'timed out' : ''});
-    for (const name of tapFailures(execution.result.stdout ?? '', root, chunk)) failedNames.add(name);
-    for (const name of summary.cancelledTests ?? []) failedNames.add(name);
+    const {summary, status, failures} = nodeVerdict(execution.result.stdout ?? '', execution.result.status, root, chunk);
+    for (const name of failures) failedNames.add(name);
     for (const key of Object.keys(counts)) counts[key] += summary.counts[key] ?? 0;
-    const summaryComplete = summary.counts.tests !== null;
-    // Without a complete summary no test result is known. A crash or a signal
-    // kill leaves the run incomplete, not failed, even when the exit is nonzero.
-    const runFailed = summaryComplete && (execution.result.status !== 0 || summary.fail > 0 || summary.cancelled > 0);
-    if (runFailed) failed = true;
-    if (!summaryComplete) incomplete = true;
+    if (status === 'failed') failed = true;
+    if (status === 'incomplete') incomplete = true;
     runs.push({
       tests: chunk.length,
-      status: runFailed ? 'failed' : summary.counts.tests === null ? 'incomplete' : 'passed',
+      status,
       exit_code: execution.result.status,
       counts: summary.counts,
       detail: summary.detail,
@@ -184,13 +330,17 @@ function nodeRun({root, config, component, tests, timeout, env}) {
       output: execution.output
     });
   }
+  if (counts.tests > 0 && runs.some(run => run.status === 'no-tests-discovered')) {
+    incomplete = true;
+    reason ??= 'only some Node chunks discovered tests';
+  }
   return {
     adapter: 'node',
     command: [process.execPath, '--test', '...'],
     status: failed ? 'failed' : incomplete ? 'incomplete' : counts.tests === 0 ? 'no-tests-discovered' : 'passed',
     counts,
     failed_tests: [...failedNames],
-    reason: failed ? 'selected Node tests failed' : incomplete ? reason ?? 'Node output had no complete TAP summary' : null,
+    reason: failed ? 'selected Node tests failed' : incomplete ? reason ?? 'incomplete or contradictory Node TAP summary' : null,
     runs,
     duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
   };
@@ -207,8 +357,6 @@ function pytestRun({root, config, component, tests, timeout, env}) {
   const runs = [];
   const counts = {passed: 0, failed: 0, errors: 0, skipped: 0, tests: 0};
   const failedNames = new Set();
-  let failed = false;
-  let incomplete = false;
   let reason = null;
   for (const chunk of chunks(tests, CHUNK_SIZE)) {
     const args = base.includes('{tests}')
@@ -220,34 +368,39 @@ function pytestRun({root, config, component, tests, timeout, env}) {
       maxOutput: config.execution.max_output_bytes
     });
     if (execution.result.error || execution.timed_out) {
-      incomplete = true;
+      counts.tests = null;
       reason = execution.timed_out ? 'pytest run timed out' : `pytest failed to start: ${execution.result.error?.message ?? 'unknown error'}`;
       runs.push({tests: chunk.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output});
       continue;
     }
-    const parsed = parsePytest(`${execution.result.stdout ?? ''}${execution.result.stderr ?? ''}`);
-    for (const name of pytestFailures(`${execution.result.stdout ?? ''}${execution.result.stderr ?? ''}`)) failedNames.add(name);
+    // Inspect the complete capture before redaction and display truncation.
+    const text = [execution.result.stdout, execution.result.stderr].join('\n');
+    const parsed = parsePytest(text);
+    for (const name of pytestFailures(text)) failedNames.add(name);
     for (const [key, value] of Object.entries(parsed.counts)) counts[key] = (counts[key] ?? 0) + value;
-    const noTests = execution.result.status === 5 || /no tests ran/.test(execution.output);
-    const runFailed = !noTests && execution.result.status !== 0;
-    if (runFailed) failed = true;
-    if (!parsed.found) incomplete = true;
+    const status = pytestStatus(execution.result.status, parsed);
+    const total = parsed.total ?? (status === 'no-tests-discovered' ? 0 : null);
+    if (counts.tests !== null) {
+      counts.tests = total !== null && Number.isSafeInteger(counts.tests + total) ? counts.tests + total : null;
+    }
     runs.push({
-      tests: chunk.length,
-      status: noTests ? 'no-tests-discovered' : runFailed ? 'failed' : !parsed.found ? 'incomplete' : 'passed',
-      exit_code: execution.result.status,
-      counts: parsed.counts,
-      duration_ms: execution.duration_ms,
-      output: execution.output
+      tests: chunk.length, status, exit_code: execution.result.status,
+      counts: {...parsed.counts, tests: total},
+      duration_ms: execution.duration_ms, output: execution.output
     });
   }
+  const failed = runs.some(run => run.status === 'failed');
+  const empty = runs.filter(run => run.status === 'no-tests-discovered').length;
+  const incomplete = runs.some(run => run.status === 'incomplete') || counts.tests === null ||
+    (empty > 0 && empty < runs.length);
+  if (empty > 0 && empty < runs.length) reason ??= 'only some pytest chunks discovered tests';
   return {
     adapter: 'pytest',
     command: base,
-    status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
+    status: failed ? 'failed' : incomplete ? 'incomplete' : empty ? 'no-tests-discovered' : 'passed',
     counts,
     failed_tests: [...failedNames],
-    reason: failed ? 'selected pytest tests failed' : incomplete ? reason ?? 'pytest output did not contain a result summary' : null,
+    reason: failed ? 'selected pytest tests failed' : incomplete ? reason ?? 'incomplete or contradictory pytest summary' : null,
     runs,
     duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
   };
@@ -271,10 +424,13 @@ export function resolveNodeTool(root, name) {
   return fs.existsSync(script) ? script : null;
 }
 
-function jsonReportRun({root, config, component, tests, timeout, env, name}) {
-  const script = resolveNodeTool(root, name);
+function jsonReportRun({root, config, component, tests, timeout, env}) {
+  const name = component.adapter;
+  const playwright = name === 'playwright';
+  const tool = playwright ? '@playwright/test' : name;
+  const script = resolveNodeTool(root, tool);
   if (!script) {
-    return {adapter: name, status: 'incomplete', reason: `${name} is not installed in node_modules`, runs: [], counts: {}, duration_ms: 0};
+    return {adapter: name, status: 'incomplete', reason: `${tool} is not installed in node_modules`, runs: [], counts: {}, duration_ms: 0};
   }
   const runs = [];
   const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
@@ -285,10 +441,15 @@ function jsonReportRun({root, config, component, tests, timeout, env, name}) {
   for (const chunk of chunks(tests, CHUNK_SIZE)) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), `nidarium-verify-${name}-`));
     const reportPath = path.join(directory, 'report.json');
-    const args = name === 'vitest'
-      ? [script, 'run', '--reporter=json', `--outputFile=${reportPath}`, ...chunk]
-      : [script, '--json', `--outputFile=${reportPath}`, '--runTestsByPath', '--ci', ...chunk];
-    const execution = spawn(root, process.execPath, args, {timeout, env, maxOutput: config.execution.max_output_bytes});
+    let args;
+    if (playwright) args = [script, 'test', '--reporter=json', ...chunk];
+    else if (name === 'vitest') args = [script, 'run', '--reporter=json', `--outputFile=${reportPath}`, ...chunk];
+    else args = [script, '--json', `--outputFile=${reportPath}`, '--runTestsByPath', '--ci', ...chunk];
+    const execution = spawn(root, process.execPath, args, {
+      timeout,
+      env: playwright ? {...env, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath} : env,
+      maxOutput: config.execution.max_output_bytes
+    });
     let report = null;
     try {
       if (fs.existsSync(reportPath)) report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
@@ -309,28 +470,38 @@ function jsonReportRun({root, config, component, tests, timeout, env, name}) {
       runs.push({tests: chunk.length, status: 'incomplete', exit_code: execution.result.status, duration_ms: execution.duration_ms, output: execution.output});
       continue;
     }
-    const local = {
-      tests: report.numTotalTests ?? 0,
-      passed: report.numPassedTests ?? 0,
-      failed: report.numFailedTests ?? 0,
-      skipped: (report.numPendingTests ?? 0) + (report.numTodoTests ?? 0)
-    };
-    for (const name_ of jsonReportFailures(report, root)) failedNames.add(name_);
-    for (const key of Object.keys(counts)) counts[key] += local[key];
-    const runFailed = local.failed > 0 || report.success === false || execution.result.status !== 0;
-    if (runFailed) failed = true;
+    const verdict = playwright
+      ? playwrightVerdict(report, execution.result.status)
+      : jsonReportVerdict(report, root, execution.result.status);
+    for (const title of verdict.failures) failedNames.add(title);
+    if (verdict.counts) {
+      for (const key of Object.keys(counts)) {
+        const sum = counts[key] + verdict.counts[key];
+        if (counts[key] === null || !Number.isSafeInteger(sum)) {
+          counts[key] = null;
+          incomplete = true;
+          reason ??= `${name} report totals exceed the safe integer range`;
+        } else counts[key] = sum;
+      }
+    }
+    if (verdict.status === 'failed') failed = true;
+    if (verdict.status === 'incomplete') incomplete = true;
     runs.push({
       tests: chunk.length,
-      status: runFailed ? 'failed' : local.tests === 0 ? 'no-tests-discovered' : 'passed',
+      status: verdict.status,
       exit_code: execution.result.status,
-      counts: local,
+      counts: verdict.counts,
       duration_ms: execution.duration_ms,
       output: execution.output
     });
   }
+  if (counts.tests > 0 && runs.some(run => run.status === 'no-tests-discovered')) {
+    incomplete = true;
+    reason ??= `only some ${name} chunks discovered tests`;
+  }
   return {
     adapter: name,
-    command: [process.execPath, script, '...'],
+    command: playwright ? [process.execPath, script, 'test', '--reporter=json', '...'] : [process.execPath, script, '...'],
     status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
     counts,
     failed_tests: [...failedNames],
@@ -340,97 +511,7 @@ function jsonReportRun({root, config, component, tests, timeout, env, name}) {
   };
 }
 
-function playwrightRun({root, config, component, tests, timeout, env}) {
-  const script = resolveNodeTool(root, '@playwright/test');
-  if (!script) {
-    return {adapter: 'playwright', status: 'incomplete', reason: '@playwright/test is not installed in node_modules', runs: [], counts: {}, duration_ms: 0};
-  }
-  const runs = [];
-  const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
-  const failedNames = new Set();
-  let failed = false;
-  let incomplete = false;
-  let reason = null;
-  for (const chunk of chunks(tests, CHUNK_SIZE)) {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nidarium-verify-playwright-'));
-    const reportPath = path.join(directory, 'report.json');
-    const execution = spawn(root, process.execPath, [script, 'test', '--reporter=json', ...chunk], {
-      timeout,
-      env: {...env, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath},
-      maxOutput: config.execution.max_output_bytes
-    });
-    let report = null;
-    try {
-      if (fs.existsSync(reportPath)) report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
-    } catch {
-      report = null;
-    } finally {
-      fs.rmSync(directory, {recursive: true, force: true});
-    }
-    if (execution.result.error || execution.timed_out) {
-      incomplete = true;
-      reason = execution.timed_out ? 'playwright run timed out' : `playwright failed to start: ${execution.result.error?.message ?? 'unknown error'}`;
-      runs.push({tests: chunk.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output});
-      continue;
-    }
-    if (!report) {
-      incomplete = true;
-      reason = reason ?? 'playwright produced no JSON report';
-      runs.push({tests: chunk.length, status: 'incomplete', exit_code: execution.result.status, duration_ms: execution.duration_ms, output: execution.output});
-      continue;
-    }
-    const stats = report.stats ?? {};
-    const expected = Number(stats.expected ?? 0);
-    const flaky = Number(stats.flaky ?? 0);
-    const local = {
-      tests: expected + flaky + Number(stats.unexpected ?? 0) + Number(stats.skipped ?? 0),
-      passed: expected + flaky,
-      failed: Number(stats.unexpected ?? 0),
-      skipped: Number(stats.skipped ?? 0)
-    };
-    for (const name_ of playwrightFailures(report)) failedNames.add(name_);
-    for (const key of Object.keys(counts)) counts[key] += local[key];
-    const runFailed = local.failed > 0 || execution.result.status !== 0;
-    if (runFailed) failed = true;
-    runs.push({
-      tests: chunk.length,
-      status: runFailed ? 'failed' : local.tests === 0 ? 'no-tests-discovered' : 'passed',
-      exit_code: execution.result.status,
-      counts: local,
-      duration_ms: execution.duration_ms,
-      output: execution.output
-    });
-  }
-  return {
-    adapter: 'playwright',
-    command: [process.execPath, script, 'test', '--reporter=json', '...'],
-    status: failed ? 'failed' : incomplete ? 'incomplete' : runs.every((run) => run.status === 'no-tests-discovered') ? 'no-tests-discovered' : 'passed',
-    counts,
-    failed_tests: [...failedNames],
-    reason: failed ? 'selected playwright tests failed' : incomplete ? reason ?? 'playwright output had no usable report' : null,
-    runs,
-    duration_ms: runs.reduce((sum, run) => sum + run.duration_ms, 0)
-  };
-}
-
-export function parseTrxReport(text) {
-  const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
-  const failed = [];
-  const pattern = /<UnitTestResult\b([^>]*)>/g;
-  let match;
-  while ((match = pattern.exec(text)) !== null) {
-    counts.tests += 1;
-    const outcome = /\boutcome="([^"]+)"/.exec(match[1])?.[1] ?? '';
-    const name = /\btestName="([^"]+)"/.exec(match[1])?.[1];
-    if (outcome === 'Passed') counts.passed += 1;
-    else if (outcome === 'NotExecuted' || outcome === 'Inconclusive') counts.skipped += 1;
-    else {
-      counts.failed += 1;
-      if (name) failed.push(name);
-    }
-  }
-  return {counts, failed};
-}
+export {parseTrxReport};
 
 export function parseTrx(text) {
   return parseTrxReport(text).counts;
@@ -480,18 +561,18 @@ function dotnetRun({root, config, component, tests, timeout, env}) {
       duration_ms: execution.duration_ms
     };
   }
-  const parsed = parseTrxReport(trx);
-  const counts = parsed.counts;
-  const failed = counts.failed > 0 || execution.result.status !== 0;
+  const {counts, status, failed} = trxVerdict(trx, execution.result.status);
   return {
     adapter: 'dotnet',
     command,
-    status: failed ? 'failed' : counts.tests === 0 ? 'no-tests-discovered' : 'passed',
-    failed_tests: parsed.failed,
-    reason: failed ? 'selected .NET tests failed' : counts.tests === 0 ? 'the TRX report has no test results' : null,
+    status,
+    failed_tests: failed,
+    reason: status === 'failed' ? 'selected .NET tests failed'
+      : status === 'incomplete' ? 'incomplete or contradictory TRX report'
+      : status === 'no-tests-discovered' ? 'the TRX report has no test results' : null,
     runs: [{
       tests: tests.length,
-      status: failed ? 'failed' : counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+      status,
       exit_code: execution.result.status,
       counts,
       duration_ms: execution.duration_ms,
@@ -502,19 +583,57 @@ function dotnetRun({root, config, component, tests, timeout, env}) {
   };
 }
 
+// REQ-QA-008. Cargo can run several targets, including empty doctests.
 export function parseCargo(text) {
   const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
   const failed = [];
   let summaries = 0;
-  for (const match of text.matchAll(/test result: (?:ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; (\d+) filtered out/g)) {
-    summaries += 1;
-    counts.passed += Number(match[1]);
-    counts.failed += Number(match[2]);
-    counts.skipped += Number(match[3]);
+  let collected = null;
+  let incomplete = false;
+  let failure = false;
+  let observedPasses = 0, observedSkips = 0, pendingCase = false;
+  for (const line of text.split(/\r?\n/)) {
+    const start = /^running (\d+) tests?$/.exec(line);
+    if (start) {
+      if (collected !== null || pendingCase) incomplete = true;
+      collected = Number(start[1]);
+      continue;
+    }
+    const verdict = /^test (.+) \.\.\. (FAILED|ok|ignored(?:, .*)?)$/.exec(line);
+    if (verdict) {
+      pendingCase = true;
+      if (verdict[2] === 'FAILED') failed.push(verdict[1]);
+      else if (verdict[2] === 'ok') observedPasses++;
+      else observedSkips++;
+      continue;
+    }
+    if (!line.startsWith('test result:')) continue;
+    const summary = /^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; (\d+) filtered out(?:; finished in \d+(?:\.\d+)?s)?$/.exec(line);
+    if (!summary) {
+      incomplete = true;
+      continue;
+    }
+    const [passed, failures, skipped, measured, filtered] = summary.slice(2).map(Number);
+    const total = passed + failures + skipped;
+    summaries++;
+    if (summary[1] === 'FAILED' || failures > 0) failure = true;
+    if (collected !== null && collected !== total + measured) incomplete = true;
+    // Terse output can omit case lines, but observed verdicts must fit the summary.
+    if (observedPasses > passed || observedSkips > skipped) incomplete = true;
+    collected = null;
+    observedPasses = observedSkips = 0;
+    pendingCase = false;
+    if (![total + measured, filtered, counts.tests + total].every(Number.isSafeInteger)) {
+      incomplete = true;
+      continue;
+    }
+    counts.tests += total;
+    counts.passed += passed;
+    counts.failed += failures;
+    counts.skipped += skipped;
   }
-  for (const match of text.matchAll(/^test (\S+) \.\.\. FAILED\r?$/gm)) failed.push(match[1]);
-  counts.tests = counts.passed + counts.failed + counts.skipped;
-  return {counts, summaries, failed};
+  return {counts, summaries, failed, failure: failure || failed.length > 0,
+    incomplete: incomplete || collected !== null || pendingCase};
 }
 
 function cargoRun({root, config, component, tests, timeout, env}) {
@@ -553,7 +672,9 @@ function cargoRun({root, config, component, tests, timeout, env}) {
       duration_ms: execution.duration_ms
     };
   }
-  const parsed = parseCargo(execution.output);
+  // The redacted display tail can omit earlier targets. Only stdout supplies
+  // libtest summaries, while Cargo itself reports errors on stderr.
+  const parsed = parseCargo(execution.result.stdout ?? '');
   if (parsed.summaries === 0) {
     return {
       adapter: 'cargo',
@@ -565,16 +686,23 @@ function cargoRun({root, config, component, tests, timeout, env}) {
       duration_ms: execution.duration_ms
     };
   }
-  const failed = parsed.counts.failed > 0 || execution.result.status !== 0;
+  const cargoError = /^error(?:\[E\d+\])?:/m.test(execution.result.stderr ?? '');
+  let status;
+  if (execution.result.status === null) status = 'incomplete';
+  else if (parsed.failure || cargoError || execution.result.status !== 0) status = 'failed';
+  else if (parsed.incomplete) status = 'incomplete';
+  else status = parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed';
   return {
     adapter: 'cargo',
     command,
-    status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
-    failed_tests: parsed.failed,
-    reason: failed ? 'selected cargo tests failed' : parsed.counts.tests === 0 ? 'cargo reported no tests' : null,
+    status,
+    failed_tests: parsed.failed.map(name => redactLog(name, env)),
+    reason: status === 'failed' ? 'selected cargo tests failed'
+      : status === 'incomplete' ? 'incomplete or contradictory cargo summary'
+      : status === 'no-tests-discovered' ? 'cargo reported no tests' : null,
     runs: [{
       tests: tests.length,
-      status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+      status,
       exit_code: execution.result.status,
       counts: parsed.counts,
       duration_ms: execution.duration_ms,
@@ -585,53 +713,17 @@ function cargoRun({root, config, component, tests, timeout, env}) {
   };
 }
 
-export function parseJUnit(text) {
-  const counts = {tests: 0, passed: 0, failed: 0, skipped: 0};
-  const failed = [];
-  let found = false;
-  const attribute = (tag, name) => {
-    const match = new RegExp(`\\b${name}="([^"]*)"`).exec(tag);
-    return match ? Number(match[1]) : 0;
-  };
-  for (const tag of text.match(/<testsuite\b[^>]*>/g) ?? []) {
-    found = true;
-    counts.tests += attribute(tag, 'tests');
-    counts.failed += attribute(tag, 'failures') + attribute(tag, 'errors');
-    counts.skipped += attribute(tag, 'skipped');
-  }
-  if (!found && (/<testsuites\b/.test(text) || /<testcase\b/.test(text))) {
-    found = true;
-    counts.tests = (text.match(/<testcase\b/g) ?? []).length;
-    counts.failed = (text.match(/<failure\b/g) ?? []).length + (text.match(/<error\b/g) ?? []).length;
-    counts.skipped = (text.match(/<skipped\b/g) ?? []).length;
-  }
-  for (const match of text.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
-    const body = match[2] ?? '';
-    if (!/<(?:failure|error)\b/.test(body)) continue;
-    const name = /\bname="([^"]*)"/.exec(match[1])?.[1];
-    const className = /\bclassname="([^"]*)"/.exec(match[1])?.[1];
-    if (name) failed.push(className ? `${className}::${name}` : name);
-  }
-  counts.passed = Math.max(0, counts.tests - counts.failed - counts.skipped);
-  return {counts, found, failed};
-}
+export {parseJUnit};
 
 function junitReport(directory) {
-  let entries;
   try {
-    entries = fs.readdirSync(directory, {recursive: true});
+    const reports = fs.readdirSync(directory, {recursive: true})
+      .filter(entry => path.basename(entry) === 'results.xml');
+    if (reports.length !== 1) return null;
+    return fs.readFileSync(path.join(directory, reports[0]), 'utf8');
   } catch {
     return null;
   }
-  for (const entry of entries) {
-    if (path.basename(entry) !== 'results.xml') continue;
-    try {
-      return fs.readFileSync(path.join(directory, entry), 'utf8');
-    } catch {
-      return null;
-    }
-  }
-  return null;
 }
 
 function godotRun({root, config, component, tests, timeout, env}) {
@@ -701,7 +793,7 @@ function godotRun({root, config, component, tests, timeout, env}) {
       adapter: 'godot',
       command,
       status: 'incomplete',
-      reason: `GdUnit produced no JUnit report (exit code ${exitCode})`,
+      reason: `GdUnit requires exactly one readable JUnit report (exit code ${exitCode})`,
       runs: [{tests: tests.length, status: 'incomplete', exit_code: exitCode, duration_ms: execution.duration_ms, output: execution.output}],
       counts: {},
       duration_ms: execution.duration_ms
@@ -709,15 +801,18 @@ function godotRun({root, config, component, tests, timeout, env}) {
   }
   const parsed = parseJUnit(report);
   const failed = parsed.counts.failed > 0 || (exitCode !== 0 && exitCode !== 101);
+  const status = failed ? 'failed' : parsed.incomplete ? 'incomplete'
+    : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed';
   return {
     adapter: 'godot',
     command,
-    status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+    status,
     failed_tests: parsed.failed,
-    reason: failed ? 'selected GdUnit tests failed' : parsed.counts.tests === 0 ? 'the JUnit report has no test cases' : null,
+    reason: failed ? 'selected GdUnit tests failed' : parsed.incomplete ? 'invalid or inconsistent JUnit report'
+      : parsed.counts.tests === 0 ? 'the JUnit report has no test cases' : null,
     runs: [{
       tests: tests.length,
-      status: failed ? 'failed' : parsed.counts.tests === 0 ? 'no-tests-discovered' : 'passed',
+      status,
       exit_code: exitCode,
       counts: parsed.counts,
       duration_ms: execution.duration_ms,
@@ -731,28 +826,38 @@ function godotRun({root, config, component, tests, timeout, env}) {
 function commandRun({root, config, component, tests, timeout, env}) {
   const args = component.command.flatMap((token) => token === '{tests}' ? tests : [token]);
   const execution = spawn(root, args[0], args.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
-  if (execution.result.error || execution.timed_out) {
+  const {error, signal, status: exit, stdout, stderr} = execution.result;
+  let reason;
+  if (execution.timed_out) reason = 'Configured command timed out';
+  else if (error?.code === 'ENOBUFS') reason = 'Configured command exceeded the output limit';
+  else if (error) reason = 'Configured command failed to start: ' + error.message;
+  else if (signal) reason = 'Configured command interrupted by ' + signal;
+  else if (exit === null) reason = 'Configured command returned no exit status';
+  if (reason) {
     return {
       adapter: 'command',
       status: 'incomplete',
-      reason: execution.timed_out ? 'Configured command timed out' : `Configured command failed to start: ${execution.result.error?.message ?? 'unknown error'}`,
+      reason,
       runs: [{tests: tests.length, status: 'incomplete', duration_ms: execution.duration_ms, output: execution.output}],
       counts: {},
       duration_ms: execution.duration_ms
     };
   }
-  const matched = new RegExp(component.success_pattern).test(execution.output);
-  const failed = execution.result.status !== 0;
+  // REQ-QA-008. Joining, redacting or clipping streams can create or erase a match.
+  const pattern = new RegExp(component.success_pattern);
+  const failed = exit !== 0;
+  const matched = !failed && [stdout, stderr].some(stream => stream && pattern.test(stream));
+  const status = failed ? 'failed' : matched ? 'passed' : 'incomplete';
   return {
     adapter: 'command',
     command: component.command,
-    status: failed ? 'failed' : matched ? 'passed' : 'incomplete',
+    status,
     failed_tests: [],
     reason: failed ? 'Configured command exited nonzero' : matched ? null : 'Configured command exited zero without its success pattern',
     runs: [{
       tests: tests.length,
-      status: failed ? 'failed' : matched ? 'passed' : 'incomplete',
-      exit_code: execution.result.status,
+      status,
+      exit_code: exit,
       duration_ms: execution.duration_ms,
       output: execution.output
     }],
@@ -784,17 +889,15 @@ export function runSelection({root, config, selection, env = process.env, timeou
       ? nodeRun(options)
       : component.adapter === 'pytest'
         ? pytestRun(options)
-        : component.adapter === 'vitest' || component.adapter === 'jest'
-          ? jsonReportRun({...options, name: component.adapter})
-          : component.adapter === 'playwright'
-            ? playwrightRun(options)
-            : component.adapter === 'dotnet'
-              ? dotnetRun(options)
-              : component.adapter === 'cargo'
-                ? cargoRun(options)
-                : component.adapter === 'godot'
-                  ? godotRun(options)
-                  : commandRun(options);
+        : ['vitest', 'jest', 'playwright'].includes(component.adapter)
+          ? jsonReportRun(options)
+          : component.adapter === 'dotnet'
+            ? dotnetRun(options)
+            : component.adapter === 'cargo'
+              ? cargoRun(options)
+              : component.adapter === 'godot'
+                ? godotRun(options)
+                : commandRun(options);
     results.push({component: component.id, selected_tests: tests.length, ...result});
   }
   const statuses = results.map((result) => result.status);

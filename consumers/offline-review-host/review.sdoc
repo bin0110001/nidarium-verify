@@ -1,0 +1,30 @@
+[DOCUMENT]
+TITLE: Offline independent review host
+
+[REQUIREMENT]
+UID: REQ-OFFLINE-REVIEW-001
+TITLE: Independent local authority
+STATEMENT: >>>
+The host shall authenticate the author, reviewer and verifier independently with owner-enrolled distinct local identities. Neither the reviewer nor the verifier may be the implementation worker, even when the recorded author is different. It shall require current authorization, generation and expiry at capture and use and withhold advice when execution isolation cannot be demonstrated. No review confers publication, release or human approval.
+<<<
+
+[REQUIREMENT]
+UID: REQ-OFFLINE-REVIEW-002
+TITLE: Protected originals and current review
+STATEMENT: >>>
+The host shall retain original paired evidence and audit history in a dedicated append-only offline store with independently protected checkpoints. It shall bind the repository, assignment, scope, base, candidate and integration commits and trees, policy, attempt and principals. Reverification shall suspend prior advice before execution. Failure, identity or evidence conflict, incomplete evidence, expiry, rollback or uncertain authority shall block use until a fresh complete pair and independent review supersede the prior attempt.
+<<<
+
+[REQUIREMENT]
+UID: REQ-OFFLINE-REVIEW-003
+TITLE: Mandatory authenticated registry admission
+STATEMENT: >>>
+The host shall require a current authenticated export of the installation project registry for the exact project and repository before observation, review and use. The read-only exporter shall be independent of the worker, author, reviewer and verification service. The host shall verify the protected append-only receipt against independent current version and credential authority, enforce immediate credential cutover and persistent revocation, and withhold advice on missing, stale, conflicting or uncertain evidence. Lost admission shall require fresh paired evidence and independent review. An export alone shall confer no enrollment, execution, review approval or publication authority.
+<<<
+
+[REQUIREMENT]
+UID: REQ-OFFLINE-REVIEW-004
+TITLE: Independently confirmed recovery
+STATEMENT: >>>
+The host shall require authenticated independent confirmation of the latest monotonic receipt head for the exact installation, repository, assignment, lane and recovery generation. It shall withhold advice on missing, stale, conflicting or ambiguous confirmation, including simultaneous rollback of receipts and checkpoints. An interrupted operation or failed withdrawal shall leave durable independent quarantine across reconstruction. Recovery shall require independent reconciliation, a new generation, a fresh complete paired verification and independent review. No restored approval shall resume automatically.
+<<<

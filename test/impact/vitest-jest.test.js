@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {resolveNodeTool} from '../../shared/scripts/impact/runner.js';
+import {resolveNodeTool, runSelection} from '../../shared/scripts/impact/runner.js';
 import {config, makeRepo} from './helpers.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -32,7 +32,8 @@ for (let index = 0; index < args.length; index += 1) {
   if (args[index].startsWith('--outputFile=')) output = args[index].slice('--outputFile='.length);
   else if (args[index] === '--outputFile') output = args[++index];
 }
-fs.writeFileSync(output, JSON.stringify(${JSON.stringify(report)}));
+const report = ${JSON.stringify(report)};
+fs.writeFileSync(output, JSON.stringify(Array.isArray(report) ? report[args.includes('case-0') ? 0 : 1] : report));
 process.exit(${exitCode});
 `;
   return {
@@ -100,7 +101,7 @@ test('The vitest adapter passes against a real installed vitest', (t) => {
     '.gitignore': 'node_modules/\n',
     'nidarium-verify.json': `${JSON.stringify(config([component]), null, 2)}\n`,
     'src/util.js': 'export const value = 1;\n',
-    'tests/app.test.js': 'import {test, expect} from "vitest";\nimport {value} from "../src/util.js";\ntest("positive", () => expect(value).toBeGreaterThan(0));\n'
+    'tests/app.test.js': 'import {test, expect} from "vitest";\nimport {value} from "../src/util.js";\ntest("positive", () => expect(value).toBeGreaterThan(0));\ntest.skip("optional", () => {}); test.todo("future");\n'
   });
   const unlink = linkModules(repo);
   try {
@@ -109,7 +110,7 @@ test('The vitest adapter passes against a real installed vitest', (t) => {
     assert.equal(result.status, 0, result.stdout || result.stderr);
     const evidence = JSON.parse(result.stdout);
     assert.equal(evidence.verification_status, 'passed');
-    assert.equal(evidence.execution.components[0].counts.passed, 1);
+    assert.deepEqual(evidence.execution.components[0].counts, {tests: 3, passed: 1, failed: 0, skipped: 2});
   } finally {
     unlink();
   }
@@ -124,7 +125,7 @@ test('The jest adapter passes against a real installed jest', (t) => {
     '.gitignore': 'node_modules/\n',
     'nidarium-verify.json': `${JSON.stringify(config([component]), null, 2)}\n`,
     'src/util.js': 'module.exports = {value: 1};\n',
-    'tests/app.test.js': 'const {value} = require("../src/util.js");\ntest("positive", () => expect(value).toBeGreaterThan(0));\n'
+    'tests/app.test.js': 'const {value} = require("../src/util.js");\ntest("positive", () => expect(value).toBeGreaterThan(0));\ntest.skip("optional", () => {}); test.todo("future");\n'
   });
   const unlink = linkModules(repo);
   try {
@@ -133,8 +134,56 @@ test('The jest adapter passes against a real installed jest', (t) => {
     assert.equal(result.status, 0, result.stdout || result.stderr);
     const evidence = JSON.parse(result.stdout);
     assert.equal(evidence.verification_status, 'passed');
-    assert.equal(evidence.execution.components[0].counts.passed, 1);
+    assert.deepEqual(evidence.execution.components[0].counts, {tests: 3, passed: 1, failed: 0, skipped: 2});
   } finally {
     unlink();
   }
 });
+
+const clean = {numTotalTests: 1, numPassedTests: 1, numFailedTests: 0, numPendingTests: 0, success: true};
+const empty = {...clean, numTotalTests: 0, numPassedTests: 0};
+
+for (const name of ['vitest', 'jest']) {
+  test('REQ-QA-008: ' + name + ' reconciles JSON verdicts even at exit zero', t => {
+    const repo = makeRepo(t);
+    const component = {id: 'app', adapter: name};
+    const execution = {timeout_seconds: 30, max_output_bytes: 200};
+    function run(report, size = 1) {
+      repo.write(fakeTool(name, report, 0));
+      const tests = Array.from({length: size}, (_, i) => ({component: 'app', path: 'case-' + i}));
+      return runSelection({root: repo.root, config: {components: [component], execution},
+        selection: {tests, fallbacks: []}});
+    }
+    const hidden = run({...clean, testResults: [{assertionResults: [{status: 'failed', title: 'broken'}]}]});
+    assert.equal(hidden.status, 'failed');
+    assert.deepEqual(hidden.components[0].failed_tests, ['broken']);
+    for (const [fields, expected] of [
+      [{numFailedTestSuites: 1}, 'failed'],
+      [{numRuntimeErrorTestSuites: 1}, 'failed'],
+      [{testResults: [{status: 'failed', assertionResults: []}]}, 'failed'],
+      [{wasInterrupted: true}, 'incomplete'],
+      [{numTotalTests: 2}, 'incomplete'],
+      [{numPassedTests: '1'}, 'incomplete'],
+      [{numFailedTests: -1}, 'incomplete'],
+      [{numPassedTests: undefined}, 'incomplete'],
+      [{success: undefined}, 'incomplete'],
+      [{testResults: {}}, 'incomplete'],
+      [{testResults: [null]}, 'incomplete'],
+      [{testResults: []}, 'incomplete'],
+      [{testResults: [{assertionResults: [{status: 'unknown'}]}]}, 'incomplete'],
+      [{testResults: [{assertionResults: [{status: 'skipped'}]}]}, 'incomplete'],
+      [empty, 'no-tests-discovered']
+    ]) {
+      const result = run({...clean, ...fields});
+      assert.equal(result.status, expected, JSON.stringify(fields));
+      assert.equal(result.components[0].runs[0].status, expected);
+    }
+    const large = {...clean, numTotalTests: Number.MAX_SAFE_INTEGER, numPassedTests: Number.MAX_SAFE_INTEGER};
+    const overflow = run([large, clean], 101);
+    assert.equal(overflow.status, 'incomplete');
+    assert.equal(overflow.components[0].counts.tests, null);
+    const mixed = run([clean, empty], 101);
+    assert.equal(mixed.status, 'incomplete');
+    assert.deepEqual(mixed.components[0].runs.map(r => r.status), ['passed', 'no-tests-discovered']);
+  });
+}

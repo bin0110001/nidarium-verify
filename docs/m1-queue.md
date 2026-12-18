@@ -1,0 +1,24 @@
+# Verify delivery queue
+
+**Prototype · disabled.** Start with the first open item whose dependencies are available. Record the commit, checks, skips and remaining blockers here when handing off. If blocked, continue independent items. Read [authority and requirements](requirements-status.md), [the host contract](../consumers/offline-review-host/README.md) and [the retained backlog](backlog.md). Queue priority grants no credentials, activation, release, publication or merge authority.
+
+## P0 · before any M1 reliance
+
+- [ ] **01 — Bind the latest verification start.** Obtain the independently reviewed current Nidarium review-currency module, its digest and matching coordinator contract. The host integration test pins an earlier projection. In the standalone consumer, bind the latest start digest to both role observations, the independent approval and consumption. Require the same repository, assignment, base, exact commits and trees, plan and generation. Verify current state again before invocation. Reject missing, mixed, previous-start or conflicting digests even on identical trees. Include suspended rerun, late failure, stale retry, recovery and withdrawn approval controls. Run the host suite against the reviewed new pin and retain the baseline separately. Never relax the digest check to pass.
+- [ ] **02 — Persist withdrawal upstream before delivery.** Coordinate with the assignment and registry authorities. The 20-cut rehearsal exposed two windows before journal creation and before fallback quarantine reaches the witness. Persist a monotonic withdrawal or pending-operation generation independently before dispatch. Compare it at admission and consumption. If neither channel can record it, require independent quarantine and reconciliation. Re-run both windows with restored inputs and two cold reads per cut. Require zero stale callbacks and fresh paired review after recovery. Update the two diagnostic expectations only after the gap closes.
+- [ ] **03 — Qualify independent custody and recovery.** Requires 01–02, operator-appointed identities, current registry confirmer, isolated receipt database, protected journal and independent signing authority. Exercise issuer cutover, witness restart and failover, torn writes, filesystem and WAL durability, simultaneous rollback, and independently reconciled recovery. Require evidence that one administrator cannot roll back all domains. The local signer and scripted approvals are tests only. Keep disabled pending independent evidence.
+- [ ] **04 — Verify the actual delivery.** Coordinate with Nidarium and Agents on fresh complete candidate and integration plans including PostgreSQL and Ubuntu Podman. A validated delivery report with skipped cases cannot satisfy missing mandatory checks. Resolve the HTTP subscription and reviewed-event backlog failures against baseline and both roles. Require passing original receipts and a separate human decision. No rollout or branch protection changes here.
+
+## P1 · portable verification
+
+- [ ] Rehearse the [paired producer](../examples/paired/produce.mjs) with the pinned Agents consumer. Run the [regression commands](../examples/verify-replays.md) and compare identical, changed-tree and mixed-gate execution counts. Require fresh role-specific evidence and zero false passes.
+- [ ] Coordinate the separate Nidarium scanner and runner consumer with its integration owner. Verify its archive digest, SkillSpector version drift, real disposable PostgreSQL outcomes and the full adapter suite. Preserve failure and cancellation evidence.
+- [ ] Resume [portable tool discovery](agent-next-task.md) after checking what already landed, then Pilot 1 savings and Pilot 2 mappings. Record selection latency, fallbacks, omissions and elapsed time against the [backlog targets](backlog.md).
+
+## P2 · remaining work
+
+- [ ] In backlog order, address outstanding dependency evidence, coverage mapping, multi-process ownership and portable distribution. Keep Graphify supplemental. Require explicit governance before licensing, publication or protection changes. Carry forward every unfinished [backlog](backlog.md) item and its existing acceptance constraints.
+
+## Checks for the next checkout
+
+Use Node 22 and Git. Follow [getting started](getting-started.md) for offline install, npm test and the four source handoff checks with pinned Nidarium objects. Run `node --test test/gate-evidence-integration.test.js test/gate-pair.test.js test/in-flight.test.js test/outcomes.test.js` for targeted coverage. Configure the standalone host's documented inputs and run `npm --prefix consumers/offline-review-host test`. In a clean disposable checkout run `node --test consumers/offline-review-host/qualification/exercise.mjs` separately. It intentionally terminates only its own children and asserts the two known exposure windows. Treat green diagnostic assertions as reproduction. No hosted or live gate is implied.

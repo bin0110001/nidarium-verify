@@ -1,5 +1,7 @@
 # Architecture and authority
 
+The [in-flight verifier](in-flight.md) maintains a per-instance map of active gates. It uses trusted-profile/v1 to derive the required gates on every submission. Host authorization, immutable snapshots and execution remain consumer responsibilities. Completed work leaves the map.
+
 The impact engine is a set of pure modules plus a CLI under `shared/scripts/impact/` and `shared/scripts/nidarium-verify.js`. Git scopes feed a project configuration, component discovery, a dependency graph, a deterministic selector, language adapters and a result runner. Evidence binds the selection policy, toolchain and exact content digest. The only local state is `.nidarium-verify/evidence.json`, `.nidarium-verify/snapshot.json` and `.nidarium-verify/regression-cases.json`; there is no daemon or database. Release policy and required-check authority stay with the consumer. See [test impact analysis](test-impact-analysis.md) and [evidence](test-impact-evidence.md).
 
 The package offers in-process Node helpers with versioned export paths. Nidarium composes them through scripts/verify-local.js, scripts/secret-scan.js and release compatibility entrypoints. Nidarium chooses checks, fixture lifecycles, scan triage, evidence and release policy. PostgreSQL fixture helpers are limited to disposable local clusters; externally supplied database URLs are not disposable by assumption.

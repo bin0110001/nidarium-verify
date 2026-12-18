@@ -76,7 +76,10 @@ trusted inputs. Never read it back from the candidate evidence.
 - Populate `selected` from the impact plan after conservative fallback and
   `mandatory` independently from host policy. Use deterministic array order,
   unique IDs per list and a nonempty union. Map suite IDs to exact, unique
-  case IDs in `requiredCases`. An omitted suite key requires at least one
+  case IDs in `requiredCases`. Use a plain dictionary with own enumerable
+  data properties. A null prototype is fine. Use dense arrays for suite
+  and case IDs. Maps, hidden entries, getters and lists with holes make the
+  plan invalid before capture. An omitted suite key requires at least one
   passing verdict with no additional name constraints.
 - Snapshot that plan in `binding` when executing. The trusted host adapter
   supplies exactly one run per suite, all case verdicts and independent summary
@@ -84,6 +87,13 @@ trusted inputs. Never read it back from the candidate evidence.
   Use `passed`, `failed`, `skipped` or `cancelled`. Any skip disqualifies v1.
   Process exit alone, a TAP summary or a bounded CLI output tail cannot
   establish these facts. Keep raw logs private. Unknown fields fail closed.
+- Supply plain records with own enumerable data properties and dense arrays
+  throughout each observation and the pair envelope. Inherited verdicts,
+  hidden fields, getters and proxies cannot establish a passing run. A run
+  without a readable record leaves that suite missing. A readable run with
+  invalid case evidence counts as executed but cannot pass. Validate the
+  original host records before serialization, since JSON can discard fields.
+  Authenticate the stored bytes separately at consumption.
 
 The result reports `selected`, `mandatory`, `executed` (planned suites with
 run records, including failures), `missing` (no run record), `valid` and

@@ -12,8 +12,12 @@ const directory = report.startsWith('res://') ? path.resolve(project, report.sli
 fs.mkdirSync(directory, {recursive: true});
 const failed = process.env.FAKE_GODOT_FAILED === '1';
 const tests = failed ? 2 : 1;
-const body = '<testsuites><testsuite name="fixture" tests="' + tests + '" failures="' + (failed ? 1 : 0) + '" errors="0" skipped="0"><testcase name="positive"/></testsuite></testsuites>';
+const body = process.env.FAKE_JUNIT || '<testsuites><testsuite name="fixture" tests="' + tests + '" failures="' + (failed ? 1 : 0) + '" errors="0" skipped="0"><testcase name="positive"/></testsuite></testsuites>';
 fs.writeFileSync(path.join(directory, 'results.xml'), body);
+if (process.env.FAKE_DUPLICATE) {
+  fs.mkdirSync(path.join(directory, 'other'));
+  fs.writeFileSync(path.join(directory, 'other', 'results.xml'), body);
+}
 process.exit(failed ? 100 : 0);
 `;
 
@@ -109,4 +113,43 @@ test('The godot adapter runs a real Godot install', (t) => {
   assert.equal(evidence.execution.components[0].adapter, 'godot');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
   assert.equal(evidence.execution.components[0].runs[0].exit_code, 0);
+
+  repo.write({'addons/gdUnit4/bin/GdUnitCmdTool.gd': stubGdUnit.replace(
+    '<testcase name="positive"/>', '<testcase name="positive"><error/></testcase>'
+  )});
+  const failed = repo.run(['run', '--working-tree', '--format', 'json']);
+  assert.equal(failed.status, 3, failed.stdout || failed.stderr);
+  const componentResult = JSON.parse(failed.stdout).execution.components[0];
+  assert.deepEqual(componentResult.failed_tests, ['positive']);
+  assert.equal(componentResult.runs[0].exit_code, 0);
+});
+
+test('REQ-QA-008 reconciles GdUnit case outcomes and suite counters at exit zero', (t) => {
+  const repo = makeRepo(t, {...files, 'nidarium-verify.json': JSON.stringify(godotConfig())});
+  repo.write({'src/player.gd': '# Player.\nextends Node\n'});
+  const run = (xml, status, extra = {}) => {
+    const result = repo.run(['run', '--format', 'json'], {env: {FAKE_JUNIT: xml, ...extra}});
+    const evidence = JSON.parse(result.stdout);
+    const component = evidence.execution.components[0];
+    assert.equal(evidence.verification_status, status, xml);
+    assert.equal(component.status, status);
+    assert.equal(component.runs[0].status, status);
+    return component;
+  };
+  for (const outcome of ['failure', 'error']) {
+    const xml = `<testsuite tests="1" failures="0" errors="0"><testcase classname="player" name="jump"><${outcome}/></testcase></testsuite>`;
+    const failure = run(xml, 'failed');
+    assert.deepEqual(failure.failed_tests, ['player::jump']);
+    assert.equal(failure.counts.failed, 1);
+  }
+  const good = '<testsuite tests="1"><testcase name="jump"/></testsuite>';
+  run(good.replace('tests="1"', 'tests="2"'), 'incomplete');
+  run(good.replace('tests="1"', 'tests="-1"'), 'incomplete');
+  run(good.replace('</testsuite>', ''), 'incomplete');
+  run(good, 'incomplete', {FAKE_DUPLICATE: '1'});
+  run(good.replace('tests="1"', 'failures="1"'), 'failed');
+  const nested = `<testsuites tests="2"><testsuite tests='2' skipped="1">${good}
+    <testcase name="walk"><skipped/></testcase><!-- <error/> -->
+    <system-out><![CDATA[<failure/>]]></system-out></testsuite></testsuites>`;
+  assert.deepEqual(run(nested, 'passed').counts, {tests: 2, passed: 1, failed: 0, skipped: 1});
 });

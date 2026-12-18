@@ -51,6 +51,7 @@ test('The pytest adapter parses real pytest pass and failure output', (t) => {
   assert.equal(evidence.selection.selected_count, 1);
   assert.equal(evidence.execution.components[0].adapter, 'pytest');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
+  assert.equal(evidence.execution.components[0].counts.tests, 1);
   assert.equal(evidence.execution.components[0].runs[0].exit_code, 0);
 
   repo.git('checkout', '--', 'src/shop/pricing.py');
@@ -62,5 +63,6 @@ test('The pytest adapter parses real pytest pass and failure output', (t) => {
   assert.equal(failed.selection.selected_count, 1);
   assert.equal(failed.execution.components[0].adapter, 'pytest');
   assert.equal(failed.execution.components[0].counts.failed, 1);
+  assert.equal(failed.execution.components[0].counts.tests, 1);
   assert.equal(failed.execution.components[0].runs[0].exit_code, 1);
 });

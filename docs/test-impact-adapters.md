@@ -25,10 +25,17 @@ exit codes still decide it.
 - A non-literal dynamic import or require marks the file dynamic.
 - Comments and shebangs are removed before scanning; this is a lexical scan,
   not a full language parser.
-- Execution: `node --test <files>` in chunks. A complete TAP summary is
-  required. A timeout, a crash or a signal kill before the summary is
-  `incomplete`, because no test result is known. A complete summary with a
-  failed or cancelled test, or a nonzero exit, is failed.
+- The adapter runs `node --test <files>` in chunks. Each chunk needs a complete
+  TAP summary. A timeout, signal, missing or repeated counter, or a total
+  inconsistent with the reported verdicts prevents a pass. A complete summary
+  with a failure, cancellation or nonzero exit fails the run. An unexpected
+  `not ok` entry also fails it even if the process exits zero.
+- Skips and TODOs contribute to the total and have separate counts. An expected
+  TODO failure consumes one reported TODO and stays out of the failed test list.
+  If no TODO counter is present the adapter assumes zero. An empty chunk alongside
+  a nonempty one makes the result incomplete unless a chunk failed. If all chunks
+  are empty, the adapter reports `no-tests-discovered`. Hosts enforce required
+  case policy separately. See the [Node outcome tests](../test/impact/node-outcomes.test.js).
 - A failed test is recorded as `FILE :: title`, using the location in the TAP
   diagnostic block when it names a selected test file. `regression add` can
   then infer the file without `--test`. A location that does not name a
@@ -50,9 +57,20 @@ exit codes still decide it.
 - If Python is unavailable, every Python file is marked dynamic and its
   component expands. This is conservative, not a silent skip.
 - Execution: `python -m pytest <files>` with `-p no:cacheprovider`, no color
-  and quiet output, or the component's configured command. The adapter needs a
-  pytest result summary, not only an exit code. Exit code 5 is reported as no
-  tests collected.
+  and quiet output, or the component's configured command. Each chunk must
+  end with one recognized, timed pytest summary to pass. The adapter checks
+  the full capture before shortening the displayed output. Failed cases and
+  errors override a zero exit. Collection text alone, duplicate summaries,
+  unsupported result categories and a mixture of empty and passing chunks
+  produce incomplete evidence. Exit 5 normally means no tests discovered.
+  A positive verdict count alongside exit 5 is contradictory.
+- `counts.tests` sums reported verdicts across chunks, including skips,
+  errors, expected failures and unexpected passes. Warnings, deselections
+  and reruns do not increase that total. A missing or ambiguous summary
+  yields a null total. These are summary counts, not unique test IDs. A
+  teardown error can coexist with a test verdict. A passing pytest command
+  does not certify that every mandatory case ran. See the
+  [regression cases](../test/impact/pytest-outcomes.test.js).
 - The destination suite tests the adapter command and summary path with a
   synthetic interpreter command. A focused test runs the adapter against a
   real pytest for a passing and a failing test when the host has one, and
@@ -75,8 +93,14 @@ exit codes still decide it.
   `--reporter=json --outputFile` and reads the report file.
 - Jest runs the installed `node_modules/jest` binary with `--json
   --outputFile --runTestsByPath --ci`.
-- Counts come from the JSON report. A missing tool, missing report or parse
-  failure is `incomplete`, not a skip.
+- A passing JSON report needs a successful exit, explicit success and consistent
+  totals for passed, failed, pending and TODO cases. The adapter combines pending
+  and TODO counts as skipped in the evidence. Summary-only reports remain
+  supported. When assertion details are present they must match the totals.
+- A failed assertion, failed suite or runtime error fails the chunk even at exit
+  zero. Interruptions, missing tools, unreadable reports, invalid counts and a
+  mix of empty and nonempty chunks prevent a pass. If every chunk is empty,
+  the adapter reports `no-tests-discovered`. See the [adapter tests](../test/impact/vitest-jest.test.js).
 - The adapter does not accept a configured `command`; use the command adapter
   for a custom runner.
 
@@ -90,9 +114,14 @@ exit codes still decide it.
 - Playwright runs the installed `node_modules/@playwright/test` binary with
   `test --reporter=json` and reads the report file named by
   `PLAYWRIGHT_JSON_OUTPUT_NAME`.
-- Counts come from the report `stats`: `expected` and `flaky` are passed,
-  `unexpected` is failed and `skipped` is skipped.
-- A missing tool, missing report or parse failure is `incomplete`, not a skip.
+- The adapter validates all four counters in `stats`. Expected and flaky cases
+  count as passed, unexpected cases as failed and skipped cases as skipped.
+  Summary-only reports remain supported. When suites are present, final
+  per-project verdicts must agree with the totals. Retries count once.
+- Runner errors, failed specs and unexpected verdicts fail the run even at exit
+  zero. Missing tools, unreadable reports, interrupted or contradictory final
+  attempts and a mix of empty and nonempty chunks prevent a pass.
+  [Regression tests](../test/impact/playwright.test.js) exercise these cases.
 - The adapter does not install browsers. Install the browsers the suite needs
   before the first run; a missing browser is a runner failure.
 - The adapter does not accept a configured `command`; use the command adapter
@@ -122,8 +151,16 @@ exit codes still decide it.
 - Counts come from TRX `<UnitTestResult>` outcomes: `Passed` is passed,
   `NotExecuted` and `Inconclusive` are skipped, and any other outcome is
   failed.
-- A missing SDK, missing TRX report or parse failure is `incomplete`, not a
-  skip.
+- The adapter reads the VSTest TRX subset with a closed `TestRun` and
+  individual results. It supports simple reports without a summary. When
+  `ResultSummary` is present, it checks the run outcome and reconciles total,
+  executed, passed and failed counters. VSTest may leave the summary's
+  `notExecuted` counter at zero for skipped xUnit cases. The adapter derives
+  the executed count from the individual outcomes.
+- A failed or aborted run, run error or failure counter blocks a pass even at
+  exit zero. Missing tools or reports, truncation, unknown summary outcomes
+  and contradictory counts produce `incomplete` when no failure is recorded.
+  Comments and CDATA do not supply verdicts. See the [TRX tests](../test/impact/dotnet.test.js).
 - `dotnet test` restores packages as usual. The host needs the SDK, the
   project's package feeds and a matching target framework.
 - The adapter does not accept a configured `command` or a `{tests}` token.
@@ -147,8 +184,15 @@ exit codes still decide it.
 - The adapter runs `cargo test --manifest-path <Cargo.toml> --no-fail-fast`.
   It finds cargo through `CARGO`, PATH or `CARGO_HOME/bin`, or uses the
   `execution.cargo` array.
-- Counts come from each `test result:` summary line: passed, failed and
-  ignored (skipped) are summed. Cargo writes `Cargo.lock` and `target/`; add
+- Verify checks complete Cargo stdout before shortening the displayed log.
+  Each `test result:` summary contributes passed, failed and ignored (skipped)
+  counts. A reported target size must match the summary, including measured
+  cases. Empty doctest targets can accompany a passing target.
+- A failed case, failed summary, Cargo error on stderr or nonzero exit blocks
+  success. Diagnostic text cannot supply a passing summary. Unfinished targets,
+  contradictory counts and unsafe totals are incomplete. Failed names and
+  displayed output are redacted. See the [Cargo tests](../test/impact/cargo.test.js).
+- Cargo writes `Cargo.lock` and `target/`; add
   both to `.gitignore` so the run does not change the workspace digest.
   `doctor` warns when either path is not ignored.
 - A missing cargo, missing summary or timeout is `incomplete`.
@@ -177,10 +221,13 @@ exit codes still decide it.
   res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -a <suite>
   -rd <report dir> -c`. The command is `godot` from `GODOT`, PATH or the
   `execution.godot` array.
-- GdUnit4 writes a JUnit `results.xml`. The adapter finds that report below
-  the report directory and counts tests, failures, errors and skipped cases.
+- GdUnit4 writes a JUnit `results.xml`. The adapter requires one readable
+  report below the run directory. It counts each case once across nested
+  suites and checks declared totals against the cases. A failure or error
+  in a case or suite fails the run even at exit 0 or 101. Without a failure,
+  truncated reports, conflicting totals or multiple reports are `incomplete`.
 - Exit codes with failing results mark the run failed. Exit 101 (orphan nodes,
-  tests passed) is passed. 103 (headless refused), 104 (unsupported Godot
+  tests passed) requires a passing report. 103 (headless refused), 104 (unsupported Godot
   version) and 105 (script parse error) are `incomplete`. A missing Godot,
   missing report or timeout is also `incomplete`.
 - Godot 4 creates a `.godot/` cache. Add it to `.gitignore`, or the run can
@@ -208,8 +255,10 @@ adapter.
 
 - `{tests}` expands to the selected files. Without the token the command runs
   once for the component.
-- `success_pattern` is mandatory. A zero exit without a matching line is
-  `incomplete`.
+- `success_pattern` is mandatory. A zero exit requires a match in either
+  nonempty stdout or nonempty stderr. Verify checks each complete stream
+  independently before redacting and shortening the stored log. A missing
+  match, interrupted process or capture overflow is `incomplete`.
 - The command is executed without a shell. Use an executable plus arguments.
 
 ### Explicit mappings

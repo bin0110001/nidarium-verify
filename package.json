@@ -17,7 +17,10 @@
     "./impact/v1": "./shared/scripts/impact/engine.js",
     "./impact/config/v1": "./shared/scripts/impact/config.js",
     "./impact/selector/v1": "./shared/scripts/impact/selector.js",
-    "./gate-evidence/v1": "./shared/scripts/gate-evidence.js"
+    "./gate-evidence/v1": "./shared/scripts/gate-evidence.js",
+    "./in-flight/v1": "./shared/scripts/in-flight.js",
+    "./outcomes/v1": "./shared/scripts/outcomes.js",
+    "./gate-pair/v1": "./shared/scripts/gate-pair.js"
   },
   "files": [
     "shared/scripts/",
