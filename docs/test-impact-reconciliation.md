@@ -126,6 +126,24 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Shared impact representation (0.41.0)
+
+- `plan.impact` adds a versioned representation (`nidarium-verify-impact/v1`)
+  and the same builder is exported as `./impact/representation/v1`. It holds
+  normalized changed paths with optional ranges, affected components, affected
+  dependencies with reverse-graph distances, unresolved edges, fallback reasons
+  and graph provenance in sorted form.
+- The lexical JavaScript scanner now records each unresolved edge (`from` and
+  `specifier`) in the graph. `graph.unresolved_imports` is unchanged.
+- The representation depends on the change set, graph and project
+  configuration, not on a test or static provider. `fallback_reasons` are
+  computed from those inputs and are not copied from test selection;
+  `plan.selection.fallbacks` remains the selector's own list.
+- This is a partial step for `REQ-VIMP-013`. Provider adoption and static
+  providers remain open.
+- The focused test in `test/impact/representation.test.js` checks the fields and
+  deterministic output.
+
 ## Changed ranges in plan output (0.40.0)
 
 - Plan `changes[]` entries add `ranges` when Git reports new-file lines:

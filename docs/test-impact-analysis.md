@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.40.0)
+# Test impact analysis and local verification (0.41.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -69,6 +69,18 @@ objects, with adjacent and overlapping hunks merged. Untracked files, deleted
 files and pure renames have no ranges. For `--incremental`, a file that was
 already modified when the snapshot was written has no ranges, because the
 snapshot stores hashes, not content. Evidence output does not include ranges.
+
+Plan output also has a versioned impact representation, `plan.impact`
+(`nidarium-verify-impact/v1`), also exported as
+`@nidarium/verify/impact/representation/v1`. It contains the sorted normalized
+`changed_paths` (the same entries as `changes[]`), `affected_components`,
+`affected_dependencies` with reverse-graph distances, `unresolved_edges` from
+the lexical JavaScript scanner, `fallback_reasons` and `graph_provenance`
+(scanners, node count and Python interpreter identity). `fallback_reasons`
+entries have `{rule, path, component, detail}` and are computed from the change
+set, graph and project configuration. `selection.fallbacks` remains the test
+selector's own list. The representation does not read selection results or run
+a provider.
 
 ## Selection rules
 

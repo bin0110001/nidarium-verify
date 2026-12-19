@@ -18,7 +18,7 @@ Verify has 6 approved active requirements, all planned, and 0 verified, so 6 are
 - `REQ-VIMP-005`: a local pytest pilot passed on small synthetic projects in `src/` and flat layouts on 2026-12-11, and Vitest, Jest, Playwright, .NET, Rust Cargo and Godot/GdUnit adapters are implemented; the Tomefoundry/BookGenerator pilot and a large Python repository remain open.
 - `REQ-VIMP-010`: the portable skill exists; adoption in a consumer repository is not observed.
 - `REQ-VIMP-011`: no reporter. Status publication and signing are consumer policy, so define it at the authorized boundary or keep it deferred.
-- `REQ-VIMP-013`: changed line ranges in plan `changes[]` are implemented (0.40.0); the provider-neutral shared impact representation and the remaining representation fields remain open; planned only, not verified.
+- `REQ-VIMP-013`: changed line ranges in plan `changes[]` (0.40.0) and a versioned shared impact representation in `plan.impact` (0.41.0) are implemented; provider adoption and static-provider consumption remain open; planned only, not verified.
 - `REQ-VIMP-014`: provider declarations for the existing test adapters exist (`providers` command, 0.39.0); provider-backed planning, finding normalization and static providers remain open; planned only, not verified.
 - `REQ-VIMP-015`: static verification providers and explicit failure outcomes; planned only, not implemented.
 - `REQ-VIMP-016`: baseline-aware findings; planned only, not implemented.

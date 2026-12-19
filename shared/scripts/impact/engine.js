@@ -12,6 +12,7 @@ import {loadCoverageMap} from './coverage.js';
 import {appendHistory, historyRecord} from './history.js';
 import {loadGraphifyEdges} from './graphify.js';
 import {loadRegressionCases} from './regression.js';
+import {buildImpactRepresentation} from './representation.js';
 import {resolveScope} from './scopes.js';
 import {selectTests} from './selector.js';
 import {snapshotPath, writeSnapshot} from './snapshot.js';
@@ -53,6 +54,7 @@ export function planVerification({root, configPath = null, options = {}, env = p
   const selection = selectTests({config, discovery, graph, changes: scope.changes, mode, regressionCases, coverageMap, graphifyEdges});
   const workspaceDigest = contentDigest(root).digest;
   const selectionMs = Math.round(performance.now() - started);
+  const impact = buildImpactRepresentation({changes: scope.changes, graph, discovery, config});
   return {
     schema: PLAN_SCHEMA,
     command: 'plan',
@@ -62,12 +64,8 @@ export function planVerification({root, configPath = null, options = {}, env = p
     workspace: {content_digest: workspaceDigest},
     timing: {selection_ms: selectionMs},
     scope: scope.scope,
-    changes: [...scope.changes].sort((left, right) => left.path.localeCompare(right.path, 'en')).map((change) => ({
-      status: change.status,
-      path: change.path,
-      old_path: change.oldPath ?? null,
-      ...(change.ranges?.length ? {ranges: change.ranges} : {})
-    })),
+    changes: impact.changed_paths,
+    impact,
     selection: {
       mode: selection.mode,
       full_suite: selection.full_suite,

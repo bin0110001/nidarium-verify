@@ -1,6 +1,6 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.40.0",
+  "version": "0.41.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,7 +16,8 @@
     "./impact/v1": "./shared/scripts/impact/engine.js",
     "./impact/config/v1": "./shared/scripts/impact/config.js",
     "./impact/selector/v1": "./shared/scripts/impact/selector.js",
-    "./impact/providers/v1": "./shared/scripts/impact/providers.js"
+    "./impact/providers/v1": "./shared/scripts/impact/providers.js",
+    "./impact/representation/v1": "./shared/scripts/impact/representation.js"
   },
   "files": [
     "shared/scripts/",
