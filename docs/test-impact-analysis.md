@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.46.0)
+# Test impact analysis and local verification (0.47.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -452,9 +452,11 @@ result, and `syntax --baseline FILE` compares findings with a saved `syntax
 --format json` result (`0.46.0`). A compatible baseline has schema
 `nidarium-verify-static/v1` and the same provider identity. A configured static
 baseline must also have the same `config_sha256`; a syntax baseline has no
-configuration digest (`config_sha256: null`). The tool only reads the baseline
-file; it does not write or replace one. Keep the trusted copy under owner
-control.
+configuration digest (`config_sha256: null`) and must match the `analyzer`
+identity (`{id: "node", version}`) recorded by `syntax` (0.47.0). A syntax
+baseline without an analyzer identity is incompatible. The tool only reads
+the baseline file; it does not write or replace one. Keep the trusted copy
+under owner control.
 
 A compatible baseline classifies each finding as:
 
@@ -473,9 +475,10 @@ The JSON result adds `baseline` (`nidarium-verify-baseline-comparison/v1`) with
 Blocking policy remains with project configuration; classifications do not
 change the exit code for a compatible baseline.
 
-This is a partial step for `REQ-VIMP-016`. A protected baseline capture
-workflow, tool-version identity beyond the provider version and consumer
-blocking policy remain open.
+This is a partial step for `REQ-VIMP-016`. Node analyzer version matching is
+covered for syntax baselines. A protected baseline capture workflow,
+tool-version identity for configured external tools and consumer blocking
+policy remain open.
 
 ## Evidence and local state
 

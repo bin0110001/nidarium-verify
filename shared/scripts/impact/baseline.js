@@ -49,6 +49,15 @@ function baselineIssue(baseline, result, configSha256) {
       baseline.provider.category !== result.provider.category) {
     return 'baseline provider does not match the current provider';
   }
+  if (result.analyzer) {
+    if (!baseline.analyzer ||
+        baseline.analyzer.id !== result.analyzer.id ||
+        baseline.analyzer.version !== result.analyzer.version) {
+      return 'baseline analyzer does not match the current analyzer';
+    }
+  } else if (baseline.analyzer) {
+    return 'baseline has an analyzer identity that the current provider does not report';
+  }
   if (configSha256 !== null && (typeof baseline.config_sha256 !== 'string' || baseline.config_sha256 !== configSha256)) {
     return 'baseline configuration digest does not match';
   }

@@ -175,6 +175,16 @@ test('static --baseline matches findings after rename and reports missing or inc
   assert.equal(output.baseline.status, 'incompatible');
   assert.match(output.baseline.reason, /provider does not match/);
 
+  const analyzerBaseline = structuredClone(baseline);
+  analyzerBaseline.analyzer = {id: 'node', version: process.version};
+  repo.write({'analyzer-baseline.json': `${JSON.stringify(analyzerBaseline, null, 2)}\n`});
+  result = repo.run(['static', '--baseline', 'analyzer-baseline.json', '--format', 'json']);
+  assert.equal(result.status, 5, result.stderr || result.stdout);
+  output = JSON.parse(result.stdout);
+  assert.equal(output.baseline.status, 'incompatible');
+  assert.match(output.baseline.reason, /does not report/);
+  assert.equal(output.baseline.classifications[0].classification, 'indeterminate');
+
   const badPath = structuredClone(baseline);
   badPath.findings[0].path = './src/old.js';
   repo.write({'path-baseline.json': `${JSON.stringify(badPath, null, 2)}\n`});
@@ -195,10 +205,17 @@ test('syntax --baseline classifies findings without a configuration digest', (t)
   assert.equal(result.status, 3, result.stderr || result.stdout);
   const baseline = JSON.parse(result.stdout);
   assert.equal(baseline.config_sha256, undefined);
+  assert.deepEqual(baseline.analyzer, {id: 'node', version: process.version});
   repo.write({'syntax-baseline.json': `${JSON.stringify(baseline, null, 2)}\n`});
   const empty = structuredClone(baseline);
   empty.findings = [];
   repo.write({'syntax-empty.json': `${JSON.stringify(empty, null, 2)}\n`});
+  const wrongAnalyzer = structuredClone(baseline);
+  wrongAnalyzer.analyzer.version = '0.0.0';
+  repo.write({'syntax-wrong-analyzer.json': `${JSON.stringify(wrongAnalyzer, null, 2)}\n`});
+  const missingAnalyzer = structuredClone(baseline);
+  delete missingAnalyzer.analyzer;
+  repo.write({'syntax-missing-analyzer.json': `${JSON.stringify(missingAnalyzer, null, 2)}\n`});
   const wrongProvider = structuredClone(baseline);
   wrongProvider.provider.version = 99;
   repo.write({'syntax-wrong-provider.json': `${JSON.stringify(wrongProvider, null, 2)}\n`});
@@ -219,6 +236,15 @@ test('syntax --baseline classifies findings without a configuration digest', (t)
   assert.equal(output.baseline.status, 'compatible');
   assert.equal(output.baseline.classifications.length, 1);
   assert.equal(output.baseline.classifications[0].classification, 'new');
+
+  for (const file of ['syntax-wrong-analyzer.json', 'syntax-missing-analyzer.json']) {
+    result = repo.run(['syntax', '--baseline', file, '--format', 'json']);
+    assert.equal(result.status, 5, result.stderr || result.stdout);
+    output = JSON.parse(result.stdout);
+    assert.equal(output.baseline.status, 'incompatible');
+    assert.match(output.baseline.reason, /analyzer does not match/);
+    assert.equal(output.baseline.classifications[0].classification, 'indeterminate');
+  }
 
   result = repo.run(['syntax', '--baseline', 'syntax-wrong-provider.json', '--format', 'json']);
   assert.equal(result.status, 5, result.stderr || result.stdout);

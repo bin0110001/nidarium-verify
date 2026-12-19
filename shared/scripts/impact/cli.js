@@ -31,7 +31,7 @@ import {resolveScope} from './scopes.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.46.0';
+export const VERSION = '0.47.0';
 
 const HELP = `nidarium-verify ${VERSION}
 

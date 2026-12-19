@@ -163,6 +163,7 @@ export function runNodeSyntax({root, changes, command = process.execPath, timeou
       version: NODE_SYNTAX_PROVIDER.version,
       category: NODE_SYNTAX_PROVIDER.category
     },
+    analyzer: {id: 'node', version: process.version},
     status,
     reason,
     checked,

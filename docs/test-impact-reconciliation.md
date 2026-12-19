@@ -126,6 +126,24 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Syntax analyzer identity (0.47.0)
+
+- `syntax` results now record `analyzer: {id: "node", version}` from the Node
+  runtime that ran the check.
+- A syntax baseline must match that analyzer identity. A different Node version,
+  or a baseline without an analyzer identity, is incompatible: current findings
+  become `indeterminate` and exit 5.
+- Configured static baselines do not record an analyzer identity because the
+  tool does not query external tool versions. A baseline with an analyzer
+  identity is incompatible with a provider that does not report one.
+- This is a partial step for `REQ-VIMP-016`. A protected baseline capture
+  workflow, tool-version identity for configured external tools and consumer
+  blocking policy remain open.
+- The focused test in `test/impact/baseline.test.js` checks the recorded
+  analyzer identity, analyzer version mismatch, a baseline without an analyzer
+  identity and rejection of an analyzer identity on a configured static
+  baseline.
+
 ## Syntax baseline comparison (0.46.0)
 
 - `syntax --baseline FILE` compares node syntax findings with a saved

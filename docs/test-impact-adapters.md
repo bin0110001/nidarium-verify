@@ -38,11 +38,11 @@ providers. Provider-backed planning, the remaining static providers and full
 baseline-aware findings are not implemented (`REQ-VIMP-014` to
 `REQ-VIMP-016`). `baseline_support` is `true` for `configured-static` (`static --baseline`,
 0.45.0) and `node-syntax` (`syntax --baseline`, 0.46.0), and `false` for every
-other provider.
-`command`
-and `configured-static` declare no fixed languages or tool commands because the
-configuration selects them; `cargo`, `dotnet` and `godot` declare the component
-as the minimum safe scope because they run the project.
+other provider. `command` and `configured-static` declare no fixed languages
+or tool commands because the configuration selects them; `cargo`, `dotnet`
+and `godot` declare the component as the minimum safe scope because they run
+the project. `node-syntax` results also record `analyzer: {id: "node",
+version}`; syntax baselines require the same analyzer identity (0.47.0).
 
 Each adapter records `failed_tests` for the component where its tool prints
 names. Node TAP titles with the failed file from the TAP `location`, pytest
