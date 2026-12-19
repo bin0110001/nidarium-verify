@@ -2,7 +2,7 @@
 
 Private, unpublished local extraction prototype for concrete verification utilities from Nidarium. This is a library slice, not a standalone verification service or release gate.
 
-## Test impact analysis (0.51.0)
+## Test impact analysis (0.52.0)
 
 The package now includes a standalone deterministic impact engine and the `nidarium-verify` CLI. It detects Git changes, selects affected tests from dependency and explicit evidence, runs Node test, pytest, Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit or configured command groups locally, and writes content-bound evidence. Adapters record failed test names where the tool prints them, so a failed full-suite test can become a regression case with a review date. It needs no LLM, external service or database.
 
@@ -13,6 +13,7 @@ nidarium-verify plan --working-tree
 nidarium-verify plan --staged
 nidarium-verify run --staged
 nidarium-verify pre-commit
+nidarium-verify hook status
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main
 nidarium-verify explain --file webapp/db.py

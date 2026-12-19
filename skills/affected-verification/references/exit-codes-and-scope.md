@@ -19,6 +19,7 @@ A zero exit from the test runner is not enough. Check the evidence status.
 - `--working-tree` covers staged, unstaged and untracked changes. It is not a delivery claim.
 - `--staged` reads the Git index against `HEAD` for `plan`, `syntax` and `run`. `plan --staged` reports staged changes. `syntax --staged` checks a safe snapshot of staged content. `run --staged` runs selected Node adapter tests against a snapshot of the full staged index and binds evidence to the staged snapshot digest. Unstaged edits cannot hide or cause failures, and the worktree is not modified. `static` rejects it, and `run --staged` rejects other adapters.
 - `pre-commit` is the direct staged check and runs the same staged Node check as `run --staged`. It rejects scope flags. A failed, incomplete or stale staged check prints the failed tests, the staged changes and the next step. A pre-commit check is developer feedback, not a merge gate.
+- `hook install|remove|status` manages an optional Git pre-commit hook that calls `pre-commit`. It respects `core.hooksPath` and refuses to replace or remove a hook it did not install. Bypass it with `git commit --no-verify`.
 - `--base REF` covers the merge base of `REF` and `HEAD` plus working-tree changes. Use it for the final task check.
 - `--incremental` covers changes since the last successful snapshot. Never report it as delivery validation.
 - `--mode full` is an explicit override. A configured full-suite trigger also selects everything.

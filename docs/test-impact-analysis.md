@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.51.0)
+# Test impact analysis and local verification (0.52.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -35,6 +35,7 @@ nidarium-verify plan --working-tree
 nidarium-verify plan --staged
 nidarium-verify run --staged
 nidarium-verify pre-commit
+nidarium-verify hook status
 nidarium-verify syntax --staged
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main
@@ -88,6 +89,13 @@ staged snapshot binding. Human output from a failed, incomplete or stale staged 
 lists the failed tests, the staged changes and the next step. Lists are bounded
 to ten entries. A local pre-commit check is developer feedback, not a merge
 gate.
+
+`hook install`, `hook remove` and `hook status` (`0.52.0`) manage an optional
+Git pre-commit hook in the resolved Git hooks folder, including `core.hooksPath`.
+The hook runs `nidarium-verify pre-commit` with the Node and CLI paths recorded
+at install time; rerun install if the CLI moves. Install and remove refuse to
+change a hook that nidarium-verify did not install. The hook is developer
+feedback, not a merge gate: `git commit --no-verify` bypasses it.
 
 `--incremental` needs `.nidarium-verify/snapshot.json`. The snapshot stores the
 commit, the tested content digest and the per-file hashes of the content that
@@ -315,6 +323,7 @@ nidarium-verify regression list
 | `plan` | Dry-run selection; no tests execute. `--staged` reads the Git index only |
 | `run` | Select, execute, write evidence and update the incremental snapshot on success. `--staged` runs Node tests against a staged snapshot |
 | `pre-commit` | Direct staged check: runs the same staged Node check as `run --staged`. Developer feedback, not a merge gate |
+| `hook install\|remove\|status` | Manage an optional Git pre-commit hook that calls `pre-commit`. Refuses to change a foreign hook. Developer feedback, not a merge gate |
 | `explain --file FILE` | Show classification, mappings, dependents and selection, including recorded regression cases |
 | `regression add\|list\|remove\|confirm` | Record, list, delete or review a full-suite failure that affected selection missed |
 | `coverage import\|list\|remove` | Record which source files a test executed (from LCOV) so a change to one of them selects that test |
@@ -604,6 +613,6 @@ makes it stale. `doctor` warns in the same way. See
   has not been measured on the pilots.
 - The `--staged` scope reports staged index changes for `plan`, checks staged
   syntax for `syntax` and runs staged Node tests for `run`; `pre-commit` runs
-  that staged check directly. Staged execution for other adapters, staged
-  configuration and graph selection, `static --staged` and the optional Git
-  pre-commit hook installer remain open.
+  that staged check directly and `hook` manages an optional Git pre-commit hook.
+  Staged execution for other adapters, staged configuration and graph selection
+  and `static --staged` remain open.

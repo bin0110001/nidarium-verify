@@ -29,10 +29,11 @@ import {planConfiguredStatic, runConfiguredStatic} from './static-checks.js';
 import {compareStaticBaseline, loadStaticBaseline} from './baseline.js';
 import {resolveScope} from './scopes.js';
 import {withStagedSnapshot} from './staged-snapshot.js';
+import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.51.0';
+export const VERSION = '0.52.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -42,6 +43,7 @@ Usage:
   nidarium-verify plan [scope] [options]
   nidarium-verify run [scope] [options]
   nidarium-verify pre-commit [options]
+  nidarium-verify hook install|remove|status [options]
   nidarium-verify explain --file FILE [options]
   nidarium-verify regression add|list|remove|confirm [options]
   nidarium-verify coverage import|list|remove [options]
@@ -100,6 +102,11 @@ Staged execution:
   pre-commit is the direct staged check: it runs the same staged Node check
   and is developer feedback, not a merge gate.
 
+Git pre-commit hook (optional developer feedback, not a merge gate):
+  hook install writes a pre-commit hook in the Git hooks folder that runs
+  nidarium-verify pre-commit. hook remove removes only a hook installed by
+  this tool. hook status reports the state. Bypass with: git commit --no-verify
+
 Static checks:
   static runs configured static_checks commands on matching changed files;
   findings use the configured check id as rule.
@@ -116,7 +123,7 @@ Exit codes:
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph', 'baseline']);
 const FLAG_OPTIONS = new Set(['working-tree', 'staged', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version', 'plan']);
-const COMMANDS = ['init', 'doctor', 'plan', 'run', 'pre-commit', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
+const COMMANDS = ['init', 'doctor', 'plan', 'run', 'pre-commit', 'hook', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -130,7 +137,7 @@ export function parseArgs(argv) {
   while (index < argv.length) {
     const token = argv[index++];
     if (!token.startsWith('--')) {
-      if ((command === 'regression' || command === 'coverage' || command === 'graphify') && !action) {
+      if ((command === 'regression' || command === 'coverage' || command === 'graphify' || command === 'hook') && !action) {
         action = token;
         continue;
       }
@@ -188,6 +195,9 @@ export function parseArgs(argv) {
   if (command === 'pre-commit' && (options.workingTree || options.staged || options.base || options.incremental)) {
     throw new UsageError('pre-commit always checks staged content; do not combine it with --working-tree, --staged, --base or --incremental');
   }
+  if (command === 'hook' && (options.workingTree || options.staged || options.base || options.incremental)) {
+    throw new UsageError('hook manages the Git hook only; do not combine it with --working-tree, --staged, --base or --incremental');
+  }
   if (options.staged && !['plan', 'syntax', 'run'].includes(command)) throw new UsageError('--staged is only supported for plan, syntax and run');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
@@ -196,7 +206,24 @@ export function parseArgs(argv) {
   if (command === 'regression' && action && !['add', 'list', 'remove', 'confirm'].includes(action)) {
     throw new UsageError('regression needs add, list, remove or confirm');
   }
+  if (command === 'hook' && !['install', 'remove', 'status'].includes(action)) {
+    throw new UsageError('hook needs install, remove or status');
+  }
   return {command, options, action};
+}
+
+function formatHook(result) {
+  const note = 'The hook is developer feedback, not a merge gate; bypass with: git commit --no-verify.\n';
+  if (result.action === 'installed') return `Installed pre-commit hook at ${result.path}.\n${note}`;
+  if (result.action === 'removed') {
+    return result.removed ? `Removed pre-commit hook at ${result.path}.\n` : 'No pre-commit hook is installed.\n';
+  }
+  const state = result.state === 'installed'
+    ? `installed at ${result.path}`
+    : result.state === 'foreign'
+      ? `another hook exists at ${result.path} (not installed by nidarium-verify)`
+      : `not installed (${result.path})`;
+  return `Pre-commit hook: ${state}.\n${note}`;
 }
 
 function formatRegression(result) {
@@ -602,6 +629,11 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
       });
       print(options.format === 'json' ? result.evidence : formatRun(result), options.format);
       return exitCodeForStatus(result.evidence.verification_status);
+    }
+    if (command === 'hook') {
+      const result = action === 'install' ? installHook(root) : action === 'remove' ? removeHook(root) : hookStatus(root);
+      print(options.format === 'json' ? result : formatHook(result), options.format);
+      return EXIT.OK;
     }
     if (command === 'regression') {
       const result = regressionCommand(root, options, action);

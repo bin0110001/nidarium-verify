@@ -306,6 +306,15 @@ export function contentDigest(root) {
   return {digest: `sha256:${sha256(lines.join('\n'))}`, head, files, file_hashes: fileHashes};
 }
 
+export function gitPath(root, name) {
+  return path.resolve(root, runGit(root, ['rev-parse', '--git-path', name]).trim());
+}
+
+export function gitConfig(root, key) {
+  const output = tryGit(root, ['config', '--get', key]);
+  return output === null ? null : output.trim();
+}
+
 export function gitVersion(root) {
   try {
     return runGit(root, ['--version']).trim();

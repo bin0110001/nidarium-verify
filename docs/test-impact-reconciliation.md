@@ -126,6 +126,24 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Optional Git pre-commit hook (0.52.0)
+
+- `hook install` writes a managed pre-commit hook in the resolved Git hooks
+  folder (`core.hooksPath` when set, otherwise the default hooks path). The hook
+  runs `nidarium-verify pre-commit` with the Node and CLI paths recorded at
+  install time. `hook remove` removes only a managed hook. `hook status` reports
+  `installed`, `absent` or `foreign`. Install and remove refuse to overwrite or
+  delete a foreign hook (exit 4).
+- The hook is developer feedback, not a merge gate. `git commit --no-verify`
+  bypasses it. Normal verification stays read-only for tracked files; the hook
+  writes only the usual local evidence and history.
+- This closes the optional hook installer for `REQ-VIMP-018`. Staged execution
+  for other adapters, staged configuration and graph selection and
+  `static --staged` remain open.
+- The focused tests in `test/impact/hook.test.js` check install, status, remove,
+  refusal of a foreign hook, `core.hooksPath`, hook execution through
+  `git commit` and bypass with `--no-verify`.
+
 ## Direct staged check and failure guidance (0.51.0)
 
 - `nidarium-verify pre-commit` runs the staged Node check directly, without a
