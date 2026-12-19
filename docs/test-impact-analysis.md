@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.33.0)
+# Test impact analysis and local verification (0.34.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -317,7 +317,8 @@ Every run also appends one line to `.nidarium-verify/history.jsonl`
 configuration digest, selected and total counts, selection time, and the
 evidence path and SHA-256 when evidence was written. The file is append-only
 and is written while the run lock is held, so parallel runs cannot interleave. `history` lists it and
-counts unreadable lines instead of failing. `doctor` reports the recorded run
+counts unreadable lines instead of failing. The text listing shows each run's
+selection time in milliseconds. `doctor` reports the recorded run
 count and warns when the file has unreadable lines. Nothing prunes it; the
 consumer decides retention. It is local state, not signed evidence.
 

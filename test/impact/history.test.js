@@ -75,6 +75,23 @@ test('plan, evidence and history record selection time', (t) => {
   assert.equal(listed.records[0].selection_ms, evidence.timing.selection_ms);
 });
 
+test('history text output lists selection time and marks old records without it', (t) => {
+  const repo = makeRepo(t, repoFiles());
+  const result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr);
+  const evidence = JSON.parse(result.stdout);
+  assert.match(repo.run(['history']).stdout, new RegExp(`${evidence.timing.selection_ms} ms`));
+
+  const file = path.join(repo.root, '.nidarium-verify', 'history.jsonl');
+  const legacy = JSON.parse(fs.readFileSync(file, 'utf8').trim());
+  delete legacy.selection_ms;
+  fs.appendFileSync(file, `${JSON.stringify(legacy)}\n`);
+  const human = repo.run(['history']);
+  assert.equal(human.status, 0, human.stderr);
+  assert.match(human.stdout, new RegExp(`${evidence.timing.selection_ms} ms`));
+  assert.match(human.stdout, /  -  [0-9a-f]{12}/);
+});
+
 test('history on a repository with no runs is empty', (t) => {
   const repo = makeRepo(t, {'nidarium-verify.json': `${JSON.stringify(config([]), null, 2)}\n`});
   const listed = JSON.parse(repo.run(['history', '--format', 'json']).stdout);

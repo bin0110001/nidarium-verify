@@ -126,6 +126,14 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## History selection time display (0.34.0)
+
+- `history` text output shows each run's selection time in milliseconds. A
+  record written before 0.32.0 has no `selection_ms` field and shows `-`.
+- JSON output is unchanged.
+- The focused test in `test/impact/history.test.js` checks the time and the old
+  record.
+
 ## Doctor history check (0.33.0)
 
 - `doctor` reads `.nidarium-verify/history.jsonl` when the file exists and
