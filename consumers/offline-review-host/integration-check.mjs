@@ -67,7 +67,7 @@ test('REQ-OFFLINE-REVIEW-001/002 REQ-AW-VERIFY REQ-AUTO-INDEPENDENCE-001 REQ-AW-
   const previous={};
   async function observe(role,binding){
     observations++;
-    if(pause) await pause();
+    if(pause) await pause(role,binding);
     if (behavior==='withdraw' && role==='integration') authorized=false;
     const runs=['scope','db'].map((suite,i)=>{
       const failed=behavior==='fail' && role==='integration' && i===1;
@@ -378,6 +378,26 @@ test('REQ-OFFLINE-REVIEW-001/002 REQ-AW-VERIFY REQ-AUTO-INDEPENDENCE-001 REQ-AW-
     assert.equal(await status(fresh),'advisory');
     assert.equal(await status(old),'hold');
   });
+  await t.test('barrier between admitted start and a pass holds before approval',async()=>{
+    const before=(await records()).length;
+    let attempt,barrierDigest;
+    pause=async(_role,binding)=>{
+      pause=null;
+      attempt=binding;
+      const barrier=await transaction(tx=>tx.append({type:'revocation',attempt,reason:'withdrawn'}));
+      barrierDigest=barrier.digest;
+    };
+    const result=await run();
+    assert.equal(result.status,'hold');
+    assert.ok(attempt && barrierDigest);
+    const after=await records();
+    assert.equal(after.length,before+4);
+    const events=after.map(row=>({...JSON.parse(row.original),digest:row.digest}));
+    const own=events.filter(event=>event.attempt===attempt);
+    assert.equal(own.some(event=>event.type==='pass'||event.type==='approval'),false);
+    assert.equal(own.at(-1).type,'failure');
+    assert.ok(own.some(event=>event.digest===barrierDigest&&event.type==='revocation'&&event.reason==='withdrawn'));
+  });
   await t.test('revocation during observation blocks Agents before invocation',async()=>{
     const before=invocations;
     pause=async()=>{pause=null;await owner.query('INSERT INTO retired VALUES (7)')};
@@ -395,6 +415,8 @@ test('REQ-OFFLINE-REVIEW-001/002 REQ-AW-VERIFY REQ-AUTO-INDEPENDENCE-001 REQ-AW-
       const attempt='binding-'+(++serial);
       const start=await appendOne({type:'revocation',attempt,reason:'admitted',at:clock,
         authority:{snapshot:{pins,principals}}});
+      if(tweak.between) await appendOne(typeof tweak.between==='function'
+        ? tweak.between({attempt,start}) : tweak.between);
       const a={type:'pass',attempt,phase:'candidate',pins,principal:principals.verifier,proof:{},after:start.digest};
       const b={type:'pass',attempt,phase:'integration',pins,principal:principals.verifier,proof:{},after:start.digest};
       tweak.a?.(a);
@@ -421,6 +443,8 @@ test('REQ-OFFLINE-REVIEW-001/002 REQ-AW-VERIFY REQ-AUTO-INDEPENDENCE-001 REQ-AW-
     await holdWith('wrong phase order',{a:event=>{event.phase='integration'}});
     await holdWith('stale start digest',{a:event=>{event.after=oldDigest},
       b:event=>{event.after=oldDigest},approval:event=>{event.after=oldDigest}});
+    await holdWith('barrier between admitted start and pass',{between:({attempt})=>
+      ({type:'revocation',attempt,reason:'withdrawn'})});
   });
   await t.test('external checkpoint detects database rollback',async()=>{
     await owner.query("DELETE FROM review_receipts WHERE seq > (SELECT seq FROM review_receipts WHERE original::jsonb->>'type'='approval' ORDER BY seq LIMIT 1)");
