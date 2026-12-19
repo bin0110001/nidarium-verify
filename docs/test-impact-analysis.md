@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.48.0)
+# Test impact analysis and local verification (0.49.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -33,6 +33,7 @@ run:
 ```sh
 nidarium-verify plan --working-tree
 nidarium-verify plan --staged
+nidarium-verify syntax --staged
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main
 nidarium-verify run --mode smoke
@@ -51,18 +52,23 @@ to select another repository root. The root must be the Git top level.
 | Scope | Changes included | Delivery claim |
 | --- | --- | --- |
 | `--working-tree` (default) | Staged, unstaged and untracked files against `HEAD` | No |
-| `--staged` | Staged changes in the Git index against `HEAD` (`plan` only) | No |
+| `--staged` | Staged changes in the Git index against `HEAD` (`plan` and `syntax`) | No |
 | `--base REF` | Merge base of `REF` and `HEAD`, plus the working tree | Yes; recorded as delivery |
 | `--incremental` | Changes since the last successful snapshot, plus new commits | No |
 
-`--staged` is a read-only reporting scope for `plan` (`0.48.0`). It reads the
-Git index and reports staged changes against `HEAD`, with line ranges from the
-staged diff. Unstaged changes, untracked files and worktree content do not
-change the list, and the command does not modify the worktree. Configuration,
-discovery and the dependency graph still come from the current worktree.
-`run`, `syntax` and `static` reject `--staged` until a safe snapshot of staged
-content exists, so this scope reports changes and does not validate staged
-content.
+`--staged` reads the Git index. For `plan` (`0.48.0`) it reports staged
+changes against `HEAD`, with line ranges from the staged diff. Unstaged
+changes, untracked files and worktree content do not change the list.
+Configuration, discovery and the dependency graph still come from the current
+worktree.
+
+`syntax --staged` (`0.49.0`) writes the changed staged files from the Git index
+into a disposable directory outside the repository and checks them there.
+Unstaged edits, untracked files and `.nidarium-verify/` state are absent from
+that snapshot, so unstaged changes cannot hide or cause a finding. Findings and checked paths
+use repository-relative paths, and the worktree is not modified. An index with
+unresolved conflicts is an error (exit 4). `run` and `static` reject `--staged`
+until staged test execution and evidence binding exist.
 
 `--incremental` needs `.nidarium-verify/snapshot.json`. The snapshot stores the
 commit, the tested content digest and the per-file hashes of the content that
@@ -294,7 +300,7 @@ nidarium-verify regression list
 | `coverage import\|list\|remove` | Record which source files a test executed (from LCOV) so a change to one of them selects that test |
 | `graphify import\|show\|remove` | Record Graphify edges that recommend extra tests; never replace a required check |
 | `history [--limit N]` | List the recorded runs, newest last |
-| `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed. `--plan` lists the work without running commands |
+| `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed. `--plan` lists the work without running commands. `--staged` checks a snapshot of the Git index |
 | `static [scope]` | Run configured `static_checks` commands on matching changed files. `--plan` lists the work without running commands |
 | `providers` | List the built-in provider declarations; runs no command |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
@@ -570,6 +576,6 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
 - Selection targets five seconds for typical pilot repositories. Plan output,
   evidence and history record `selection_ms` so a pilot can measure it. This
   has not been measured on the pilots.
-- The `--staged` scope reports staged index changes for `plan` only. Safe staged
-  snapshot validation, evidence bound to a staged snapshot and the optional
-  pre-commit hook remain open.
+- The `--staged` scope reports staged index changes for `plan` and checks
+  staged syntax for `syntax`. Staged test execution, evidence bound to a staged
+  snapshot and the optional pre-commit hook remain open.

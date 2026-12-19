@@ -96,7 +96,7 @@ export function planVerification({root, configPath = null, options = {}, env = p
 
 export function runVerification(args) {
   if (args.options?.staged) {
-    throw new ConfigError('Staged validation needs a safe snapshot that is not implemented; use plan --staged to report staged changes');
+    throw new ConfigError('Staged execution needs a safe snapshot that is not implemented; use plan --staged or syntax --staged');
   }
   const lock = acquireRunLock(args.root);
   try {

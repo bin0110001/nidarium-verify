@@ -28,10 +28,11 @@ import {planNodeSyntax, runNodeSyntax} from './node-syntax.js';
 import {planConfiguredStatic, runConfiguredStatic} from './static-checks.js';
 import {compareStaticBaseline, loadStaticBaseline} from './baseline.js';
 import {resolveScope} from './scopes.js';
+import {withStagedSnapshot} from './staged-snapshot.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.48.0';
+export const VERSION = '0.49.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -56,7 +57,7 @@ Comparison scope (choose one; default --working-tree):
   --working-tree           staged, unstaged and untracked changes against HEAD
   --base REF               delivery changes from merge-base(REF, HEAD) plus working tree
   --incremental            changes since the last successful verification snapshot
-  --staged                 staged changes in the Git index against HEAD (plan only)
+  --staged                 staged changes in the Git index against HEAD (plan and syntax)
 
 Selection and execution:
   --mode affected|smoke|full   selection mode (default from configuration)
@@ -177,7 +178,7 @@ export function parseArgs(argv) {
   }
   if (options.workingTree && (options.base || options.incremental || options.staged)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.staged && (options.base || options.incremental)) throw new UsageError('--staged cannot be combined with another scope');
-  if (options.staged && command !== 'plan') throw new UsageError('--staged is only supported for plan; staged validation needs a safe snapshot that is not implemented');
+  if (options.staged && !['plan', 'syntax'].includes(command)) throw new UsageError('--staged is only supported for plan and syntax; staged execution needs a safe snapshot that is not implemented');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
   if (options.baseline && !['syntax', 'static'].includes(command)) throw new UsageError('--baseline is only valid for syntax and static');
@@ -509,20 +510,27 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
     if (command === 'syntax') {
       assertRepositoryRoot(root);
       const scope = resolveScope({root, options});
-      if (options.plan) {
-        const result = planNodeSyntax({root, changes: scope.changes});
-        print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
-        return EXIT.OK;
+      const runSyntax = (checkRoot) => {
+        if (options.plan) {
+          const result = planNodeSyntax({root: checkRoot, changes: scope.changes});
+          print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
+          return EXIT.OK;
+        }
+        let result = runNodeSyntax({root: checkRoot, changes: scope.changes, timeoutSeconds: options.timeout ?? 30});
+        if (options.baseline) {
+          result = attachBaseline({root, result, baselineOption: options.baseline, changes: scope.changes});
+        }
+        print(options.format === 'json' ? result : formatStatic(result), options.format);
+        if (result.baseline && result.baseline.status !== 'compatible') return EXIT.INCOMPLETE;
+        if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
+        if (result.status === 'findings') return EXIT.TESTS_FAILED;
+        return EXIT.INCOMPLETE;
+      };
+      if (options.staged) {
+        const paths = scope.changes.filter((change) => change.status !== 'D').map((change) => change.path);
+        return withStagedSnapshot(root, (snapshot) => runSyntax(snapshot.root), {paths});
       }
-      let result = runNodeSyntax({root, changes: scope.changes, timeoutSeconds: options.timeout ?? 30});
-      if (options.baseline) {
-        result = attachBaseline({root, result, baselineOption: options.baseline, changes: scope.changes});
-      }
-      print(options.format === 'json' ? result : formatStatic(result), options.format);
-      if (result.baseline && result.baseline.status !== 'compatible') return EXIT.INCOMPLETE;
-      if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
-      if (result.status === 'findings') return EXIT.TESTS_FAILED;
-      return EXIT.INCOMPLETE;
+      return runSyntax(root);
     }
     if (command === 'static') {
       assertRepositoryRoot(root);

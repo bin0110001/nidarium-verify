@@ -175,6 +175,27 @@ function isStatePath(file) {
   return normalizeRelative(file).startsWith('.nidarium-verify/');
 }
 
+// Index entries at stage 0. A conflicted path fails explicitly.
+export function indexEntries(root) {
+  const entries = [];
+  for (const record of String(runGit(root, ['ls-files', '--stage', '-z'])).split('\0')) {
+    if (!record) continue;
+    const tab = record.indexOf('\t');
+    if (tab < 0) continue;
+    const [mode, sha, stage] = record.slice(0, tab).split(' ');
+    const file = normalizeRelative(record.slice(tab + 1));
+    if (Number(stage) !== 0) {
+      throw new GitError(`The Git index has unresolved conflicts for ${file}; resolve them before staged validation`);
+    }
+    if (!isStatePath(file)) entries.push({path: file, mode, sha});
+  }
+  return entries;
+}
+
+export function indexBlob(root, sha) {
+  return runGit(root, ['cat-file', 'blob', sha], {buffer: true});
+}
+
 function untracked(root) {
   return String(runGit(root, ['ls-files', '--others', '--exclude-standard', '-z']))
     .split('\0')

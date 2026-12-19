@@ -126,6 +126,26 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged syntax snapshot (0.49.0)
+
+- `syntax --staged` writes the changed staged files from the Git index into a
+  disposable directory outside the repository, checks them there with
+  `node --check` and removes the directory. The snapshot holds stage 0 blobs
+  only, so unstaged edits, untracked files and `.nidarium-verify/` state do not
+  affect the result. Findings and checked paths stay repository-relative.
+- An unresolved merge conflict in the index fails with an explicit message
+  (exit 4). Symlinks and submodules are not written to the snapshot.
+- `syntax --staged --plan` lists the staged JavaScript files without running
+  commands. `run` and `static` still reject `--staged`, and the engine rejects
+  staged execution before taking the run lock.
+- This is a partial step for `REQ-VIMP-018`. Staged test execution, evidence
+  bound to the staged snapshot, actionable hook failures and the optional
+  pre-commit hook remain open.
+- The focused tests in `test/impact/staged-snapshot.test.js`,
+  `test/impact/syntax.test.js` and `test/impact/cli.test.js` check snapshot
+  isolation, the stable snapshot digest, conflict rejection, staged-only syntax
+  findings, an unchanged worktree and command restriction.
+
 ## Staged index scope (0.48.0)
 
 - `plan --staged` reads the Git index and reports staged changes against `HEAD`,
