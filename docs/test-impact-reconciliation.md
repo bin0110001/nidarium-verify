@@ -126,6 +126,14 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## History mode display (0.36.0)
+
+- `history` text output shows each run's selection mode (`affected`, `smoke` or
+  `full`). A record without `mode` shows `-`.
+- JSON output is unchanged.
+- The focused test in `test/impact/history.test.js` checks the affected and full
+  rows and the old record.
+
 ## Doctor local state checks (0.35.0)
 
 - `doctor` checks `.nidarium-verify/coverage-map.json`,

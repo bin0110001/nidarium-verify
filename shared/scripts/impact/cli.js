@@ -26,7 +26,7 @@ import {readHistory} from './history.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.35.0';
+export const VERSION = '0.36.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -337,7 +337,7 @@ function formatHistory(result) {
   if (result.records.length === 0) return `No runs recorded in ${result.path}.\n`;
   const lines = result.records.map((record) => {
     const timing = record.selection_ms === undefined ? '-' : `${record.selection_ms} ms`;
-    return `${record.recorded_at}  ${record.status}  ${record.scope.kind}${record.scope.delivery ? ' (delivery)' : ''}  ${record.selected_count}/${record.total_count} tests  ${timing}  ${String(record.head ?? '').slice(0, 12)}`;
+    return `${record.recorded_at}  ${record.status}  ${record.mode ?? '-'}  ${record.scope.kind}${record.scope.delivery ? ' (delivery)' : ''}  ${record.selected_count}/${record.total_count} tests  ${timing}  ${String(record.head ?? '').slice(0, 12)}`;
   });
   const footer = result.skipped > 0 ? `\n${result.skipped} unreadable line(s) skipped` : '';
   return `${lines.join('\n')}${footer}\n`;

@@ -92,6 +92,25 @@ test('history text output lists selection time and marks old records without it'
   assert.match(human.stdout, /  -  [0-9a-f]{12}/);
 });
 
+test('history text output shows the run mode and marks old records without it', (t) => {
+  const repo = makeRepo(t, repoFiles());
+  repo.write({'src/util.js': 'export const value = 2; // changed\n'});
+  assert.equal(repo.run(['run', '--format', 'json']).status, 0);
+  assert.equal(repo.run(['run', '--mode', 'full', '--format', 'json']).status, 0);
+  let human = repo.run(['history']);
+  assert.equal(human.status, 0, human.stderr);
+  assert.match(human.stdout, /passed  affected  working-tree/);
+  assert.match(human.stdout, /passed  full  working-tree/);
+
+  const file = path.join(repo.root, '.nidarium-verify', 'history.jsonl');
+  const legacy = JSON.parse(fs.readFileSync(file, 'utf8').trim().split('\n')[0]);
+  delete legacy.mode;
+  fs.appendFileSync(file, `${JSON.stringify(legacy)}\n`);
+  human = repo.run(['history']);
+  assert.equal(human.status, 0, human.stderr);
+  assert.match(human.stdout, /passed  -  working-tree/);
+});
+
 test('history on a repository with no runs is empty', (t) => {
   const repo = makeRepo(t, {'nidarium-verify.json': `${JSON.stringify(config([]), null, 2)}\n`});
   const listed = JSON.parse(repo.run(['history', '--format', 'json']).stdout);
