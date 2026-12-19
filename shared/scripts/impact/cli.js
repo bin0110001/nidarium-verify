@@ -24,13 +24,13 @@ import {loadCoverageMap, parseLcov, recordCoverage, removeCoverage, coverageMapP
 import {importGraphify, loadGraphifyEdges, removeGraphify} from './graphify.js';
 import {readHistory} from './history.js';
 import {PROVIDER_SCHEMA, listProviders} from './providers.js';
-import {runNodeSyntax} from './node-syntax.js';
-import {runConfiguredStatic} from './static-checks.js';
+import {planNodeSyntax, runNodeSyntax} from './node-syntax.js';
+import {planConfiguredStatic, runConfiguredStatic} from './static-checks.js';
 import {resolveScope} from './scopes.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.43.0';
+export const VERSION = '0.44.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -62,6 +62,7 @@ Selection and execution:
   --report FILE                evidence output path
   --no-report                  do not write evidence
   --format human|json          output format
+  --plan                       list static files or checks without running commands (syntax, static)
 
 Setup:
   --force                      replace an existing configuration (init only)
@@ -101,7 +102,7 @@ Exit codes:
 `;
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph']);
-const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version']);
+const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version', 'plan']);
 const COMMANDS = ['init', 'doctor', 'plan', 'run', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
@@ -171,6 +172,7 @@ export function parseArgs(argv) {
   }
   if (options.workingTree && (options.base || options.incremental)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
+  if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
   if (command === 'regression' && action && !['add', 'list', 'remove', 'confirm'].includes(action)) {
     throw new UsageError('regression needs add, list, remove or confirm');
   }
@@ -370,6 +372,29 @@ function formatStatic(result) {
   return `${lines.join('\n')}\n`;
 }
 
+function formatStaticPlan(result) {
+  const lines = [
+    `nidarium-verify ${result.command} plan (${result.provider.id})`,
+    `Status: ${result.status}${result.reason ? ` — ${result.reason}` : ''}`
+  ];
+  if (result.command === 'syntax') {
+    if (result.files.length > 0) lines.push(`Files: ${result.files.join(', ')}`);
+    if (result.missing.length > 0) lines.push(`Missing: ${result.missing.join(', ')}`);
+  } else if (result.checks.length > 0) {
+    lines.push('Checks:');
+    for (const check of result.checks) {
+      const targets = [...check.files, ...check.missing.map((file) => `${file} (missing)`)];
+      lines.push(`  ${check.id} (${check.category}): ${targets.join(', ') || 'none'}`);
+    }
+  }
+  if (result.unsupported.length > 0) lines.push(`Unsupported: ${result.unsupported.join(', ')}`);
+  if (result.scope_expansions?.length > 0) {
+    lines.push('Scope expansions:');
+    for (const entry of result.scope_expansions) lines.push(`  ${entry.check}: ${entry.reason}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 function formatProviders(result) {
   const lines = [`nidarium-verify providers (${result.providers.length})`];
   for (const provider of result.providers) {
@@ -445,6 +470,11 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
     if (command === 'syntax') {
       assertRepositoryRoot(root);
       const scope = resolveScope({root, options});
+      if (options.plan) {
+        const result = planNodeSyntax({root, changes: scope.changes});
+        print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
+        return EXIT.OK;
+      }
       const result = runNodeSyntax({root, changes: scope.changes, timeoutSeconds: options.timeout ?? 30});
       print(options.format === 'json' ? result : formatStatic(result), options.format);
       if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
@@ -456,6 +486,11 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
       const config = loadConfig(root, options.config);
       if (config.static_checks.length === 0) throw new ConfigError('No static_checks are configured');
       const scope = resolveScope({root, options});
+      if (options.plan) {
+        const result = planConfiguredStatic({root, changes: scope.changes, checks: config.static_checks});
+        print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
+        return EXIT.OK;
+      }
       const result = runConfiguredStatic({
         root,
         changes: scope.changes,

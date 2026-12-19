@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.43.0)
+# Test impact analysis and local verification (0.44.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -283,8 +283,8 @@ nidarium-verify regression list
 | `coverage import\|list\|remove` | Record which source files a test executed (from LCOV) so a change to one of them selects that test |
 | `graphify import\|show\|remove` | Record Graphify edges that recommend extra tests; never replace a required check |
 | `history [--limit N]` | List the recorded runs, newest last |
-| `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed |
-| `static [scope]` | Run configured `static_checks` commands on matching changed files |
+| `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed. `--plan` lists the work without running commands |
+| `static [scope]` | Run configured `static_checks` commands on matching changed files. `--plan` lists the work without running commands |
 | `providers` | List the built-in provider declarations; runs no command |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
 
@@ -422,6 +422,24 @@ outcome).
 This provider runs only commands written in the configuration. It does not
 bundle a formatter, linter or type checker. Formatting, lint, type checking,
 complexity and profile integration remain unverified for `REQ-VIMP-015`.
+
+## Static check plans (0.44.0)
+
+`syntax --plan` and `static --plan` list what the command would check without
+running `node --check` or configured commands. `--plan` is valid only for
+`syntax` and `static`; another command returns a usage error (exit 4).
+
+`syntax --plan` returns schema `nidarium-verify-static-plan/v1` with `status`
+(`planned`, `unsupported` or `no-files`), `files`, `missing` and `unsupported`.
+
+`static --plan` needs a valid configuration. It returns the same schema with
+`status`, `checks` (each has `id`, `category`, `command`, `files` and `missing`),
+`unsupported` and `scope_expansions`. It records the same scope expansion as a
+run when a command has no `{files}` token.
+
+A plan runs no command, writes no evidence and exits 0 unless the configuration
+or usage is invalid. A plan is not verification. Missing files stay in
+`missing`; a later run reports them as incomplete.
 
 ## Evidence and local state
 

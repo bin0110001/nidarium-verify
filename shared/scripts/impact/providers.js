@@ -1,5 +1,6 @@
 export const PROVIDER_SCHEMA = 'nidarium-verify-providers/v1';
 export const STATIC_SCHEMA = 'nidarium-verify-static/v1';
+export const STATIC_PLAN_SCHEMA = 'nidarium-verify-static-plan/v1';
 
 const JS_FILES = ['*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.tsx', '*.mts', '*.cts'];
 const TIMEOUT = {

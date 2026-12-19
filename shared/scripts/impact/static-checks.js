@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {matchesAny} from './glob.js';
-import {CONFIGURED_STATIC_PROVIDER, STATIC_SCHEMA} from './providers.js';
+import {CONFIGURED_STATIC_PROVIDER, STATIC_PLAN_SCHEMA, STATIC_SCHEMA} from './providers.js';
 import {isSafeRelative, normalizeRelative} from './util.js';
 
 const LOCATION_LINE = /^((?:[A-Za-z]:)?[^:\n]+):(\d+)(?::(\d+))?:\s+(.+)$/;
@@ -52,29 +52,79 @@ function compareIncomplete(left, right) {
     left.detail.localeCompare(right.detail, 'en');
 }
 
-export function runConfiguredStatic({root, changes, checks, timeoutSeconds = 30, spawn = spawnSync}) {
-  const live = changes.filter((change) => change.status !== 'D').sort((left, right) => left.path.localeCompare(right.path, 'en'));
-  const checked = new Set();
-  const findings = [];
-  const incomplete = [];
-  const scopeExpansions = [];
-  let missingTool = null;
-  let matchedAny = false;
+function liveChanges(changes) {
+  return changes.filter((change) => change.status !== 'D').sort((left, right) => left.path.localeCompare(right.path, 'en'));
+}
 
+function selectChecks({root, changes, checks}) {
+  const live = liveChanges(changes);
+  const planned = [];
+  const scopeExpansions = [];
+  let matchedAny = false;
   for (const check of checks) {
     const matched = live.filter((change) => matchesAny(change.path, check.files)).map((change) => change.path);
     if (matched.length === 0) continue;
     matchedAny = true;
-    const existing = [];
+    const files = [];
+    const missing = [];
     for (const file of matched) {
-      if (fs.existsSync(path.join(root, file))) existing.push(file);
-      else incomplete.push({path: file, check: check.id, outcome: 'incomplete', detail: 'file is missing'});
+      if (fs.existsSync(path.join(root, file))) files.push(file);
+      else missing.push(file);
+    }
+    if (files.length > 0 && !check.command.slice(1).includes('{files}')) {
+      scopeExpansions.push({check: check.id, reason: 'command has no {files} token; runs on the whole project'});
+    }
+    planned.push({check, files, missing});
+  }
+  const unsupported = live.length > 0 && !matchedAny ? live.map((change) => change.path) : [];
+  scopeExpansions.sort((left, right) => left.check.localeCompare(right.check, 'en'));
+  return {planned, unsupported, scopeExpansions};
+}
+
+export function planConfiguredStatic({root, changes, checks}) {
+  const selection = selectChecks({root, changes, checks});
+  const {unsupported, scopeExpansions} = selection;
+  const planned = selection.planned.map(({check, files, missing}) => ({
+    id: check.id,
+    category: check.category,
+    command: [...check.command],
+    files,
+    missing
+  }));
+  const status = unsupported.length > 0 ? 'unsupported' : planned.length === 0 ? 'no-files' : 'planned';
+  const reason = status === 'unsupported'
+    ? `no configured static check matches ${unsupported.length} changed file(s)`
+    : status === 'no-files' ? 'no changed files' : `${planned.length} configured check(s) planned`;
+  return {
+    schema: STATIC_PLAN_SCHEMA,
+    command: 'static',
+    mode: 'plan',
+    provider: {
+      id: CONFIGURED_STATIC_PROVIDER.id,
+      version: CONFIGURED_STATIC_PROVIDER.version,
+      category: CONFIGURED_STATIC_PROVIDER.category
+    },
+    status,
+    reason,
+    checks: planned,
+    unsupported,
+    scope_expansions: scopeExpansions
+  };
+}
+
+export function runConfiguredStatic({root, changes, checks, timeoutSeconds = 30, spawn = spawnSync}) {
+  const {planned, unsupported, scopeExpansions} = selectChecks({root, changes, checks});
+  const checked = new Set();
+  const findings = [];
+  const incomplete = [];
+  let missingTool = null;
+
+  for (const {check, files: existing, missing} of planned) {
+    for (const file of missing) {
+      incomplete.push({path: file, check: check.id, outcome: 'incomplete', detail: 'file is missing'});
     }
     if (existing.length === 0) continue;
     const command = check.command[0];
-    if (!check.command.slice(1).includes('{files}')) {
-      scopeExpansions.push({check: check.id, reason: 'command has no {files} token; runs on the whole project'});
-    }
     const args = check.command.slice(1).flatMap((token) => token === '{files}' ? existing : [token]);
     const result = spawn(command, args, {
       cwd: root,
@@ -117,10 +167,8 @@ export function runConfiguredStatic({root, changes, checks, timeoutSeconds = 30,
     }
   }
 
-  const unsupported = live.length > 0 && !matchedAny ? live.map((change) => change.path) : [];
   findings.sort(compareFindings);
   incomplete.sort(compareIncomplete);
-  scopeExpansions.sort((left, right) => left.check.localeCompare(right.check, 'en'));
   const checkedList = [...checked].sort((left, right) => left.localeCompare(right, 'en'));
   let status;
   let reason = null;

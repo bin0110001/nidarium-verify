@@ -14,7 +14,8 @@ gives its identifier, version, category, languages, files, tool commands, tool
 modules, file prerequisites, configuration schema (`required` and optional
 adapter keys), minimum safe scope, incremental capability, fallback, timeout,
 result parser and baseline support. The command reads built-in data only: it
-needs no repository or configuration and runs no command.
+needs no repository or configuration and runs no command. `syntax --plan` and
+`static --plan` list the work for those providers without running commands.
 
 `tool_commands` lists the executable commands. `tool_modules` lists modules
 that a command must load; the Python adapter runs `python -m pytest`.

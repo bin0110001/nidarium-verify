@@ -126,6 +126,23 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Static check plans (0.44.0)
+
+- `syntax --plan` and `static --plan` list the work without running
+  `node --check` or configured commands. `--plan` is valid only for `syntax`
+  and `static` and exits 4 for other commands.
+- Both return schema `nidarium-verify-static-plan/v1`. `syntax --plan` reports
+  `status`, `files`, `missing` and `unsupported`. `static --plan` reports
+  `status`, `checks` with matched `files` and `missing`, `unsupported` and
+  `scope_expansions`.
+- A plan runs no command, writes no evidence and exits 0 unless configuration
+  or usage is invalid. Missing files are listed, and a later run reports them
+  as incomplete.
+- This is a partial step for `REQ-VIMP-014` and `REQ-VIMP-015`. Provider-backed
+  test planning and the remaining static providers remain open.
+- The focused test in `test/impact/static-plan.test.js` checks both commands,
+  missing files, unsupported scope and that no configured command runs.
+
 ## Configured static checks (0.43.0)
 
 - `nidarium-verify static [scope]` runs commands from the new optional

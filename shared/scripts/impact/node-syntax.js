@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {NODE_SYNTAX_PROVIDER, STATIC_SCHEMA} from './providers.js';
+import {NODE_SYNTAX_PROVIDER, STATIC_PLAN_SCHEMA, STATIC_SCHEMA} from './providers.js';
 
 export {STATIC_SCHEMA};
 
@@ -35,6 +35,41 @@ function compareFindings(left, right) {
 
 function compareIncomplete(left, right) {
   return left.path.localeCompare(right.path, 'en') || left.outcome.localeCompare(right.outcome, 'en');
+}
+
+export function planNodeSyntax({root, changes}) {
+  const live = changes.filter((change) => change.status !== 'D').sort((left, right) => left.path.localeCompare(right.path, 'en'));
+  const supported = [];
+  const unsupported = [];
+  for (const change of live) {
+    if (SUPPORTED.test(change.path)) supported.push(change.path);
+    else if (UNSUPPORTED.test(change.path)) unsupported.push(change.path);
+  }
+  const files = [];
+  const missing = [];
+  for (const file of supported) {
+    if (fs.existsSync(path.join(root, file))) files.push(file);
+    else missing.push(file);
+  }
+  const status = supported.length === 0 ? (unsupported.length > 0 ? 'unsupported' : 'no-files') : 'planned';
+  const reason = status === 'unsupported'
+    ? `${unsupported.length} changed JavaScript-family file(s) are not supported by node --check`
+    : status === 'no-files' ? 'no changed JavaScript files' : null;
+  return {
+    schema: STATIC_PLAN_SCHEMA,
+    command: 'syntax',
+    mode: 'plan',
+    provider: {
+      id: NODE_SYNTAX_PROVIDER.id,
+      version: NODE_SYNTAX_PROVIDER.version,
+      category: NODE_SYNTAX_PROVIDER.category
+    },
+    status,
+    reason,
+    files,
+    missing,
+    unsupported
+  };
 }
 
 export function runNodeSyntax({root, changes, command = process.execPath, timeoutSeconds = 30, spawn = spawnSync}) {
