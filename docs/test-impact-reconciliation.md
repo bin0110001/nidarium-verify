@@ -126,6 +126,16 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Python and mixed-language example (0.37.0)
+
+- `examples/python-mixed/` is a small mixed repository with a Python pytest
+  backend, a Node frontend, and an explicit template mapping.
+- The focused test in `test/impact/examples.test.js` copies the example into a
+  disposable Git repository and checks template, static source and Python model
+  changes.
+- This completes the example part of the backlog item; a clean packed install
+  outside Nidarium remains open.
+
 ## History mode display (0.36.0)
 
 - `history` text output shows each run's selection mode (`affected`, `smoke` or

@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.36.0)
+# Test impact analysis and local verification (0.37.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -10,6 +10,7 @@ an acceptance claim.
 - [Evidence](test-impact-evidence.md)
 - [GitHub Actions migration](test-impact-ci-migration.md)
 - [Portable agent skill](../skills/affected-verification/SKILL.md)
+- [Python and mixed-language example](../examples/python-mixed/README.md)
 - [Proposed requirements](../requirements/test-impact.sdoc)
 - [Requirement status](requirements-status.md)
 

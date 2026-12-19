@@ -26,7 +26,7 @@ import {readHistory} from './history.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.36.0';
+export const VERSION = '0.37.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
