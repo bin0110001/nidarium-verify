@@ -104,7 +104,7 @@ export function runVerification(args) {
   }
 }
 
-function executeRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false}) {
+function executeRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false, command = 'run'}) {
   const plan = planVerification({root, configPath, options, env});
   const digestBefore = contentDigest(root);
   if (plan.workspace.content_digest !== digestBefore.digest) {
@@ -115,7 +115,7 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
   const digestAfter = contentDigest(root);
   const evidence = buildEvidence({
     root,
-    command: 'run',
+    command,
     scope: plan.scope,
     changes: plan.changes,
     selection: plan.selection,
@@ -148,7 +148,7 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
 // Run selected Node tests against a disposable copy of the staged index, not the
 // worktree. Evidence records the tested snapshot digest and becomes stale when
 // the index changes during execution. Incremental snapshots are not updated.
-function executeStagedRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false}) {
+function executeStagedRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false, command = 'run'}) {
   const config = loadConfig(root, configPath);
   assertRepositoryRoot(root);
   const plan = planVerification({root, configPath, options: {...options, staged: true}, env});
@@ -171,7 +171,7 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
     const digestAfter = stagedDigest(root);
     const evidence = buildEvidence({
       root,
-      command: 'run',
+      command,
       scope: plan.scope,
       changes: plan.changes,
       selection: plan.selection,

@@ -28,7 +28,8 @@ For `run --staged`, the content digest before and after execution is the staged
 index digest. The `snapshot.digest` value must match it. The status is
 `stale-workspace` when the index changes during execution. `verify-evidence`
 and `doctor` compare staged evidence with the current staged index, so later
-unstaged edits do not make it stale, but a staged change does.
+unstaged edits do not make it stale, but a staged change does. `pre-commit` writes the
+same staged evidence with `command: "pre-commit"`.
 
 ## Verifying evidence
 

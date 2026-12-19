@@ -32,7 +32,7 @@ import {withStagedSnapshot} from './staged-snapshot.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.50.0';
+export const VERSION = '0.51.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -41,6 +41,7 @@ Usage:
   nidarium-verify doctor [options]
   nidarium-verify plan [scope] [options]
   nidarium-verify run [scope] [options]
+  nidarium-verify pre-commit [options]
   nidarium-verify explain --file FILE [options]
   nidarium-verify regression add|list|remove|confirm [options]
   nidarium-verify coverage import|list|remove [options]
@@ -96,13 +97,15 @@ Static syntax:
 Staged execution:
   run --staged executes selected Node adapter tests against a disposable copy
   of the staged index; other adapters are rejected until supported.
+  pre-commit is the direct staged check: it runs the same staged Node check
+  and is developer feedback, not a merge gate.
 
 Static checks:
   static runs configured static_checks commands on matching changed files;
   findings use the configured check id as rule.
 
 Evidence:
-  --require-delivery           reject incremental or working-tree evidence
+  --require-delivery           reject non-delivery evidence (working-tree, staged or incremental)
 
 Exit codes:
   0 success or no tests required   1 internal error
@@ -113,7 +116,7 @@ Exit codes:
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph', 'baseline']);
 const FLAG_OPTIONS = new Set(['working-tree', 'staged', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version', 'plan']);
-const COMMANDS = ['init', 'doctor', 'plan', 'run', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
+const COMMANDS = ['init', 'doctor', 'plan', 'run', 'pre-commit', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -182,6 +185,9 @@ export function parseArgs(argv) {
   }
   if (options.workingTree && (options.base || options.incremental || options.staged)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.staged && (options.base || options.incremental)) throw new UsageError('--staged cannot be combined with another scope');
+  if (command === 'pre-commit' && (options.workingTree || options.staged || options.base || options.incremental)) {
+    throw new UsageError('pre-commit always checks staged content; do not combine it with --working-tree, --staged, --base or --incremental');
+  }
   if (options.staged && !['plan', 'syntax', 'run'].includes(command)) throw new UsageError('--staged is only supported for plan, syntax and run');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
@@ -583,15 +589,16 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
       print(options.format === 'json' ? plan : formatPlan(plan), options.format);
       return EXIT.OK;
     }
-    if (command === 'run') {
+    if (command === 'run' || command === 'pre-commit') {
       if (options.report && options.noReport) throw new UsageError('--report and --no-report cannot be combined');
       const result = runVerification({
         root,
         configPath: options.config,
-        options,
+        options: command === 'pre-commit' ? {...options, staged: true} : options,
         env,
         report: options.report ?? null,
-        noReport: Boolean(options.noReport)
+        noReport: Boolean(options.noReport),
+        command
       });
       print(options.format === 'json' ? result.evidence : formatRun(result), options.format);
       return exitCodeForStatus(result.evidence.verification_status);

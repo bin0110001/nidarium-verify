@@ -89,6 +89,16 @@ test('run --staged fails staged tests even when the worktree fixes them', (t) =>
   assert.deepEqual(evidence.execution.components[0].failed_tests, ['tests/util.test.js :: util']);
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/util.js'), 'utf8'), before);
   assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify', 'snapshot.json')));
+
+  const human = repo.run(['run', '--staged']);
+  assert.equal(human.status, 3, human.stderr || human.stdout);
+  assert.match(human.stdout, /Failed tests:\n  tests\/util\.test\.js :: util/);
+  assert.match(human.stdout, /Staged changes: M tests\/util\.test\.js/);
+  assert.match(human.stdout, /Next step: fix the failure, stage the fix, then run nidarium-verify pre-commit again\./);
+
+  const direct = repo.run(['pre-commit']);
+  assert.equal(direct.status, 3, direct.stderr || direct.stdout);
+  assert.match(direct.stdout, /Failed tests:\n  tests\/util\.test\.js :: util/);
 });
 
 test('run --staged rejects adapters other than Node', (t) => {
@@ -146,4 +156,31 @@ test('run --staged with no selected tests writes snapshot-bound no-tests-require
   assert.match(evidence.snapshot.digest, /^sha256:/);
   assert.equal(evidence.snapshot.files, 0);
   assert.deepEqual(evidence.execution.components, []);
+});
+
+test('pre-commit runs the staged check directly and rejects scope flags', (t) => {
+  const repo = stagedRepo(t);
+  repo.write({
+    'src/util.js': 'export const value = 2;\n',
+    'tests/util.test.js': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {value} from '../src/util.js';\ntest('util', () => assert.equal(value, 2));\n"
+  });
+  repo.git('add', 'src/util.js', 'tests/util.test.js');
+  repo.write({'src/util.js': 'export const value = 3;\n'});
+  const before = fs.readFileSync(path.join(repo.root, 'src/util.js'), 'utf8');
+
+  const run = repo.run(['pre-commit', '--format', 'json']);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const evidence = JSON.parse(run.stdout);
+  assert.equal(evidence.command, 'pre-commit');
+  assert.equal(evidence.verification_status, 'passed');
+  assert.equal(evidence.scope.kind, 'staged');
+  assert.equal(evidence.snapshot.kind, 'staged-index');
+  assert.equal(fs.readFileSync(path.join(repo.root, 'src/util.js'), 'utf8'), before);
+  assert.ok(fs.existsSync(path.join(repo.root, '.nidarium-verify', 'evidence.json')));
+
+  for (const scope of [['--staged'], ['--working-tree'], ['--base', 'main'], ['--incremental']]) {
+    const rejected = repo.run(['pre-commit', ...scope]);
+    assert.equal(rejected.status, 4, rejected.stderr || rejected.stdout);
+    assert.match(rejected.stderr, /pre-commit always checks staged content/);
+  }
 });

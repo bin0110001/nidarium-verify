@@ -126,6 +126,22 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Direct staged check and failure guidance (0.51.0)
+
+- `nidarium-verify pre-commit` runs the staged Node check directly, without a
+  Git hook. Evidence records `command: "pre-commit"` with the same staged
+  snapshot binding and exit codes as `run --staged`. It rejects
+  `--working-tree`, `--staged`, `--base` and `--incremental`. A local
+  pre-commit check is developer feedback, not a merge gate.
+- Human output from a failed, incomplete or stale staged check lists the failed
+  tests (or component), the staged changes and the next step to fix and rerun.
+  Lists are bounded to ten entries.
+- This is a partial step for `REQ-VIMP-018`. Staged execution for other
+  adapters, staged configuration and graph selection, `static --staged` and the
+  optional Git pre-commit hook installer remain open.
+- The focused tests in `test/impact/staged-run.test.js` check the direct
+  command, scope rejection, snapshot-bound evidence and the failure guidance.
+
 ## Staged Node test execution (0.50.0)
 
 - `run --staged` selects from staged changes as `plan --staged` does, then

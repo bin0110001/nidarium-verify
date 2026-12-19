@@ -4,7 +4,7 @@ description: Selects and runs only the tests affected by a code change with Nida
 license: Apache-2.0
 compatibility: Requires Node.js 22+ and Git on PATH, and a Git working tree with a version 1 nidarium-verify configuration. Needs a local shell (Claude Code or similar); no network or LLM.
 metadata:
-  version: 0.50.0
+  version: 0.51.0
 ---
 
 # Affected verification
@@ -26,7 +26,7 @@ After making the change, run `verify plan --working-tree`. Read the selected tes
 ### Step 3: Run
 Run `verify run --working-tree`. On failure, repair the code and repeat `plan` and `run`. Never delete or skip a selected test, weaken a glob, change the selection configuration, or edit evidence to obtain a pass.
 
-To check only staged content before a commit, use `verify run --staged` for Node adapter components. It runs selected tests against a snapshot of the Git index, so unstaged edits cannot hide a failure. Evidence from a staged run is checked against the current staged index, not the worktree.
+To check only staged content before a commit, use `verify pre-commit` (or `verify run --staged`) for Node adapter components. It runs selected tests against a snapshot of the Git index, so unstaged edits cannot hide a failure, and prints the failed tests and next step. Evidence from a staged run is checked against the current staged index, not the worktree. A local pre-commit check is developer feedback, not a merge gate.
 
 ### Step 4: Delivery check
 Before completion run `verify run --base origin/main` (or the repository's target branch). Use `--mode full` only when policy requires it or selection cannot be determined reliably.

@@ -1,4 +1,4 @@
-export function formatPlan(plan) {
+export function formatPlan(plan, {executed = false} = {}) {
   const lines = [`nidarium-verify plan (${plan.mode})`];
   const scope = plan.scope;
   const scopeParts = [scope.kind];
@@ -39,12 +39,47 @@ export function formatPlan(plan) {
   if (plan.selection.triggers?.length > 0) {
     lines.push(`Full-suite triggers: ${plan.selection.triggers.map((entry) => `${entry.path} (${entry.pattern})`).join('; ')}`);
   }
-  lines.push(plan.selection.selected_count === 0 ? 'Result: no tests required by this selection.' : 'Result: planned only; no tests were executed.');
+  lines.push(plan.selection.selected_count === 0
+    ? 'Result: no tests required by this selection.'
+    : executed ? `Result: ${plan.selection.selected_count} test(s) selected for execution.` : 'Result: planned only; no tests were executed.');
   return `${lines.join('\n')}\n`;
 }
 
+const MAX_LISTED = 10;
+
+// A failed staged run points at the failed tests, the staged changes and the
+// next action so the developer can fix the staged content and rerun.
+function stagedFailureGuidance(evidence) {
+  const lines = [];
+  const failed = evidence.execution.components.flatMap((component) => component.failed_tests ?? []);
+  if (failed.length > 0) {
+    lines.push('Failed tests:');
+    for (const name of failed.slice(0, MAX_LISTED)) lines.push(`  ${name}`);
+    if (failed.length > MAX_LISTED) lines.push(`  ... ${failed.length - MAX_LISTED} more`);
+  } else if (evidence.verification_status === 'failed') {
+    const components = evidence.execution.components
+      .filter((component) => component.status === 'failed')
+      .map((component) => component.component);
+    lines.push(`Failed components: ${components.join(', ')}`);
+  }
+  const changes = evidence.changes ?? [];
+  if (changes.length > 0) {
+    const shown = changes.slice(0, MAX_LISTED).map((change) => `${change.status} ${change.path}${change.old_path ? ` (from ${change.old_path})` : ''}`);
+    lines.push(`Staged changes: ${shown.join(', ')}${changes.length > shown.length ? `, ... ${changes.length - shown.length} more` : ''}`);
+  }
+  if (evidence.verification_status === 'stale-workspace') {
+    lines.push('Next step: the staged index changed during the run. Run nidarium-verify pre-commit again when staging is complete.');
+  } else if (evidence.verification_status === 'failed') {
+    lines.push('Next step: fix the failure, stage the fix, then run nidarium-verify pre-commit again.');
+  } else {
+    const reasons = evidence.execution.components.map((component) => component.reason).filter(Boolean);
+    lines.push(`Next step: resolve the reported problem${reasons.length > 0 ? ` (${reasons.join('; ')})` : ''}, then run nidarium-verify pre-commit again.`);
+  }
+  return lines;
+}
+
 export function formatRun({plan, evidence, evidenceFile, snapshot}) {
-  const lines = [formatPlan(plan).trimEnd()];
+  const lines = [formatPlan(plan, {executed: true}).trimEnd()];
   lines.push('');
   lines.push(`Execution: ${evidence.verification_status} in ${evidence.execution.duration_ms} ms`);
   for (const component of evidence.execution.components) {
@@ -54,7 +89,12 @@ export function formatRun({plan, evidence, evidenceFile, snapshot}) {
     }
   }
   if (evidence.verification_status === 'stale-workspace') {
-    lines.push('The workspace changed during execution. The evidence is invalid and no snapshot was written.');
+    lines.push(evidence.snapshot?.kind === 'staged-index'
+      ? 'The staged index changed during execution. The evidence is invalid and no snapshot was written.'
+      : 'The workspace changed during execution. The evidence is invalid and no snapshot was written.');
+  }
+  if (evidence.snapshot?.kind === 'staged-index' && !['passed', 'no-tests-required'].includes(evidence.verification_status)) {
+    lines.push(...stagedFailureGuidance(evidence));
   }
   if (evidence.snapshot?.kind === 'staged-index') lines.push(`Tested staged snapshot: ${evidence.snapshot.digest}`);
   if (evidenceFile) lines.push(`Evidence: ${evidenceFile}`);
