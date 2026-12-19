@@ -169,6 +169,15 @@ test('REQ-OFFLINE-REVIEW-001/002 REQ-AW-VERIFY REQ-AUTO-INDEPENDENCE-001 REQ-AW-
   });
   const first=await run();
   assert.equal(first.status,'recorded');
+  const firstEvents=(await owner.query('SELECT original,digest FROM review_receipts ORDER BY seq')).rows
+    .map(row=>({...JSON.parse(row.original),digest:row.digest})).filter(event=>event.attempt===first.attempt);
+  const firstStart=firstEvents.find(event=>event.type==='revocation'&&event.reason==='admitted');
+  const firstPasses=firstEvents.filter(event=>event.type==='pass');
+  const firstApproval=firstEvents.find(event=>event.type==='approval');
+  assert.ok(firstStart && firstPasses.length===2 && firstApproval);
+  assert.ok(firstPasses.every(event=>event.after===firstStart.digest));
+  assert.equal(firstApproval.after,firstStart.digest);
+  assert.deepEqual(firstApproval.receipts,firstPasses.map(event=>event.digest));
   await t.test('Agents replay, Verify pair and currency projection across host reconstruction',async()=>{
     assert.equal(await status(first.attempt),'advisory');
     assert.equal(await status('other'),'hold');
@@ -374,6 +383,44 @@ test('REQ-OFFLINE-REVIEW-001/002 REQ-AW-VERIFY REQ-AUTO-INDEPENDENCE-001 REQ-AW-
     pause=async()=>{pause=null;await owner.query('INSERT INTO retired VALUES (7)')};
     await blocked();
     assert.equal(invocations,before);
+  });
+  await t.test('missing, mixed, stale and conflicting start bindings hold',async()=>{
+    const appendOne=event=>transaction(tx=>tx.append(event));
+    const prior=(await owner.query('SELECT original,digest FROM review_receipts ORDER BY seq')).rows
+      .map(row=>({...JSON.parse(row.original),digest:row.digest}));
+    const oldDigest=[...prior].reverse().find(event=>event.type==='revocation'&&event.reason==='admitted')?.digest;
+    assert.ok(oldDigest);
+    let serial=0;
+    async function holdWith(name,tweak={}){
+      const attempt='binding-'+(++serial);
+      const start=await appendOne({type:'revocation',attempt,reason:'admitted',at:clock,
+        authority:{snapshot:{pins,principals}}});
+      const a={type:'pass',attempt,phase:'candidate',pins,principal:principals.verifier,proof:{},after:start.digest};
+      const b={type:'pass',attempt,phase:'integration',pins,principal:principals.verifier,proof:{},after:start.digest};
+      tweak.a?.(a);
+      tweak.b?.(b);
+      const aEvent=await appendOne(a);
+      const bEvent=await appendOne(b);
+      const approval={type:'approval',attempt,pins,reviewer:principals.reviewer,after:start.digest,
+        receipts:[aEvent.digest,bEvent.digest],row:{},advice:{},bundle:''};
+      tweak.approval?.(approval);
+      await appendOne(approval);
+      assert.equal((await host().consume(attempt)).status,'hold',name);
+    }
+    await holdWith('missing pass binding',{a:event=>{delete event.after}});
+    await holdWith('missing approval binding',{approval:event=>{delete event.after}});
+    await holdWith('mixed pass binding',{b:event=>{event.after='1'.repeat(64)}});
+    await holdWith('previous start binding',{b:event=>{event.after=oldDigest}});
+    await holdWith('conflicting approval binding',{approval:event=>{event.after='2'.repeat(64)}});
+    await holdWith('wrong receipt order',{approval:event=>{event.receipts.reverse()}});
+    await holdWith('missing receipts',{approval:event=>{delete event.receipts}});
+    await holdWith('mismatched pass pins',{a:event=>{event.pins={...event.pins,plan:'0'.repeat(64)}}});
+    await holdWith('mismatched approval pins',{approval:event=>{event.pins={...event.pins,generation:'2'}}});
+    await holdWith('wrong pass principal',{a:event=>{event.principal='other'}});
+    await holdWith('self approval',{approval:event=>{event.reviewer=pins.writer}});
+    await holdWith('wrong phase order',{a:event=>{event.phase='integration'}});
+    await holdWith('stale start digest',{a:event=>{event.after=oldDigest},
+      b:event=>{event.after=oldDigest},approval:event=>{event.after=oldDigest}});
   });
   await t.test('external checkpoint detects database rollback',async()=>{
     await owner.query("DELETE FROM review_receipts WHERE seq > (SELECT seq FROM review_receipts WHERE original::jsonb->>'type'='approval' ORDER BY seq LIMIT 1)");

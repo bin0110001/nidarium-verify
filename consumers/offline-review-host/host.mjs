@@ -6,8 +6,13 @@ import {registryAdmission} from './registry.mjs';
 
 const roles = ['candidate','integration'];
 const people = ['author','reviewer','verifier'];
+const barrierTypes = ['start','failure','conflict','incomplete','revocation'];
 const text = value => typeof value === 'string' && value.trim() === value && value.length > 0;
 const hold = Object.freeze({status:'hold'});
+const latestBarrier = history => {
+  for (let i = history.length - 1; i >= 0; i--)
+    if (barrierTypes.includes(history[i]?.type)) return history[i];
+};
 
 // Check data descriptors before any conversion, including on failed runs.
 function portable(value, seen = new Set()) {
@@ -85,6 +90,10 @@ export function createOfflineHost({transaction, identity, credential, resolve, i
   async function live(tx,start) {
     check(equal(tx.scope,start.recovery));
     check(tx.history.at(-1)?.attempt === start.attempt && tx.history.at(-1).reason !== 'conflict');
+    // A later barrier makes the start digest stale for both roles and approval.
+    const barrier = latestBarrier(tx.history);
+    check(barrier?.type === 'revocation' && barrier.reason === 'admitted' &&
+      barrier.digest === start.digest && barrier.attempt === start.attempt);
     check(equal(start.authority,await current(tx.db)));
     const time = now();
     check(Number.isSafeInteger(time) && time >= start.at &&
@@ -128,6 +137,7 @@ export function createOfflineHost({transaction, identity, credential, resolve, i
         await transaction(async tx=>{
           await live(tx,start);
           await tx.append({type:verdict.valid?'pass':'failure',attempt,phase,pins,
+            ...(verdict.valid?{after:start.digest}:{}),
             principal:principals.verifier,proof:proofs[phase],verdict});
         });
         check(verdict.valid);
@@ -151,8 +161,9 @@ export function createOfflineHost({transaction, identity, credential, resolve, i
         await live(tx,start);
         check(advice.recommendation === 'pass_within_scope' && advice.pair_id === attempt);
         const receipts = tx.history.slice(-2);
-        check(roles.every((phase,i)=> receipts[i].attempt === attempt &&
+        check(roles.every((phase,i)=> receipts[i]?.attempt === attempt &&
           receipts[i].phase === phase && receipts[i].type === 'pass' &&
+          receipts[i].after === start.digest &&
           equal(receipts[i].proof,proofs[phase])));
         // Only the independent external authority can supply the scope row.
         const row = await approvedScope(tx.db,pins,attempt,advice,receipts);
@@ -161,7 +172,7 @@ export function createOfflineHost({transaction, identity, credential, resolve, i
           row.revision === pins.revision && row.base === pins.base);
         await live(tx,start);
         await tx.append({type:'approval',attempt,pins,reviewer:principals.reviewer,
-          receipts:receipts.map(e=>e.digest),row,advice,bundle});
+          after:start.digest,receipts:receipts.map(e=>e.digest),row,advice,bundle});
         return {status:'recorded',attempt};
       });
     } catch {
@@ -179,10 +190,19 @@ export function createOfflineHost({transaction, identity, credential, resolve, i
       if (!text(attempt) || last?.attempt !== attempt || last.type !== 'approval') return hold;
       try {
         const [start,a,b] = tx.history.slice(-4);
-        check(start.attempt === attempt && a.attempt === attempt && b.attempt === attempt);
-        await live(tx,start);
+        check(start?.type === 'revocation' && start.reason === 'admitted' &&
+          start.attempt === attempt && typeof start.digest === 'string' &&
+          start.authority?.snapshot &&
+          a?.type === 'pass' && a.attempt === attempt && a.phase === 'candidate' &&
+          b?.type === 'pass' && b.attempt === attempt && b.phase === 'integration' &&
+          a.after === start.digest && b.after === start.digest &&
+          last.after === start.digest && equal(last.receipts,[a.digest,b.digest]));
         const {snapshot} = start.authority;
-        const {pins,context} = snapshot;
+        const {pins,context,principals} = snapshot;
+        check(equal(a.pins,pins) && equal(b.pins,pins) && equal(last.pins,pins) &&
+          a.principal === principals.verifier && b.principal === principals.verifier &&
+          last.reviewer === principals.reviewer);
+        await live(tx,start);
         check(verify.validateGatePair(context,planFor(snapshot,attempt),
           {candidate:a.proof,integration:b.proof}).valid);
         const proofs = [a,b].map(({phase,digest,principal})=>({phase,digest,principal,pins,
