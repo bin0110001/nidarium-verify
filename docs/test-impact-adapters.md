@@ -112,7 +112,9 @@ exit codes still decide it.
 - Extensions: the same JavaScript and TypeScript set as the Node adapter.
 - Dependency extraction and selection use the Node scanner.
 - Vitest runs the installed `node_modules/vitest` binary with
-  `--reporter=json --outputFile` and reads the report file.
+  `--reporter=json --outputFile` and reads the report file. With `--staged`,
+  Vitest runs on staged content and resolves the binary from worktree
+  `node_modules`; staged execution does not yet support Jest.
 - Jest runs the installed `node_modules/jest` binary with `--json
   --outputFile --runTestsByPath --ci`.
 - Counts come from the JSON report. A missing tool, missing report or parse

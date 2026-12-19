@@ -271,8 +271,8 @@ export function resolveNodeTool(root, name) {
   return fs.existsSync(script) ? script : null;
 }
 
-function jsonReportRun({root, config, component, tests, timeout, env, name}) {
-  const script = resolveNodeTool(root, name);
+function jsonReportRun({root, toolRoot, config, component, tests, timeout, env, name}) {
+  const script = resolveNodeTool(toolRoot ?? root, name);
   if (!script) {
     return {adapter: name, status: 'incomplete', reason: `${name} is not installed in node_modules`, runs: [], counts: {}, duration_ms: 0};
   }
