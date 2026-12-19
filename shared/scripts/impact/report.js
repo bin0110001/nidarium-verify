@@ -56,6 +56,7 @@ export function formatRun({plan, evidence, evidenceFile, snapshot}) {
   if (evidence.verification_status === 'stale-workspace') {
     lines.push('The workspace changed during execution. The evidence is invalid and no snapshot was written.');
   }
+  if (evidence.snapshot?.kind === 'staged-index') lines.push(`Tested staged snapshot: ${evidence.snapshot.digest}`);
   if (evidenceFile) lines.push(`Evidence: ${evidenceFile}`);
   else lines.push('Evidence was not written (--no-report).');
   if (snapshot) lines.push(`Incremental snapshot: ${snapshot}`);

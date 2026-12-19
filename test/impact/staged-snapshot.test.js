@@ -25,6 +25,7 @@ test('Staged snapshot contains only indexed content and has a stable digest', (t
   const digest = withStagedSnapshot(repo.root, (current) => {
     snapshotRoot = current.root;
     assert.notEqual(current.root, repo.root);
+    assert.equal(current.files, 2, 'only regular indexed files are written');
     assert.equal(fs.readFileSync(path.join(current.root, 'src/a.js'), 'utf8'), 'export const value = 2;\n');
     assert.equal(fs.readFileSync(path.join(current.root, 'src/b.js'), 'utf8'), 'export const other = 1;\n');
     assert.ok(!fs.existsSync(path.join(current.root, 'src/new.js')));
@@ -35,6 +36,7 @@ test('Staged snapshot contains only indexed content and has a stable digest', (t
   assert.match(digest, /^sha256:/);
   assert.equal(withStagedSnapshot(repo.root, (current) => current.digest), digest);
   withStagedSnapshot(repo.root, (current) => {
+    assert.equal(current.files, 1);
     assert.equal(fs.readFileSync(path.join(current.root, 'src/a.js'), 'utf8'), 'export const value = 2;\n');
     assert.ok(!fs.existsSync(path.join(current.root, 'src/b.js')), 'unlisted files are not written');
   }, {paths: ['src/a.js']});

@@ -32,7 +32,7 @@ import {withStagedSnapshot} from './staged-snapshot.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.49.0';
+export const VERSION = '0.50.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -57,7 +57,7 @@ Comparison scope (choose one; default --working-tree):
   --working-tree           staged, unstaged and untracked changes against HEAD
   --base REF               delivery changes from merge-base(REF, HEAD) plus working tree
   --incremental            changes since the last successful verification snapshot
-  --staged                 staged changes in the Git index against HEAD (plan and syntax)
+  --staged                 staged changes in the Git index against HEAD (plan, syntax and run)
 
 Selection and execution:
   --mode affected|smoke|full   selection mode (default from configuration)
@@ -92,6 +92,10 @@ History:
 Static syntax:
   syntax checks changed .js, .mjs and .cjs files with node --check; it needs no
   configuration and reports findings directly.
+
+Staged execution:
+  run --staged executes selected Node adapter tests against a disposable copy
+  of the staged index; other adapters are rejected until supported.
 
 Static checks:
   static runs configured static_checks commands on matching changed files;
@@ -178,7 +182,7 @@ export function parseArgs(argv) {
   }
   if (options.workingTree && (options.base || options.incremental || options.staged)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.staged && (options.base || options.incremental)) throw new UsageError('--staged cannot be combined with another scope');
-  if (options.staged && !['plan', 'syntax'].includes(command)) throw new UsageError('--staged is only supported for plan and syntax; staged execution needs a safe snapshot that is not implemented');
+  if (options.staged && !['plan', 'syntax', 'run'].includes(command)) throw new UsageError('--staged is only supported for plan, syntax and run');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
   if (options.baseline && !['syntax', 'static'].includes(command)) throw new UsageError('--baseline is only valid for syntax and static');

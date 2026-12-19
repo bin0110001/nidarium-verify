@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {contentDigest} from './git.js';
+import {stagedDigest} from './staged-snapshot.js';
 import {writeJsonAtomic} from './util.js';
 
 export const EVIDENCE_SCHEMA = 'nidarium-verify-evidence/v1';
@@ -16,7 +17,8 @@ export function buildEvidence({
   digestBefore,
   digestAfter,
   timing,
-  toolchain
+  toolchain,
+  snapshot = null
 }) {
   const stable = digestBefore.digest === digestAfter.digest;
   return {
@@ -48,6 +50,7 @@ export function buildEvidence({
       regression: config.regression
     },
     changes: changes.map((change) => ({status: change.status, path: change.path, old_path: change.old_path ?? null})),
+    ...(snapshot ? {snapshot} : {}),
     selection: {
       mode: selection.mode,
       full_suite: selection.full_suite,
@@ -83,16 +86,23 @@ export function verifyEvidenceFile({file, root, config = null, requireDelivery =
   if (evidence.schema !== EVIDENCE_SCHEMA) reasons.push(`Unexpected evidence schema: ${evidence.schema}`);
   if (evidence.verification_status !== 'passed') reasons.push(`Verification status is ${evidence.verification_status}, not passed`);
   if (evidence.workspace?.stable !== true) reasons.push('The workspace changed during verification');
-  if (requireDelivery && evidence.scope?.delivery !== true) reasons.push('Evidence is incremental or working-tree evidence, not delivery-scope evidence');
+  if (requireDelivery && evidence.scope?.delivery !== true) reasons.push('Evidence is not delivery-scope evidence');
   if (evidence.workspace?.root) {
     const recorded = path.resolve(evidence.workspace.root);
     const current = path.resolve(root);
     const same = process.platform === 'win32' ? recorded.toLowerCase() === current.toLowerCase() : recorded === current;
     if (!same) reasons.push(`Evidence was produced in a different workspace (${recorded})`);
   }
-  const current = contentDigest(root);
+  const staged = evidence.snapshot?.kind === 'staged-index';
+  if (staged && evidence.snapshot.digest !== evidence.workspace?.content_digest) {
+    reasons.push('Staged evidence snapshot digest does not match the recorded content digest');
+  }
+  const current = staged ? {digest: stagedDigest(root)} : contentDigest(root);
   if (evidence.workspace?.content_digest !== current.digest) {
-    reasons.push(`Evidence is stale: tested content ${evidence.workspace?.content_digest ?? 'unknown'} differs from ${current.digest}`);
+    const tested = evidence.workspace?.content_digest ?? 'unknown';
+    reasons.push(staged
+      ? `Evidence is stale: tested staged content ${tested} differs from the current staged index ${current.digest}`
+      : `Evidence is stale: tested content ${tested} differs from ${current.digest}`);
   }
   if (config && evidence.config?.sha256 !== config.configSha256) reasons.push('Evidence was produced with a different selection configuration');
   if (evidence.config?.path && !fs.existsSync(evidence.config.path)) reasons.push(`Selection configuration is missing: ${evidence.config.path}`);

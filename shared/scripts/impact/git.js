@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {GitError} from './errors.js';
@@ -192,8 +192,36 @@ export function indexEntries(root) {
   return entries;
 }
 
-export function indexBlob(root, sha) {
-  return runGit(root, ['cat-file', 'blob', sha], {buffer: true});
+// Read several index blobs in one Git process, keyed by object id.
+export function indexBlobs(root, shas) {
+  const unique = [...new Set(shas)];
+  if (unique.length === 0) return new Map();
+  const result = spawnSync('git', ['-C', root, 'cat-file', '--batch'], {
+    input: `${unique.join('\n')}\n`,
+    maxBuffer: GIT_MAX_BUFFER,
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  if (result.error || result.status !== 0) {
+    const detail = String(result.error?.message || result.stderr?.toString() || '').trim();
+    throw new GitError(`Git command failed (git cat-file --batch): ${detail}`);
+  }
+  const output = result.stdout;
+  const blobs = new Map();
+  let offset = 0;
+  for (const sha of unique) {
+    const newline = output.indexOf(10, offset);
+    if (newline < 0) throw new GitError('Git cat-file --batch output ended early');
+    const header = output.subarray(offset, newline).toString('utf8');
+    const [objectSha, type, sizeText] = header.split(' ');
+    const size = Number(sizeText);
+    if (objectSha !== sha || type !== 'blob' || !Number.isSafeInteger(size) || size < 0) {
+      throw new GitError(`Unexpected Git cat-file --batch header for ${sha}: ${header}`);
+    }
+    const start = newline + 1;
+    blobs.set(sha, output.subarray(start, start + size));
+    offset = start + size + 1;
+  }
+  return blobs;
 }
 
 function untracked(root) {

@@ -126,6 +126,36 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged Node test execution (0.50.0)
+
+- `run --staged` selects from staged changes as `plan --staged` does, then
+  writes the full staged index into a disposable directory outside the
+  repository and runs the selected tests there. `node --test` sees staged
+  content only, so unstaged edits cannot mask a failure.
+- It supports components with the `node` adapter only. A selected component
+  with another adapter fails with exit 4 before any snapshot or test runs.
+- Evidence adds a `snapshot` block with `kind: "staged-index"`, the tested
+  digest and the number of written files. The workspace content digest before
+  and after execution is the staged index digest, so an index change during
+  the run produces `stale-workspace` (exit 6). The run writes evidence and
+  history, changes no tracked file and does not update the incremental
+  snapshot.
+- `verify-evidence` and `doctor` compare staged evidence with the current
+  staged index, so later unstaged edits keep it valid and a staged change
+  makes it stale.
+- Limits: the snapshot has no `node_modules`, untracked files or local state.
+  Symlinks and submodules are not written. Configuration, discovery and the
+  dependency graph still come from the worktree.
+- This is a partial step for `REQ-VIMP-018`. Staged execution for other
+  adapters, staged configuration and graph selection, actionable hook failures
+  and the optional pre-commit hook remain open.
+- The focused tests in `test/impact/staged-run.test.js`,
+  `test/impact/staged-snapshot.test.js` and `test/impact/cli.test.js` check
+  staged-only execution, ignored unstaged edits, snapshot-bound evidence,
+  validation against the staged index, the `doctor` stale-evidence warning, a
+  mid-run index change, no-tests-required evidence, the adapter restriction and
+  command scope.
+
 ## Staged syntax snapshot (0.49.0)
 
 - `syntax --staged` writes the changed staged files from the Git index into a

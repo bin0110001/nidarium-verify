@@ -9,6 +9,8 @@
 - scope kind, delivery flag, commits and merge base;
 - workspace root, `HEAD`, content digest before and after execution, and a
   stability flag;
+- for a staged run, a `snapshot` block with `kind: "staged-index"`, the tested
+  staged index digest and the number of written files;
 - configuration path, digest, version, selection policy and regression policy;
 - changed files, selected tests, reasons, fallbacks, notes and counts;
 - per-component execution: adapter, command summary, runs, exit codes, counts,
@@ -22,6 +24,12 @@ file that differs from `HEAD` plus every untracked file, excluding
 when the current digest differs, the configuration digest differs, the status
 is not passed or the workspace was unstable during execution.
 
+For `run --staged`, the content digest before and after execution is the staged
+index digest. The `snapshot.digest` value must match it. The status is
+`stale-workspace` when the index changes during execution. `verify-evidence`
+and `doctor` compare staged evidence with the current staged index, so later
+unstaged edits do not make it stale, but a staged change does.
+
 ## Verifying evidence
 
 ```sh
@@ -31,7 +39,7 @@ nidarium-verify verify-evidence \
 ```
 
 Exit code 6 means invalid or stale evidence. Add `--require-delivery` to reject
-working-tree and incremental evidence.
+working-tree, staged and incremental evidence.
 
 ## Status publication
 
@@ -48,7 +56,8 @@ Never present local evidence as proof that a required check passed.
 - Put `--report` outside the repository or inside `.nidarium-verify/`. A report
   written elsewhere in the repository becomes an untracked change.
 - Evidence contains test output. Protect the path and retention policy.
-- A snapshot is written only after a successful or no-tests-required run.
+- An incremental snapshot is written only after a successful or
+  no-tests-required run of a non-staged scope. A staged run does not update it.
 - A failed, incomplete or stale run leaves the previous snapshot in place.
 - Evidence, regression cases and the snapshot are written to a temporary file
   and then renamed into place. A crash or a full disk leaves the previous file

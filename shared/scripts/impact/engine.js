@@ -16,6 +16,7 @@ import {buildImpactRepresentation} from './representation.js';
 import {resolveScope} from './scopes.js';
 import {selectTests} from './selector.js';
 import {snapshotPath, writeSnapshot} from './snapshot.js';
+import {stagedDigest, withStagedSnapshot} from './staged-snapshot.js';
 import {toolchainIdentity} from './toolchain.js';
 
 export const PLAN_SCHEMA = 'nidarium-verify-plan/v1';
@@ -95,12 +96,9 @@ export function planVerification({root, configPath = null, options = {}, env = p
 }
 
 export function runVerification(args) {
-  if (args.options?.staged) {
-    throw new ConfigError('Staged execution needs a safe snapshot that is not implemented; use plan --staged or syntax --staged');
-  }
   const lock = acquireRunLock(args.root);
   try {
-    return executeRun(args);
+    return args.options?.staged ? executeStagedRun(args) : executeRun(args);
   } finally {
     releaseRunLock(lock);
   }
@@ -145,4 +143,52 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
     });
   }
   return {plan, evidence, evidenceFile, snapshot, snapshotFile: snapshotPath(root)};
+}
+
+// Run selected Node tests against a disposable copy of the staged index, not the
+// worktree. Evidence records the tested snapshot digest and becomes stale when
+// the index changes during execution. Incremental snapshots are not updated.
+function executeStagedRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false}) {
+  const config = loadConfig(root, configPath);
+  assertRepositoryRoot(root);
+  const plan = planVerification({root, configPath, options: {...options, staged: true}, env});
+  const selected = new Set(plan.selection.tests.map((test) => test.component));
+  const blocked = config.components
+    .filter((component) => selected.has(component.id) && component.adapter !== 'node')
+    .map((component) => `${component.id} (${component.adapter})`);
+  if (blocked.length > 0) {
+    throw new ConfigError(`Staged execution supports only the Node adapter; selected components need another adapter: ${blocked.join(', ')}`);
+  }
+  const snapshotOptions = plan.selection.tests.length === 0 ? {paths: []} : {};
+  return withStagedSnapshot(root, (snapshot) => {
+    const execution = runSelection({
+      root: snapshot.root,
+      config,
+      selection: plan.selection,
+      env,
+      timeout: options.timeout ?? null
+    });
+    const digestAfter = stagedDigest(root);
+    const evidence = buildEvidence({
+      root,
+      command: 'run',
+      scope: plan.scope,
+      changes: plan.changes,
+      selection: plan.selection,
+      execution,
+      config,
+      digestBefore: {digest: snapshot.digest, head: plan.scope.head},
+      digestAfter: {digest: digestAfter, head: plan.scope.head},
+      timing: plan.timing,
+      toolchain: toolchainIdentity({root, config, env}),
+      snapshot: {kind: 'staged-index', digest: snapshot.digest, files: snapshot.files}
+    });
+    let evidenceFile = null;
+    if (!noReport) {
+      evidenceFile = report || path.join(root, '.nidarium-verify', 'evidence.json');
+      writeEvidence(evidenceFile, evidence);
+    }
+    appendHistory(root, historyRecord({evidence, evidenceFile, root}));
+    return {plan, evidence, evidenceFile, snapshot: null, snapshotFile: null};
+  }, snapshotOptions);
 }

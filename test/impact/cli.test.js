@@ -225,35 +225,25 @@ test('Staged scope reports only staged changes and leaves the worktree unchanged
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8'), otherBefore);
 });
 
-test('Staged scope is limited to plan and syntax and rejects other scopes', (t) => {
+test('Staged scope is limited to plan, syntax and run and rejects other scopes', (t) => {
   const repo = makeRepo(t, files());
   repo.write({'src/util.js': 'export const value = 2;\n'});
   repo.git('add', 'src/util.js');
   for (const args of [
-    ['run', '--staged'],
     ['static', '--staged'],
+    ['explain', '--staged', '--file', 'src/util.js'],
     ['plan', '--staged', '--working-tree'],
     ['plan', '--staged', '--base', 'main'],
-    ['syntax', '--staged', '--base', 'main']
+    ['syntax', '--staged', '--base', 'main'],
+    ['run', '--staged', '--base', 'main']
   ]) {
     const result = repo.run(args);
     assert.equal(result.status, 4, result.stderr || result.stdout);
   }
-  let result = repo.run(['run', '--staged']);
-  assert.match(result.stderr, /--staged is only supported for plan and syntax/);
+  let result = repo.run(['static', '--staged']);
+  assert.match(result.stderr, /--staged is only supported for plan, syntax and run/);
   result = repo.run(['plan', '--staged', '--base', 'main']);
   assert.match(result.stderr, /--staged cannot be combined with another scope/);
-});
-
-test('Staged execution is rejected before the run lock or worktree reads', (t) => {
-  const repo = makeRepo(t, files());
-  repo.write({'src/util.js': 'export const value = 2;\n'});
-  repo.git('add', 'src/util.js');
-  assert.throws(
-    () => runVerification({root: repo.root, options: {staged: true}}),
-    /needs a safe snapshot/
-  );
-  assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify')));
 });
 
 test('Missing history is an explicit configuration-scope failure', (t) => {

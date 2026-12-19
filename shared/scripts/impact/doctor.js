@@ -12,6 +12,7 @@ import {inspectRunLock} from './lock.js';
 import {findPython} from './python.js';
 import {loadRegressionCases} from './regression.js';
 import {resolveNodeTool} from './runner.js';
+import {stagedDigest} from './staged-snapshot.js';
 import {findCargo} from '../tool-discovery.js';
 import {normalizeRelative} from './util.js';
 
@@ -190,12 +191,15 @@ export function diagnose({root, configPath = null, env = process.env}) {
       checks.push(check('ok', name, `${relative} (${detail})`));
       if (name === 'evidence') {
         // A Git failure is already reported by the repository check.
+        const staged = data.snapshot?.kind === 'staged-index';
         let current = null;
         try {
-          current = contentDigest(root).digest;
+          current = staged ? stagedDigest(root) : contentDigest(root).digest;
         } catch {}
         if (current && data.workspace?.content_digest !== current) {
-          checks.push(check('warn', 'stale-evidence', `${relative} is stale: the workspace changed since it was written`));
+          checks.push(check('warn', 'stale-evidence', staged
+            ? `${relative} is stale: the staged index changed since it was written`
+            : `${relative} is stale: the workspace changed since it was written`));
         }
       }
     } catch {

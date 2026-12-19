@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.49.0)
+# Test impact analysis and local verification (0.50.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -33,6 +33,7 @@ run:
 ```sh
 nidarium-verify plan --working-tree
 nidarium-verify plan --staged
+nidarium-verify run --staged
 nidarium-verify syntax --staged
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main
@@ -52,23 +53,32 @@ to select another repository root. The root must be the Git top level.
 | Scope | Changes included | Delivery claim |
 | --- | --- | --- |
 | `--working-tree` (default) | Staged, unstaged and untracked files against `HEAD` | No |
-| `--staged` | Staged changes in the Git index against `HEAD` (`plan` and `syntax`) | No |
+| `--staged` | Staged changes in the Git index against `HEAD` (`plan`, `syntax` and `run`) | No |
 | `--base REF` | Merge base of `REF` and `HEAD`, plus the working tree | Yes; recorded as delivery |
 | `--incremental` | Changes since the last successful snapshot, plus new commits | No |
 
 `--staged` reads the Git index. For `plan` (`0.48.0`) it reports staged
 changes against `HEAD`, with line ranges from the staged diff. Unstaged
-changes, untracked files and worktree content do not change the list.
-Configuration, discovery and the dependency graph still come from the current
-worktree.
+changes, untracked files and worktree content do not change the list. For every
+staged command, configuration, discovery and the dependency graph still come
+from the current worktree.
 
 `syntax --staged` (`0.49.0`) writes the changed staged files from the Git index
 into a disposable directory outside the repository and checks them there.
 Unstaged edits, untracked files and `.nidarium-verify/` state are absent from
-that snapshot, so unstaged changes cannot hide or cause a finding. Findings and checked paths
-use repository-relative paths, and the worktree is not modified. An index with
-unresolved conflicts is an error (exit 4). `run` and `static` reject `--staged`
-until staged test execution and evidence binding exist.
+that snapshot, so unstaged changes cannot cause a finding. Findings and checked
+paths use repository-relative paths, and the worktree is not modified. An
+index with unresolved conflicts is an error (exit 4).
+
+`run --staged` (`0.50.0`) runs the selected tests against a disposable copy of
+the full staged index in a directory outside the repository. It supports only
+components with the `node` adapter; if a selected component uses another
+adapter, the command exits 4. Unstaged edits, untracked files, `node_modules`,
+symlinks, submodules and `.nidarium-verify/` state are absent from the
+snapshot. Evidence records
+the tested snapshot in a `snapshot` block with the staged index digest and
+file count. The run writes evidence and history, changes no tracked file and
+does not update the incremental snapshot. `static` rejects `--staged`.
 
 `--incremental` needs `.nidarium-verify/snapshot.json`. The snapshot stores the
 commit, the tested content digest and the per-file hashes of the content that
@@ -294,7 +304,7 @@ nidarium-verify regression list
 | `init` | Write a conservative configuration from detected tests and the runner listed in `package.json`; runs no repository command |
 | `doctor` | Read-only diagnostics for tools, configuration, history and local state |
 | `plan` | Dry-run selection; no tests execute. `--staged` reads the Git index only |
-| `run` | Select, execute, write evidence and update the snapshot on success |
+| `run` | Select, execute, write evidence and update the incremental snapshot on success. `--staged` runs Node tests against a staged snapshot |
 | `explain --file FILE` | Show classification, mappings, dependents and selection, including recorded regression cases |
 | `regression add\|list\|remove\|confirm` | Record, list, delete or review a full-suite failure that affected selection missed |
 | `coverage import\|list\|remove` | Record which source files a test executed (from LCOV) so a change to one of them selects that test |
@@ -303,7 +313,7 @@ nidarium-verify regression list
 | `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed. `--plan` lists the work without running commands. `--staged` checks a snapshot of the Git index |
 | `static [scope]` | Run configured `static_checks` commands on matching changed files. `--plan` lists the work without running commands |
 | `providers` | List the built-in provider declarations; runs no command |
-| `verify-evidence --evidence FILE` | Recheck evidence against current content |
+| `verify-evidence --evidence FILE` | Recheck evidence against current content; staged evidence is checked against the current staged index |
 
 | Exit code | Meaning |
 | --- | --- |
@@ -504,6 +514,8 @@ policy remain open.
 
 - comparison scope and delivery flag;
 - commit and content digest before and after execution;
+- for a staged run, a `snapshot` block with the tested staged index digest and
+  file count;
 - configuration path and SHA-256;
 - changed files and every selection reason and fallback;
 - execution status, counts, duration and bounded output;
@@ -549,7 +561,11 @@ a best-effort reading, and the edge list is the stable contract. `doctor`
 reports the recorded edge count and warns when the file is invalid.
 
 The run is `stale-workspace` and exits 6 if the content digest changes during
-execution. No snapshot is written. See [evidence](test-impact-evidence.md).
+execution, or if the staged index changes during a staged run. No incremental
+snapshot is written. `verify-evidence` checks staged evidence against the
+current staged index, so later unstaged edits keep it valid and a staged change
+makes it stale. `doctor` warns in the same way. See
+[evidence](test-impact-evidence.md).
 
 ## Limits
 
@@ -576,6 +592,7 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
 - Selection targets five seconds for typical pilot repositories. Plan output,
   evidence and history record `selection_ms` so a pilot can measure it. This
   has not been measured on the pilots.
-- The `--staged` scope reports staged index changes for `plan` and checks
-  staged syntax for `syntax`. Staged test execution, evidence bound to a staged
-  snapshot and the optional pre-commit hook remain open.
+- The `--staged` scope reports staged index changes for `plan`, checks staged
+  syntax for `syntax` and runs staged Node tests for `run`. Staged execution for
+  other adapters, staged configuration and graph selection, actionable hook
+  failures and the optional pre-commit hook remain open.
