@@ -91,7 +91,8 @@ exit codes still decide it.
 - Execution: `python -m pytest <files>` with `-p no:cacheprovider`, no color
   and quiet output, or the component's configured command. The adapter needs a
   pytest result summary, not only an exit code. Exit code 5 is reported as no
-  tests collected.
+  tests collected. With `--staged`, pytest runs in the staged snapshot and
+  reads the interpreter and pytest module from the worktree or host.
 - The destination suite tests the adapter command and summary path with a
   synthetic interpreter command. A focused test runs the adapter against a
   real pytest for a passing and a failing test when the host has one, and

@@ -196,8 +196,8 @@ function nodeRun({root, config, component, tests, timeout, env}) {
   };
 }
 
-function pytestRun({root, config, component, tests, timeout, env}) {
-  const interpreter = findPython({root, config, env});
+function pytestRun({root, toolRoot, config, component, tests, timeout, env}) {
+  const interpreter = findPython({root: toolRoot ?? root, config, env});
   if (!interpreter) {
     return {adapter: 'pytest', status: 'incomplete', reason: 'Python interpreter was not found', runs: [], counts: {}, duration_ms: 0};
   }
@@ -761,7 +761,7 @@ function commandRun({root, config, component, tests, timeout, env}) {
   };
 }
 
-export function runSelection({root, config, selection, env = process.env, timeout = null}) {
+export function runSelection({root, toolRoot = root, config, selection, env = process.env, timeout = null}) {
   const started = performance.now();
   const results = [];
   const byComponent = new Map();
@@ -774,6 +774,7 @@ export function runSelection({root, config, selection, env = process.env, timeou
     if (!tests || tests.length === 0) continue;
     const options = {
       root,
+      toolRoot,
       config,
       component,
       tests: [...tests].sort((left, right) => left.localeCompare(right, 'en')),

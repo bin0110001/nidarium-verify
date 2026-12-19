@@ -126,6 +126,26 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged pytest execution (0.55.0)
+
+- `run --staged` and `pre-commit` now run selected `pytest` adapter tests in the
+  same disposable snapshot of the full staged index as the Node adapter.
+  Configuration, test discovery, source files and the dependency graph come
+  from the snapshot. The Python interpreter and pytest module still come from
+  `NIDARIUM_VERIFY_PYTHON`, `execution.python`, worktree `.venv` or `venv`, or
+  `PATH`; the Python dependency scanner reads snapshot files with that
+  interpreter. Evidence keeps the staged snapshot binding and does not update
+  the incremental snapshot.
+- Selected components with another adapter still fail with exit 4 after staged
+  planning and before any test runs. The snapshot has no `.venv`, `node_modules`,
+  untracked files or local state.
+- This closes staged pytest execution for `REQ-VIMP-018`. Staged execution for
+  adapters other than Node and pytest remains open.
+- The focused tests in `test/impact/pytest-staged.test.js` check staged pytest
+  content while the worktree lacks the test, ignores an untracked failing test,
+  binds evidence to the staged index, accepts `pre-commit`, fails a staged
+  pytest test even when the worktree passes, and keeps the worktree unchanged.
+
 ## Staged static checks (0.54.0)
 
 - `static --staged` writes the full staged index to a disposable directory

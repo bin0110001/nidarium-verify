@@ -99,8 +99,8 @@ export function scanPythonFallback(text) {
   return {imports: specifiers.map((module) => [module, 0]), dynamic};
 }
 
-export function parsePythonSources({root, files, sources = null, config = null, env = process.env}) {
-  const interpreter = findPython({root, config, env});
+export function parsePythonSources({root, toolRoot = root, files, sources = null, config = null, env = process.env}) {
+  const interpreter = findPython({root: toolRoot, config, env});
   if (!interpreter) {
     return {available: false, interpreter: null, files: {}, reason: 'Python interpreter was not found'};
   }

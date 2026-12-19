@@ -87,7 +87,7 @@ function planFromSource({root, configPath = null, options = {}, env = process.en
     ? discoverProjectFromFiles(snapshot.root, config, snapshot.paths)
     : discoverProject(root, config);
   addChangedPathsToDiscovery(discovery, scope.changes);
-  const graph = buildGraph({root: snapshot ? snapshot.root : root, discovery, config, env});
+  const graph = buildGraph({root: snapshot ? snapshot.root : root, toolRoot: root, discovery, config, env});
   const mode = options.mode ?? config.selection.default_mode;
   const regressionCases = loadRegressionCases(root).cases;
   const coverageMap = loadCoverageMap(root);
@@ -193,10 +193,11 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
   return {plan, evidence, evidenceFile, snapshot, snapshotFile: snapshotPath(root)};
 }
 
-// Plan and run selected Node tests against one disposable copy of the staged
-// index, not the worktree. Configuration, discovery and the graph come from
-// the snapshot. Evidence records the tested snapshot digest and becomes stale
-// when the index changes during execution. Incremental snapshots are not updated.
+// Plan and run selected Node or pytest tests against one disposable copy of the
+// staged index, not the worktree. Configuration, discovery and the graph come
+// from the snapshot; the Python interpreter still comes from the worktree or
+// host. Evidence records the tested snapshot digest and becomes stale when the
+// index changes during execution. Incremental snapshots are not updated.
 function executeStagedRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false, command = 'run'}) {
   assertRepositoryRoot(root);
   return withStagedSnapshot(root, (snapshot) => {
@@ -204,13 +205,14 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
     const plan = planFromSource({root, configPath, options: {...options, staged: true}, env, snapshot, config});
     const selected = new Set(plan.selection.tests.map((test) => test.component));
     const blocked = config.components
-      .filter((component) => selected.has(component.id) && component.adapter !== 'node')
+      .filter((component) => selected.has(component.id) && component.adapter !== 'node' && component.adapter !== 'pytest')
       .map((component) => `${component.id} (${component.adapter})`);
     if (blocked.length > 0) {
-      throw new ConfigError(`Staged execution supports only the Node adapter; selected components need another adapter: ${blocked.join(', ')}`);
+      throw new ConfigError(`Staged execution supports only the Node and pytest adapters; selected components need another adapter: ${blocked.join(', ')}`);
     }
     const execution = runSelection({
       root: snapshot.root,
+      toolRoot: root,
       config,
       selection: plan.selection,
       env,

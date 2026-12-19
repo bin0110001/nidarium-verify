@@ -101,7 +101,7 @@ test('run --staged fails staged tests even when the worktree fixes them', (t) =>
   assert.match(direct.stdout, /Failed tests:\n  tests\/util\.test\.js :: util/);
 });
 
-test('run --staged rejects adapters other than Node', (t) => {
+test('run --staged rejects unsupported adapters', (t) => {
   const command = config([
     {
       id: 'app',
@@ -121,7 +121,7 @@ test('run --staged rejects adapters other than Node', (t) => {
   repo.git('add', 'src/util.js');
   const run = repo.run(['run', '--staged', '--format', 'json']);
   assert.equal(run.status, 4, run.stderr || run.stdout);
-  assert.match(JSON.parse(run.stdout).error, /only the Node adapter/);
+  assert.match(JSON.parse(run.stdout).error, /only the Node and pytest adapters/);
   assert.match(JSON.parse(run.stdout).error, /app \(command\)/);
   assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify', 'evidence.json')));
 });

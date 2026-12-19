@@ -68,7 +68,7 @@ function parseFile({root, file, pythonResult, fileSet, edges, dynamic, unresolve
   }
 }
 
-export function buildGraph({root, discovery, config, env = process.env}) {
+export function buildGraph({root, toolRoot = root, discovery, config, env = process.env}) {
   const nodes = new Set([
     ...discovery.components.flatMap((component) => component.sourceFiles),
     ...discovery.tests.map((test) => test.path),
@@ -76,7 +76,7 @@ export function buildGraph({root, discovery, config, env = process.env}) {
   ]);
   const fileSet = new Set([...discovery.fileSet, ...nodes]);
   const pythonFiles = [...nodes].filter((file) => isPythonFile(file) && fs.existsSync(path.join(root, file)));
-  const pythonResult = parsePythonSources({root, files: pythonFiles, config, env});
+  const pythonResult = parsePythonSources({root, toolRoot, files: pythonFiles, config, env});
   const edges = {dependencies: new Map(), dependents: new Map()};
   const dynamic = new Set();
   const unresolved = new Set();

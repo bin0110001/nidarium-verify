@@ -33,7 +33,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.54.0';
+export const VERSION = '0.55.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -99,10 +99,10 @@ Static syntax:
 Staged execution:
   plan --staged and run --staged read configuration, tests and the dependency
   graph from a disposable copy of the staged index, so unstaged edits cannot
-  change selection. run --staged executes selected Node adapter tests there;
-  other adapters are rejected until supported.
-  pre-commit is the direct staged check: it runs the same staged Node check
-  and is developer feedback, not a merge gate.
+  change selection. run --staged executes selected Node and pytest adapter
+  tests there; other adapters are rejected until supported.
+  pre-commit is the direct staged check: it runs the same staged check for
+  Node and pytest and is developer feedback, not a merge gate.
 
 Git pre-commit hook (optional developer feedback, not a merge gate):
   hook install writes a pre-commit hook in the Git hooks folder that runs
