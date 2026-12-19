@@ -102,16 +102,16 @@ test('run --staged fails staged tests even when the worktree fixes them', (t) =>
 });
 
 test('run --staged rejects unsupported adapters', (t) => {
-  const jest = config([
+  const playwright = config([
     {
       id: 'app',
-      adapter: 'jest',
+      adapter: 'playwright',
       source: ['src/**'],
       tests: ['tests/*.test.js']
     }
   ]);
   const repo = makeRepo(t, {
-    'nidarium-verify.json': `${JSON.stringify(jest, null, 2)}\n`,
+    'nidarium-verify.json': `${JSON.stringify(playwright, null, 2)}\n`,
     'src/util.js': 'export const value = 1;\n',
     'tests/placeholder.test.js': "import test from 'node:test';\ntest('placeholder', () => {});\n"
   });
@@ -119,8 +119,8 @@ test('run --staged rejects unsupported adapters', (t) => {
   repo.git('add', 'src/util.js');
   const run = repo.run(['run', '--staged', '--format', 'json']);
   assert.equal(run.status, 4, run.stderr || run.stdout);
-  assert.match(JSON.parse(run.stdout).error, /only the Node, pytest, command and Vitest adapters/);
-  assert.match(JSON.parse(run.stdout).error, /app \(jest\)/);
+  assert.match(JSON.parse(run.stdout).error, /only the Node, pytest, command, Vitest and Jest adapters/);
+  assert.match(JSON.parse(run.stdout).error, /app \(playwright\)/);
   assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify', 'evidence.json')));
 });
 

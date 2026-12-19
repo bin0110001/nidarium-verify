@@ -33,7 +33,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.57.0';
+export const VERSION = '0.58.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -99,12 +99,13 @@ Static syntax:
 Staged execution:
   plan --staged and run --staged read configuration, tests and the dependency
   graph from a disposable copy of the staged index, so unstaged edits cannot
-  change selection. run --staged executes selected Node, pytest, command and
-  Vitest adapter tests there; other adapters are rejected until supported.
-  Command executables come from PATH or the host, and Vitest comes from
-  worktree node_modules.
+  change selection. run --staged executes selected Node, pytest, command,
+  Vitest and Jest adapter tests there; other adapters are rejected until
+  supported. Command executables come from PATH or the host, and Vitest and
+  Jest come from worktree node_modules.
   pre-commit is the direct staged check: it runs the same staged check for
-  Node, pytest, command and Vitest and is developer feedback, not a merge gate.
+  Node, pytest, command, Vitest and Jest and is developer feedback, not a
+  merge gate.
 
 Git pre-commit hook (optional developer feedback, not a merge gate):
   hook install writes a pre-commit hook in the Git hooks folder that runs

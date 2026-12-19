@@ -126,6 +126,26 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged Jest execution (0.58.0)
+
+- `run --staged` and `pre-commit` now run selected `jest` adapter components in
+  the same disposable snapshot of the full staged index as the Node, pytest,
+  command and Vitest adapters. Configuration, test discovery, source files and
+  the working directory come from the snapshot. Jest and its modules resolve
+  from worktree `node_modules`, which the snapshot does not contain.
+- Selected components with another adapter still fail with exit 4 after staged
+  planning and before any test runs. Evidence keeps the staged snapshot binding
+  and does not update the incremental snapshot. Failed test names use the JSON
+  report and are repository-relative.
+- This closes staged Jest execution for `REQ-VIMP-018`. Staged execution for
+  adapters other than Node, pytest, command, Vitest and Jest remains open.
+- The focused tests in `test/impact/jest-staged.test.js` check that Jest runs
+  on staged source and test files while the worktree lacks the test and has
+  different content, ignores an untracked test file, uses a tool from worktree
+  `node_modules`, binds evidence to the staged index, accepts `pre-commit`, fails
+  a staged test even when the worktree passes, reports the failed test name, and
+  keeps the worktree unchanged.
+
 ## Staged Vitest execution (0.57.0)
 
 - `run --staged` and `pre-commit` now run selected `vitest` adapter components

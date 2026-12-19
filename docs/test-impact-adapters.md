@@ -114,9 +114,10 @@ exit codes still decide it.
 - Vitest runs the installed `node_modules/vitest` binary with
   `--reporter=json --outputFile` and reads the report file. With `--staged`,
   Vitest runs on staged content and resolves the binary from worktree
-  `node_modules`; staged execution does not yet support Jest.
+  `node_modules`.
 - Jest runs the installed `node_modules/jest` binary with `--json
-  --outputFile --runTestsByPath --ci`.
+  --outputFile --runTestsByPath --ci`. With `--staged`, Jest runs on staged
+  content and resolves the binary from worktree `node_modules`.
 - Counts come from the JSON report. A missing tool, missing report or parse
   failure is `incomplete`, not a skip.
 - The adapter does not accept a configured `command`; use the command adapter

@@ -193,7 +193,7 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
   return {plan, evidence, evidenceFile, snapshot, snapshotFile: snapshotPath(root)};
 }
 
-// Plan and run selected Node, pytest, command or Vitest tests against one
+// Plan and run selected Node, pytest, command, Vitest or Jest tests against one
 // disposable copy of the staged index, not the worktree. Configuration,
 // discovery and the graph come from the snapshot; the Python interpreter,
 // configured command executables and node_modules tools still come from the
@@ -206,12 +206,12 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
     const config = loadStagedConfig(root, snapshot.root, configPath);
     const plan = planFromSource({root, configPath, options: {...options, staged: true}, env, snapshot, config});
     const selected = new Set(plan.selection.tests.map((test) => test.component));
-    const stagedAdapters = new Set(['node', 'pytest', 'command', 'vitest']);
+    const stagedAdapters = new Set(['node', 'pytest', 'command', 'vitest', 'jest']);
     const blocked = config.components
       .filter((component) => selected.has(component.id) && !stagedAdapters.has(component.adapter))
       .map((component) => `${component.id} (${component.adapter})`);
     if (blocked.length > 0) {
-      throw new ConfigError(`Staged execution supports only the Node, pytest, command and Vitest adapters; selected components need another adapter: ${blocked.join(', ')}`);
+      throw new ConfigError(`Staged execution supports only the Node, pytest, command, Vitest and Jest adapters; selected components need another adapter: ${blocked.join(', ')}`);
     }
     const execution = runSelection({
       root: snapshot.root,
