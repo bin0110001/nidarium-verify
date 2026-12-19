@@ -126,6 +126,16 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Clean packed install check (0.38.0)
+
+- `test/packed-install.test.js` runs `npm pack` and installs the tarball
+  offline into an empty directory outside the checkout.
+- It imports every package export, runs the skill entry point, and uses the
+  installed `nidarium-verify` command to run `init` and `plan` in a separate
+  Git repository.
+- The check uses only a local tarball. Publication, licensing and release
+  authority remain with the owner.
+
 ## Python and mixed-language example (0.37.0)
 
 - `examples/python-mixed/` is a small mixed repository with a Python pytest

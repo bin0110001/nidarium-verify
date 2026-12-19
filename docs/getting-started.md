@@ -32,6 +32,8 @@ node shared/scripts/check-repository-scan-provenance.js ../Nidarium
 
 Set NIDARIUM_SOURCE_DIR for the source-dependent test when Nidarium is not a sibling. A configured but invalid source is a failure. Fixture tests create isolated temporary data; inspect failures before cleaning any retained fixture. CI configuration is local preparation and is not evidence that hosted CI ran.
 
+`node --test test/packed-install.test.js` checks a clean packed install. It packs this checkout, installs the tarball offline into a temporary directory, and runs the installed command. It publishes nothing.
+
 The local standalone command is `nidarium-verify-tap --log ./check.tap -- node --test test/example.test.js`. It creates a new log and exit record; use a protected location and see [standalone TAP usage](standalone-tap.md) for required-case matching, error semantics and limitations.
 
 ## Add the skill to an agent

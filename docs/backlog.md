@@ -13,7 +13,7 @@ These are work items, not requirement records. Requirement state is in [requirem
 - General check orchestration, structured evidence and history, and a TableFlux profile remain unverified or absent; do not represent these as implemented.
 - Implement the planned verification scope `REQ-VIMP-013` to `REQ-VIMP-018`: shared impact representation, provider contract, static providers, baseline-aware findings, composable profiles and staged-content validation. None is implemented; see [requirement status](requirements-status.md).
 - Explore portable process/tool discovery only under docs/agent-next-task.md; callers retain command choice, reporting and release policy.
-- Verify a clean packed install outside Nidarium as part of release preparation. Python and mixed-language examples are in `examples/python-mixed/`.
+- Verify a clean packed install outside Nidarium as part of release preparation: a local check is in `test/packed-install.test.js` (0.38.0). Publishing and release preparation remain open.
 - Resolve distribution, licensing and release ownership before publishing. Requirement acceptance is separate from implementation.
 
 - Test adapters cover Node TAP, pytest, Vitest, Jest, Playwright, .NET TRX, Rust Cargo, Godot/GdUnit JUnit and configured commands. Local run history (append-only, under the run lock) and a consumer-supplied coverage map are implemented. Signed or consumer-owned evidence history, and release policy, remain open. Graphify support is a recommendation-only edge import (REQ-GRAPH-027).
