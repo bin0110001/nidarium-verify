@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {findingFingerprint} from './finding-identity.js';
 import {matchesAny} from './glob.js';
 import {CONFIGURED_STATIC_PROVIDER, STATIC_PLAN_SCHEMA, STATIC_SCHEMA} from './providers.js';
 import {isSafeRelative, normalizeRelative} from './util.js';
@@ -148,14 +149,16 @@ export function runConfiguredStatic({root, changes, checks, timeoutSeconds = 30,
     for (const file of existing) checked.add(file);
     const parsed = parseLocationFindings(`${result.stdout ?? ''}${result.stderr ?? ''}`, {root});
     for (const entry of parsed) {
-      findings.push({
+      const finding = {
         provider: CONFIGURED_STATIC_PROVIDER.id,
         rule: check.id,
         severity: 'error',
         path: entry.path,
         range: {start: {line: entry.line, column: entry.column}, end: null},
         message: entry.message
-      });
+      };
+      finding.fingerprint = findingFingerprint(finding);
+      findings.push(finding);
     }
     if (result.status !== 0 && parsed.length === 0) {
       incomplete.push({

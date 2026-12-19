@@ -26,11 +26,12 @@ import {readHistory} from './history.js';
 import {PROVIDER_SCHEMA, listProviders} from './providers.js';
 import {planNodeSyntax, runNodeSyntax} from './node-syntax.js';
 import {planConfiguredStatic, runConfiguredStatic} from './static-checks.js';
+import {compareStaticBaseline, loadStaticBaseline} from './baseline.js';
 import {resolveScope} from './scopes.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.44.0';
+export const VERSION = '0.45.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -46,6 +47,7 @@ Usage:
   nidarium-verify history [options]
   nidarium-verify syntax [scope] [options]
   nidarium-verify static [scope] [options]
+  nidarium-verify static [scope] --baseline FILE [options]
   nidarium-verify providers [options]
   nidarium-verify verify-evidence --evidence FILE [options]
 
@@ -63,6 +65,7 @@ Selection and execution:
   --no-report                  do not write evidence
   --format human|json          output format
   --plan                       list static files or checks without running commands (syntax, static)
+  --baseline FILE              compare static findings with a saved static JSON result (static only)
 
 Setup:
   --force                      replace an existing configuration (init only)
@@ -101,7 +104,7 @@ Exit codes:
   6 stale evidence or workspace, or a run lock is held
 `;
 
-const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph']);
+const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph', 'baseline']);
 const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version', 'plan']);
 const COMMANDS = ['init', 'doctor', 'plan', 'run', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
@@ -173,6 +176,8 @@ export function parseArgs(argv) {
   if (options.workingTree && (options.base || options.incremental)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
+  if (options.baseline && command !== 'static') throw new UsageError('--baseline is only valid for static');
+  if (options.baseline && options.plan) throw new UsageError('--baseline cannot be combined with --plan');
   if (command === 'regression' && action && !['add', 'list', 'remove', 'confirm'].includes(action)) {
     throw new UsageError('regression needs add, list, remove or confirm');
   }
@@ -369,6 +374,18 @@ function formatStatic(result) {
     lines.push('Incomplete:');
     for (const entry of result.incomplete) lines.push(`  ${entry.outcome} ${entry.path}: ${entry.detail}`);
   }
+  if (result.baseline) {
+    lines.push(`Baseline: ${result.baseline.status} (${result.baseline.path})${result.baseline.reason ? ` — ${result.baseline.reason}` : ''}`);
+    if (result.baseline.classifications.length > 0) {
+      lines.push('Baseline classifications:');
+      for (const entry of result.baseline.classifications) {
+        const finding = entry.finding;
+        const start = finding.range?.start;
+        const location = start?.line ? `:${start.line}${start.column ? `:${start.column}` : ''}` : '';
+        lines.push(`  ${entry.classification} ${finding.rule} ${finding.path}${location} ${finding.message}${entry.reason ? ` (${entry.reason})` : ''}`);
+      }
+    }
+  }
   return `${lines.join('\n')}\n`;
 }
 
@@ -497,7 +514,23 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
         checks: config.static_checks,
         timeoutSeconds: options.timeout ?? 30
       });
+      result.config_sha256 = config.configSha256;
+      if (options.baseline) {
+        const baselineFile = path.resolve(root, options.baseline);
+        const loaded = loadStaticBaseline(baselineFile);
+        const relativeBaseline = normalizeRelative(path.relative(root, baselineFile));
+        result.baseline = compareStaticBaseline({
+          result,
+          baseline: loaded.baseline,
+          baselinePath: isSafeRelative(relativeBaseline) ? relativeBaseline : baselineFile,
+          baselineProblem: loaded.status === 'loaded' ? null : {status: loaded.status, reason: loaded.reason},
+          baselineSha256: loaded.sha256,
+          changes: scope.changes,
+          configSha256: config.configSha256
+        });
+      }
       print(options.format === 'json' ? result : formatStatic(result), options.format);
+      if (result.baseline && result.baseline.status !== 'compatible') return EXIT.INCOMPLETE;
       if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
       if (result.status === 'findings') return EXIT.TESTS_FAILED;
       return EXIT.INCOMPLETE;

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {findingFingerprint} from './finding-identity.js';
 import {NODE_SYNTAX_PROVIDER, STATIC_PLAN_SCHEMA, STATIC_SCHEMA} from './providers.js';
 
 export {STATIC_SCHEMA};
@@ -109,14 +110,16 @@ export function runNodeSyntax({root, changes, command = process.execPath, timeou
     if (result.status === 0) continue;
     const parsed = parseSyntaxFailure(`${result.stdout ?? ''}${result.stderr ?? ''}`);
     if (parsed) {
-      findings.push({
+      const finding = {
         provider: NODE_SYNTAX_PROVIDER.id,
         rule: 'syntax-error',
         severity: 'error',
         path: file,
         range: {start: {line: parsed.line, column: parsed.column}, end: null},
         message: parsed.message
-      });
+      };
+      finding.fingerprint = findingFingerprint(finding);
+      findings.push(finding);
     } else {
       incomplete.push({
         path: file,

@@ -8,4 +8,4 @@ The original TAP boundary decision is in adr-0001-tap-summary.md. Later utility 
 
 The opt-in standalone Node TAP command composes existing capture, summary and required-case helpers. The operator selects the command and protects the output; no shell, release policy or persistent evidence service is introduced.
 
-Static checks are separate opt-in commands. `syntax` checks changed JavaScript files with `node --check`. `static` runs explicitly configured `static_checks` commands on matching changed files. `--plan` lists their work without running commands. Neither changes test selection or evidence.
+Static checks are separate opt-in commands. `syntax` checks changed JavaScript files with `node --check`. `static` runs explicitly configured `static_checks` commands on matching changed files. `--plan` lists their work without running commands. `static --baseline` compares normalized findings with a saved static JSON result and classifies them against its provider and configuration digest. Neither changes test selection or evidence.

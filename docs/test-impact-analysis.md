@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.44.0)
+# Test impact analysis and local verification (0.45.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -364,7 +364,8 @@ A syntax error becomes a normalized finding (exit 3):
   "severity": "error",
   "path": "src/bad.js",
   "range": {"start": {"line": 2, "column": 13}, "end": null},
-  "message": "SyntaxError: Unexpected token ';'"
+  "message": "SyntaxError: Unexpected token ';'",
+  "fingerprint": "sha256:..."
 }
 ```
 
@@ -396,7 +397,9 @@ expansion in `scope_expansions[]` as `{check, reason}`.
 The `location-lines` parser reads lines in the form `path:line:column: message`
 or `path:line: message`. It normalizes a path under the repository root and
 ignores other lines. Each finding uses the configured check `id` as `rule`, the
-`configured-static` provider and severity `error`:
+`configured-static` provider, severity `error` and a `fingerprint` from the
+provider, rule, path and message. The JSON result also records
+`config_sha256`.
 
 ```json
 {
@@ -405,7 +408,8 @@ ignores other lines. Each finding uses the configured check `id` as `rule`, the
   "severity": "error",
   "path": "src/app.js",
   "range": {"start": {"line": 1, "column": 5}, "end": null},
-  "message": "avoid BAD"
+  "message": "avoid BAD",
+  "fingerprint": "sha256:..."
 }
 ```
 
@@ -440,6 +444,35 @@ run when a command has no `{files}` token.
 A plan runs no command, writes no evidence and exits 0 unless the configuration
 or usage is invalid. A plan is not verification. Missing files stay in
 `missing`; a later run reports them as incomplete.
+
+## Baseline-aware findings (0.45.0)
+
+`static --baseline FILE` compares findings with a saved `static --format json`
+result. A compatible baseline has schema `nidarium-verify-static/v1`, the same
+provider identity and the same `config_sha256`. The tool only reads the
+baseline file; it does not write or replace one. Keep the trusted copy under
+owner control.
+
+A compatible baseline classifies each finding as:
+
+- `unchanged`: same provider, rule, path and message; line shifts do not matter.
+- `worsened`: same finding with a higher severity (`error` over `warning`).
+- `new`: no matching baseline finding.
+- `resolved`: a baseline finding on a file that the run checked.
+- `indeterminate`: a missing or incompatible baseline, a file the run did not
+  check, or an incomplete scan.
+
+Git rename information maps the old path to the new path. A changed
+configuration digest or provider version is incompatible. Missing or
+incompatible baselines make current findings `indeterminate` and exit 5.
+The JSON result adds `baseline` (`nidarium-verify-baseline-comparison/v1`) with
+`path`, `status`, `reason`, `sha256`, `config_sha256` and `classifications`.
+Blocking policy remains with project configuration; classifications do not
+change the exit code for a compatible baseline.
+
+This is a partial step for `REQ-VIMP-016`. Syntax baseline comparison, a
+protected baseline capture workflow, tool-version identity beyond the provider
+version and consumer blocking policy remain open.
 
 ## Evidence and local state
 

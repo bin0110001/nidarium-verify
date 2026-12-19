@@ -126,6 +126,31 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Baseline-aware static findings (0.45.0)
+
+- Static findings from `syntax` and `static` now include a line-independent
+  `fingerprint` from provider, rule, path and message. `static` results also
+  record `config_sha256`.
+- `static --baseline FILE` reads a saved `static --format json` result and
+  classifies findings as `new`, `worsened`, `unchanged`, `resolved` or
+  `indeterminate` in `nidarium-verify-baseline-comparison/v1`. The tool reads
+  the baseline file and never writes or replaces it.
+- Matching ignores line shifts and follows Git rename old paths. A baseline
+  with another schema, provider version or configuration digest is
+  incompatible. Missing or incompatible baselines make current findings
+  `indeterminate` and exit 5.
+- Baseline findings count as `resolved` only when the run finished and checked
+  that file (or its renamed target). Unchecked files and incomplete scans stay
+  `indeterminate`, so an excluded finding is not reported as resolved.
+- `configured-static` now declares `baseline_support: true`; other providers
+  still declare `false`.
+- This is a partial step for `REQ-VIMP-015` and `REQ-VIMP-016`. Syntax baseline
+  comparison, a protected baseline capture workflow, tool-version identity
+  beyond the provider version and consumer blocking policy remain open.
+- The focused test in `test/impact/baseline.test.js` checks all five
+  classifications, line shifts, renames, configuration and provider
+  incompatibility, missing or malformed baselines and incomplete scans.
+
 ## Static check plans (0.44.0)
 
 - `syntax --plan` and `static --plan` list the work without running

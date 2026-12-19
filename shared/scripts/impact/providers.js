@@ -38,7 +38,7 @@ export const CONFIGURED_STATIC_PROVIDER = {
   fallback: STATIC_FALLBACK,
   timeout: {precedence: ['--timeout'], default_seconds: 30},
   result_parser: 'location-lines',
-  baseline_support: false
+  baseline_support: true
 };
 
 export const NODE_SYNTAX_PROVIDER = {

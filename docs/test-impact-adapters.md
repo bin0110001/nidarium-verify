@@ -34,9 +34,11 @@ default. `node-syntax` uses the `node-syntax-error` parser and `configured-stati
 uses `location-lines`.
 
 These declarations cover the existing test adapters and the two static
-providers. Provider-backed planning, the remaining static providers and
+providers. Provider-backed planning, the remaining static providers and full
 baseline-aware findings are not implemented (`REQ-VIMP-014` to
-`REQ-VIMP-016`). `baseline_support` is `false` for every provider. `command`
+`REQ-VIMP-016`). `baseline_support` is `true` for `configured-static`, which
+supports `static --baseline` (0.45.0), and `false` for every other provider.
+`command`
 and `configured-static` declare no fixed languages or tool commands because the
 configuration selects them; `cargo`, `dotnet` and `godot` declare the component
 as the minimum safe scope because they run the project.

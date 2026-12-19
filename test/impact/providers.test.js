@@ -31,7 +31,7 @@ test('providers declare the contract for every existing adapter', () => {
   for (const provider of providers) {
     for (const field of FIELDS) assert.ok(field in provider, `${provider.id} should declare ${field}`);
     assert.ok(['test', 'static'].includes(provider.category));
-    assert.equal(provider.baseline_support, false);
+    assert.equal(provider.baseline_support, provider.id === 'configured-static');
     assert.ok(['test-file', 'component', 'file'].includes(provider.minimum_safe_scope));
     assert.equal(typeof provider.incremental, 'boolean');
     assert.ok(Array.isArray(provider.languages));
