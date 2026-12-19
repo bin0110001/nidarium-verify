@@ -23,10 +23,11 @@ import {
 import {loadCoverageMap, parseLcov, recordCoverage, removeCoverage, coverageMapPath} from './coverage.js';
 import {importGraphify, loadGraphifyEdges, removeGraphify} from './graphify.js';
 import {readHistory} from './history.js';
+import {PROVIDER_SCHEMA, listProviders} from './providers.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.38.0';
+export const VERSION = '0.39.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -40,6 +41,7 @@ Usage:
   nidarium-verify coverage import|list|remove [options]
   nidarium-verify graphify import|show|remove [options]
   nidarium-verify history [options]
+  nidarium-verify providers [options]
   nidarium-verify verify-evidence --evidence FILE [options]
 
 Comparison scope (choose one; default --working-tree):
@@ -87,7 +89,7 @@ Exit codes:
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph']);
 const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version']);
-const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'regression', 'coverage', 'graphify', 'history', 'verify-evidence', 'help', 'version'];
+const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -333,6 +335,16 @@ function formatGraphify(result) {
   return result.path ? `${result.edges} edge(s) in ${result.path}\n` : 'No Graphify edges recorded.\n';
 }
 
+function formatProviders(result) {
+  const lines = [`nidarium-verify providers (${result.providers.length})`];
+  for (const provider of result.providers) {
+    const languages = provider.languages.length > 0 ? provider.languages.join(', ') : 'any language';
+    const prerequisites = [...provider.tool_commands, ...provider.tool_modules, ...provider.file_prerequisites];
+    lines.push(`  ${provider.id} (${provider.category}): ${languages}; requires ${prerequisites.join(', ') || 'configured command'}; parser ${provider.result_parser}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 function formatHistory(result) {
   if (result.records.length === 0) return `No runs recorded in ${result.path}.\n`;
   const lines = result.records.map((record) => {
@@ -386,6 +398,11 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
   }
   if (command === 'version') {
     process.stdout.write(`${VERSION}\n`);
+    return EXIT.OK;
+  }
+  if (command === 'providers') {
+    const result = {schema: PROVIDER_SCHEMA, command: 'providers', providers: listProviders()};
+    print(options.format === 'json' ? result : formatProviders(result), options.format);
     return EXIT.OK;
   }
   const root = path.resolve(cwd, options.root ?? '.');

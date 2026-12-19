@@ -1,0 +1,141 @@
+export const PROVIDER_SCHEMA = 'nidarium-verify-providers/v1';
+
+const JS_FILES = ['*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.tsx', '*.mts', '*.cts'];
+const TIMEOUT = {
+  precedence: ['--timeout', 'component.timeout_seconds', 'execution.timeout_seconds'],
+  default_seconds: 900
+};
+const FALLBACK = {
+  unknown_dependency: 'component',
+  no_dependents: 'component',
+  deleted_or_renamed: 'component',
+  shared_fixture: 'owning-components-or-full-suite',
+  build_or_config_change: 'full-suite',
+  unmapped_file: 'full-suite',
+  full_suite_trigger: 'full-suite'
+};
+
+function testProvider({
+  id,
+  languages,
+  files,
+  toolCommands = [],
+  toolModules = [],
+  filePrerequisites = [],
+  required = [],
+  optional = [],
+  scope,
+  incremental = true,
+  parser
+}) {
+  return {
+    id,
+    version: 1,
+    category: 'test',
+    languages,
+    files,
+    tool_commands: toolCommands,
+    tool_modules: toolModules,
+    file_prerequisites: filePrerequisites,
+    config: {required, optional},
+    minimum_safe_scope: scope,
+    incremental,
+    fallback: FALLBACK,
+    timeout: TIMEOUT,
+    result_parser: parser,
+    baseline_support: false
+  };
+}
+
+// Declarations for the existing test adapters. They are built-in data only:
+// reading them plans nothing and runs no command.
+const PROVIDERS = [
+  testProvider({
+    id: 'cargo',
+    languages: ['rust'],
+    files: ['*.rs'],
+    toolCommands: ['cargo'],
+    required: ['project'],
+    scope: 'component',
+    incremental: false,
+    parser: 'cargo-summary'
+  }),
+  testProvider({
+    id: 'command',
+    languages: [],
+    files: [],
+    required: ['command', 'success_pattern'],
+    scope: 'component',
+    parser: 'success-pattern'
+  }),
+  testProvider({
+    id: 'dotnet',
+    languages: ['csharp'],
+    files: ['*.cs'],
+    toolCommands: ['dotnet'],
+    required: ['project'],
+    scope: 'component',
+    incremental: false,
+    parser: 'trx'
+  }),
+  testProvider({
+    id: 'godot',
+    languages: ['gdscript'],
+    files: ['*.gd'],
+    toolCommands: ['godot'],
+    filePrerequisites: ['addons/gdUnit4/bin/GdUnitCmdTool.gd'],
+    required: ['project'],
+    scope: 'component',
+    incremental: false,
+    parser: 'junit'
+  }),
+  testProvider({
+    id: 'jest',
+    languages: ['javascript', 'typescript'],
+    files: JS_FILES,
+    toolCommands: ['node'],
+    filePrerequisites: ['node_modules/jest'],
+    scope: 'test-file',
+    parser: 'jest-json'
+  }),
+  testProvider({
+    id: 'node',
+    languages: ['javascript', 'typescript'],
+    files: JS_FILES,
+    toolCommands: ['node'],
+    scope: 'test-file',
+    parser: 'node-tap-summary'
+  }),
+  testProvider({
+    id: 'playwright',
+    languages: ['javascript', 'typescript'],
+    files: JS_FILES,
+    toolCommands: ['node'],
+    filePrerequisites: ['node_modules/@playwright/test'],
+    scope: 'test-file',
+    parser: 'playwright-json'
+  }),
+  testProvider({
+    id: 'pytest',
+    languages: ['python'],
+    files: ['*.py', '*.pyi'],
+    toolCommands: ['python'],
+    toolModules: ['pytest'],
+    optional: ['python_roots'],
+    scope: 'test-file',
+    parser: 'pytest-summary'
+  }),
+  testProvider({
+    id: 'vitest',
+    languages: ['javascript', 'typescript'],
+    files: JS_FILES,
+    toolCommands: ['node'],
+    filePrerequisites: ['node_modules/vitest'],
+    scope: 'test-file',
+    parser: 'vitest-json'
+  })
+];
+
+export function listProviders() {
+  return structuredClone(PROVIDERS);
+}

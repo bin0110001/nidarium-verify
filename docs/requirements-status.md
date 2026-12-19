@@ -19,7 +19,7 @@ Verify has 6 approved active requirements, all planned, and 0 verified, so 6 are
 - `REQ-VIMP-010`: the portable skill exists; adoption in a consumer repository is not observed.
 - `REQ-VIMP-011`: no reporter. Status publication and signing are consumer policy, so define it at the authorized boundary or keep it deferred.
 - `REQ-VIMP-013`: versioned shared impact representation with changed ranges; planned only, not implemented.
-- `REQ-VIMP-014`: replaceable verification provider contract; planned only, not implemented.
+- `REQ-VIMP-014`: provider declarations for the existing test adapters exist (`providers` command, 0.39.0); provider-backed planning, finding normalization and static providers remain open; planned only, not verified.
 - `REQ-VIMP-015`: static verification providers and explicit failure outcomes; planned only, not implemented.
 - `REQ-VIMP-016`: baseline-aware findings; planned only, not implemented.
 - `REQ-VIMP-017`: composable checks and profiles; planned only, not implemented.

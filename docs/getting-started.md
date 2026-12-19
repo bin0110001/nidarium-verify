@@ -8,6 +8,7 @@ node shared/scripts/nidarium-verify.js init
 node shared/scripts/nidarium-verify.js doctor
 node shared/scripts/nidarium-verify.js plan --working-tree --config path/to/nidarium-verify.yaml
 node shared/scripts/nidarium-verify.js run --working-tree --format json
+node shared/scripts/nidarium-verify.js providers --format json
 ```
 
 It needs a Git repository with at least one commit and a version 1 configuration. See [test impact analysis](test-impact-analysis.md). The existing TAP, scanning, SBOM and fixture helpers remain available.

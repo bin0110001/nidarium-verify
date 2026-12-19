@@ -126,6 +126,21 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Provider declarations (0.39.0)
+
+- `nidarium-verify providers [--format json]` lists one declaration for each
+  built-in test adapter: identifier, version, category, languages, files, tool
+  commands, tool modules, file prerequisites, configuration schema, minimum
+  safe scope, incremental capability, fallback, timeout, result parser and
+  baseline support. The fallback and timeout fields match the selector and
+  runner rules.
+- The command reads built-in data only. It needs no repository or configuration
+  and runs no command.
+- This is a partial step for `REQ-VIMP-014`. Provider-backed planning, static
+  providers, baseline findings and profiles remain unimplemented.
+- The focused test in `test/impact/providers.test.js` checks the declarations
+  and the command.
+
 ## Clean packed install check (0.38.0)
 
 - `test/packed-install.test.js` runs `npm pack` and installs the tarball

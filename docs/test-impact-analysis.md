@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.38.0)
+# Test impact analysis and local verification (0.39.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -251,6 +251,7 @@ nidarium-verify regression list
 | `coverage import\|list\|remove` | Record which source files a test executed (from LCOV) so a change to one of them selects that test |
 | `graphify import\|show\|remove` | Record Graphify edges that recommend extra tests; never replace a required check |
 | `history [--limit N]` | List the recorded runs, newest last |
+| `providers` | List the built-in test adapter declarations; runs no command |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
 
 | Exit code | Meaning |

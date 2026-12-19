@@ -5,6 +5,35 @@ adapter for test execution and the dependency scanner is chosen from the file
 extension. Adapters are replaceable; adding a runner does not change the
 selection rules or the evidence schema.
 
+## Provider declarations (0.39.0)
+
+`nidarium-verify providers [--format json]` lists one declaration for each
+built-in test adapter. A declaration gives its identifier, version, category,
+languages, files, tool commands, tool modules, file prerequisites,
+configuration schema (`required` and optional adapter keys), minimum safe
+scope, incremental capability, fallback, timeout, result parser and baseline
+support. The command reads built-in data only: it needs no repository or
+configuration and runs no command.
+
+`tool_commands` lists the executable commands. `tool_modules` lists modules
+that a command must load; the Python adapter runs `python -m pytest`.
+`file_prerequisites` lists repository paths that the adapter resolves under
+the repository root or the project directory. `fallback` lists the selector's
+conservative expansions: an unknown dependency, a missing dependent or a
+deleted file expands to the owning component; a shared fixture without a
+dependent expands to its owning components, or the full suite when no
+component owns it; build or configuration changes, unmapped files and
+full-suite triggers expand to the full suite. `timeout` gives the precedence
+`--timeout`, `component.timeout_seconds`, `execution.timeout_seconds`, with a
+default of 900 seconds.
+
+These declarations describe the existing test adapters. Provider-backed
+planning, static providers and baseline-aware findings are not implemented
+(`REQ-VIMP-014` to `REQ-VIMP-016`). `baseline_support` is `false` for every
+provider. `command` declares no fixed languages or files because the
+configuration selects them; `cargo`, `dotnet` and `godot` declare the component
+as the minimum safe scope because they run the project.
+
 Each adapter records `failed_tests` for the component where its tool prints
 names. Node TAP titles with the failed file from the TAP `location`, pytest
 `FAILED` lines, Vitest and Jest JSON assertions, Playwright JSON specs, TRX
