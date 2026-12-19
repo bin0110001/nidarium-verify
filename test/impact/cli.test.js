@@ -57,11 +57,17 @@ test('Incremental scope starts from the last successful snapshot and never claim
   assert.equal(incremental.scope.kind, 'incremental');
   assert.equal(incremental.scope.delivery, false);
   assert.deepEqual(incremental.changes.map((change) => change.path), ['src/other.js']);
+  assert.deepEqual(incremental.changes[0].ranges, [{start: 1, end: 1}]);
   run = repo.run(['run', '--incremental', '--format', 'json']);
   assert.equal(run.status, 0, run.stderr);
   const settled = plan(repo, ['--incremental']);
   assert.equal(settled.changes.length, 0);
   assert.equal(settled.selection.selected_count, 0);
+  repo.write({'src/util.js': 'export const value = 3;\n'});
+  const dirtyAgain = plan(repo, ['--incremental']);
+  const util = dirtyAgain.changes.find((change) => change.path === 'src/util.js');
+  assert.ok(util);
+  assert.ok(!('ranges' in util), 'a file already dirty at snapshot time has no ranges');
 });
 
 test('Delivery scope includes multiple commits and uncommitted work', (t) => {
@@ -78,6 +84,7 @@ test('Delivery scope includes multiple commits and uncommitted work', (t) => {
   assert.ok(delivery.changes.some((change) => change.path === 'src/util.js'));
   assert.ok(delivery.changes.some((change) => change.path === 'src/other.js'));
   assert.ok(delivery.changes.some((change) => change.path === 'tests/other.test.js'));
+  assert.deepEqual(delivery.changes.find((change) => change.path === 'src/other.js').ranges, [{start: 1, end: 1}]);
   assert.ok(delivery.selection.tests.some((entry) => entry.path === 'tests/util.test.js'));
   assert.ok(delivery.selection.tests.some((entry) => entry.path === 'tests/other.test.js'));
 });

@@ -61,6 +61,42 @@ test('Content digest binds to file content, not timestamps, and ignores state fi
   assert.notEqual(contentDigest(repo.root).digest, first.digest);
 });
 
+test('Changed line ranges come from Git diffs and merge adjacent lines', (t) => {
+  const repo = makeRepo(t, {
+    'src/a.js': 'line 1\nline 2\nline 3\nline 4\nline 5\nline 6\n',
+    'src/b.js': 'one\ntwo\nthree\n'
+  });
+  repo.write({
+    'src/a.js': 'line 1\nline 2 changed\nline 3\nline 4\nline 5\nline 6\nline 7\n'
+  });
+  repo.write({'src/b.js': 'one\nthree\n'});
+  repo.remove('src/b.js');
+  repo.write({'src/new.js': 'new one\nnew two\n'});
+  repo.git('add', 'src/new.js');
+  repo.write({'src/untracked.js': 'untracked\n'});
+  let changes = workingTreeChanges(repo.root);
+  assert.deepEqual(changes.find((change) => change.path === 'src/a.js').ranges, [{start: 2, end: 2}, {start: 7, end: 7}]);
+  assert.deepEqual(changes.find((change) => change.path === 'src/new.js').ranges, [{start: 1, end: 2}]);
+  assert.ok(!('ranges' in changes.find((change) => change.path === 'src/untracked.js')));
+  assert.ok(!('ranges' in changes.find((change) => change.path === 'src/b.js')));
+
+  repo.git('reset', '-q', '--hard');
+  repo.remove('src/untracked.js');
+  repo.write({'src/b.js': 'one\nthree\n'});
+  changes = workingTreeChanges(repo.root);
+  assert.ok(!('ranges' in changes.find((change) => change.path === 'src/b.js')), 'a deletion-only change has no new-file range');
+});
+
+test('Delivery scope carries accurate line ranges across commits and the working tree', (t) => {
+  const repo = makeRepo(t, {'src/a.js': 'line 1\nline 2\nline 3\nline 4\nline 5\n'});
+  repo.git('checkout', '-qb', 'feature');
+  repo.write({'src/a.js': 'line 1\nline 2\nline 3 changed\nline 4\nline 5\n'});
+  repo.commit('feature');
+  repo.write({'src/a.js': 'line 1\nline 2\nline 3 changed\nline 4\nline 5 changed\n'});
+  const delivery = deliveryChanges(repo.root, 'main');
+  assert.deepEqual(delivery.changes.find((change) => change.path === 'src/a.js').ranges, [{start: 3, end: 3}, {start: 5, end: 5}]);
+});
+
 test('Missing history and unusable snapshots fail explicitly', (t) => {
   const repo = makeRepo(t);
   assert.throws(() => headCommit(repo.root), /no commit history/);

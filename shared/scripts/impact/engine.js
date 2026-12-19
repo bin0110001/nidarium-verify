@@ -65,7 +65,8 @@ export function planVerification({root, configPath = null, options = {}, env = p
     changes: [...scope.changes].sort((left, right) => left.path.localeCompare(right.path, 'en')).map((change) => ({
       status: change.status,
       path: change.path,
-      old_path: change.oldPath ?? null
+      old_path: change.oldPath ?? null,
+      ...(change.ranges?.length ? {ranges: change.ranges} : {})
     })),
     selection: {
       mode: selection.mode,

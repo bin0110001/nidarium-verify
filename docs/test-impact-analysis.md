@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.39.0)
+# Test impact analysis and local verification (0.40.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -62,6 +62,13 @@ not after a failure, timeout or workspace change.
 Missing commits, an unresolvable reference, a merge base that does not exist
 and an unusable snapshot are explicit errors. Incremental output always says
 that it is not delivery validation.
+
+Plan `changes[]` entries have `status`, `path` and `old_path`. When Git reports
+new-file lines, they also have `ranges`: sorted 1-based inclusive `{start, end}`
+objects, with adjacent and overlapping hunks merged. Untracked files, deleted
+files and pure renames have no ranges. For `--incremental`, a file that was
+already modified when the snapshot was written has no ranges, because the
+snapshot stores hashes, not content. Evidence output does not include ranges.
 
 ## Selection rules
 

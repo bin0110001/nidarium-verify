@@ -126,6 +126,21 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Changed ranges in plan output (0.40.0)
+
+- Plan `changes[]` entries add `ranges` when Git reports new-file lines:
+  sorted 1-based inclusive `{start, end}` objects, with adjacent and
+  overlapping hunks merged.
+- Working-tree, delivery and incremental scopes compute ranges from the diff of
+  the compared content. Untracked, deleted and pure renamed files have no
+  ranges. Incremental changes omit ranges for files that were already modified
+  at snapshot time, because the snapshot stores hashes only.
+- Evidence output is unchanged.
+- This is a partial step for `REQ-VIMP-013`. The provider-neutral shared
+  representation is not implemented.
+- Focused tests in `test/impact/git.test.js` and `test/impact/cli.test.js`
+  check the ranges.
+
 ## Provider declarations (0.39.0)
 
 - `nidarium-verify providers [--format json]` lists one declaration for each

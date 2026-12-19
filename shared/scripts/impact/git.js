@@ -93,6 +93,84 @@ function diffUnstaged(root) {
   return parseNameStatus(runGit(root, ['diff', '--name-status', '-M', '-z', '--']));
 }
 
+function unquotePath(value) {
+  if (!value.startsWith('"') || !value.endsWith('"')) return value;
+  const bytes = [];
+  for (let index = 1; index < value.length - 1; index += 1) {
+    let character = value[index];
+    if (character !== '\\') {
+      bytes.push(...Buffer.from(character, 'utf8'));
+      continue;
+    }
+    character = value[++index];
+    if (/[0-7]/.test(character)) {
+      let octal = character;
+      while (octal.length < 3 && /[0-7]/.test(value[index + 1] ?? '')) octal += value[++index];
+      bytes.push(parseInt(octal, 8));
+    } else {
+      const escapes = {n: 10, t: 9, r: 13, '"': 34, '\\': 92};
+      bytes.push(escapes[character] ?? character.charCodeAt(0));
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
+function mergeRanges(list) {
+  const sorted = [...list].sort((left, right) => left.start - right.start || left.end - right.end);
+  const merged = [];
+  for (const range of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && range.start <= last.end + 1) last.end = Math.max(last.end, range.end);
+    else merged.push({...range});
+  }
+  return merged;
+}
+
+function parseDiffRanges(output) {
+  const ranges = new Map();
+  let current = null;
+  let inHunk = false;
+  for (const raw of String(output).split(/\r?\n/)) {
+    if (raw.startsWith('diff --git ')) {
+      current = null;
+      inHunk = false;
+      continue;
+    }
+    if (!inHunk && raw.startsWith('+++ ')) {
+      let target = raw.slice(4);
+      target = target.startsWith('"') ? unquotePath(target) : target.replace(/\t$/, '');
+      current = target.startsWith('b/') ? normalizeRelative(target.slice(2)) : null;
+      continue;
+    }
+    if (!raw.startsWith('@@ ')) continue;
+    inHunk = true;
+    if (!current) continue;
+    const match = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(raw);
+    if (!match) continue;
+    const start = Number(match[1]);
+    const length = match[2] === undefined ? 1 : Number(match[2]);
+    if (length === 0) continue;
+    if (!ranges.has(current)) ranges.set(current, []);
+    ranges.get(current).push({start, end: start + length - 1});
+  }
+  for (const [file, list] of ranges) ranges.set(file, mergeRanges(list));
+  return ranges;
+}
+
+// Line ranges in the new version of each changed file, from a Git diff.
+export function diffRanges(root, revisions) {
+  const output = runGit(root, ['-c', 'core.quotePath=false', 'diff', '--unified=0', '--no-color', '--no-ext-diff', '--no-textconv', '-M', ...revisions, '--']);
+  return parseDiffRanges(output);
+}
+
+function withRanges(changes, ranges) {
+  return changes.map((change) => {
+    const {ranges: _previous, ...rest} = change;
+    const list = ranges.get(change.path);
+    return list && list.length > 0 ? {...rest, ranges: list} : rest;
+  });
+}
+
 function isStatePath(file) {
   return normalizeRelative(file).startsWith('.nidarium-verify/');
 }
@@ -119,20 +197,27 @@ export function mergeChanges(...lists) {
 
 export function workingTreeChanges(root) {
   headCommit(root);
-  return mergeChanges(diffNameStatus(root, '--cached'), diffUnstaged(root), untracked(root))
+  const changes = mergeChanges(diffNameStatus(root, '--cached'), diffUnstaged(root), untracked(root))
     .filter((change) => !isStatePath(change.path));
+  return withRanges(changes, diffRanges(root, ['HEAD']));
 }
 
 export function rangeChanges(root, from, to) {
-  return mergeChanges(diffNameStatus(root, resolveRef(root, from), resolveRef(root, to)));
+  const fromRevision = resolveRef(root, from);
+  const toRevision = resolveRef(root, to);
+  return withRanges(
+    mergeChanges(diffNameStatus(root, fromRevision, toRevision)),
+    diffRanges(root, [fromRevision, toRevision])
+  );
 }
 
 export function deliveryChanges(root, base) {
   const head = headCommit(root);
   const baseCommit = resolveRef(root, base);
   const merge = mergeBase(root, baseCommit, head);
+  const changes = mergeChanges(diffNameStatus(root, merge, head), workingTreeChanges(root));
   return {
-    changes: mergeChanges(diffNameStatus(root, merge, head), workingTreeChanges(root)),
+    changes: withRanges(changes, diffRanges(root, [merge])),
     base: baseCommit,
     mergeBase: merge,
     head
