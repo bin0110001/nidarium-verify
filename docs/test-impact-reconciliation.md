@@ -126,6 +126,24 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## JavaScript syntax provider (0.42.0)
+
+- `nidarium-verify syntax [scope]` is the first static provider. It checks
+  changed `.js`, `.mjs` and `.cjs` files with `node --check` and needs no
+  configuration.
+- Syntax errors become normalized findings with provider, rule, severity,
+  path, range and message. The provider is also declared in `providers` as
+  `node-syntax` (category `static`, minimum safe scope `file`).
+- Unsupported `.jsx`, `.ts`, `.tsx`, `.mts` and `.cts` files, a missing tool,
+  unparsable `node --check` output, timeouts and missing files are explicit
+  non-success outcomes. Deleted files are skipped and a clean change with no
+  JavaScript files reports `no-files`.
+- This is a partial step for `REQ-VIMP-015`. Formatting, lint, type checking,
+  complexity and configured static commands remain open.
+- The focused tests in `test/impact/syntax.test.js` and
+  `test/impact/providers.test.js` check the outcomes, finding shape and
+  declaration.
+
 ## Shared impact representation (0.41.0)
 
 - `plan.impact` adds a versioned representation (`nidarium-verify-impact/v1`)

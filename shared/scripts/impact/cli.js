@@ -24,10 +24,12 @@ import {loadCoverageMap, parseLcov, recordCoverage, removeCoverage, coverageMapP
 import {importGraphify, loadGraphifyEdges, removeGraphify} from './graphify.js';
 import {readHistory} from './history.js';
 import {PROVIDER_SCHEMA, listProviders} from './providers.js';
+import {runNodeSyntax} from './node-syntax.js';
+import {resolveScope} from './scopes.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.41.0';
+export const VERSION = '0.42.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -41,6 +43,7 @@ Usage:
   nidarium-verify coverage import|list|remove [options]
   nidarium-verify graphify import|show|remove [options]
   nidarium-verify history [options]
+  nidarium-verify syntax [scope] [options]
   nidarium-verify providers [options]
   nidarium-verify verify-evidence --evidence FILE [options]
 
@@ -77,6 +80,10 @@ Graphify recommendations (add tests; never replace a required check):
 History:
   --limit N                    show the last N runs (default: 20)
 
+Static syntax:
+  syntax checks changed .js, .mjs and .cjs files with node --check; it needs no
+  configuration and reports findings directly.
+
 Evidence:
   --require-delivery           reject incremental or working-tree evidence
 
@@ -89,7 +96,7 @@ Exit codes:
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph']);
 const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version']);
-const COMMANDS = ['init', 'doctor', 'plan', 'run', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
+const COMMANDS = ['init', 'doctor', 'plan', 'run', 'syntax', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -335,6 +342,28 @@ function formatGraphify(result) {
   return result.path ? `${result.edges} edge(s) in ${result.path}\n` : 'No Graphify edges recorded.\n';
 }
 
+function formatSyntax(result) {
+  const lines = [
+    `nidarium-verify syntax (${result.provider.id})`,
+    `Status: ${result.status}${result.reason ? ` — ${result.reason}` : ''}`,
+    `Checked: ${result.checked.length} file(s)`
+  ];
+  if (result.unsupported.length > 0) lines.push(`Unsupported: ${result.unsupported.join(', ')}`);
+  if (result.findings.length > 0) {
+    lines.push('Findings:');
+    for (const finding of result.findings) {
+      const start = finding.range?.start;
+      const location = start?.line ? `:${start.line}${start.column ? `:${start.column}` : ''}` : '';
+      lines.push(`  ${finding.severity} ${finding.rule} ${finding.path}${location} ${finding.message}`);
+    }
+  }
+  if (result.incomplete.length > 0) {
+    lines.push('Incomplete:');
+    for (const entry of result.incomplete) lines.push(`  ${entry.outcome} ${entry.path}: ${entry.detail}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 function formatProviders(result) {
   const lines = [`nidarium-verify providers (${result.providers.length})`];
   for (const provider of result.providers) {
@@ -407,6 +436,15 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
   }
   const root = path.resolve(cwd, options.root ?? '.');
   try {
+    if (command === 'syntax') {
+      assertRepositoryRoot(root);
+      const scope = resolveScope({root, options});
+      const result = runNodeSyntax({root, changes: scope.changes, timeoutSeconds: options.timeout ?? 30});
+      print(options.format === 'json' ? result : formatSyntax(result), options.format);
+      if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
+      if (result.status === 'findings') return EXIT.TESTS_FAILED;
+      return EXIT.INCOMPLETE;
+    }
     if (command === 'init') {
       const result = initProject({root, target: options.config ?? null, force: Boolean(options.force)});
       print(options.format === 'json' ? {schema: 'nidarium-verify-init/v1', ...result} : formatInit(result), options.format);

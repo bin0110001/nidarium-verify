@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.41.0)
+# Test impact analysis and local verification (0.42.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -270,7 +270,8 @@ nidarium-verify regression list
 | `coverage import\|list\|remove` | Record which source files a test executed (from LCOV) so a change to one of them selects that test |
 | `graphify import\|show\|remove` | Record Graphify edges that recommend extra tests; never replace a required check |
 | `history [--limit N]` | List the recorded runs, newest last |
-| `providers` | List the built-in test adapter declarations; runs no command |
+| `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed |
+| `providers` | List the built-in provider declarations; runs no command |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
 
 | Exit code | Meaning |
@@ -278,9 +279,9 @@ nidarium-verify regression list
 | 0 | Success or no tests required |
 | 1 | Internal error |
 | 2 | No tests discovered unexpectedly |
-| 3 | Selected tests failed |
+| 3 | Selected tests failed or static findings were found |
 | 4 | Invalid configuration, history or usage |
-| 5 | Incomplete execution: timeout, missing runner or no trustworthy summary |
+| 5 | Incomplete execution: timeout, missing runner or tool, unsupported scope, parser failure or no trustworthy summary |
 | 6 | Stale evidence or workspace changed during execution |
 
 Human output lists changes, selected and excluded counts, reasons and fallback
@@ -321,6 +322,43 @@ inputs produce identical JSON.
 A timeout, a missing summary or a zero exit without required evidence is an
 `incomplete` result. Test output is redacted with the existing `redactLog`
 helper and bounded.
+
+## Static syntax check (0.42.0)
+
+The `syntax` command is the first static provider. It needs a Git repository but
+no `nidarium-verify` configuration. It checks the changed `.js`, `.mjs` and
+`.cjs` files in the chosen comparison scope with `node --check` and uses the
+`node-syntax` provider (`node-syntax-error` parser, 30 second default timeout,
+`--timeout` override).
+
+```sh
+nidarium-verify syntax --working-tree --format json
+nidarium-verify syntax --base main
+```
+
+A clean run reports `passed` (exit 0). A changed `.jsx`, `.ts`, `.tsx`, `.mts`
+or `.cts` file is listed in `unsupported`; when no findings or incomplete checks
+exist, the status is `unsupported` (exit 5). No changed JavaScript files gives
+`no-files` (exit 0). Deleted files are skipped.
+
+A syntax error becomes a normalized finding (exit 3):
+
+```json
+{
+  "provider": "node-syntax",
+  "rule": "syntax-error",
+  "severity": "error",
+  "path": "src/bad.js",
+  "range": {"start": {"line": 2, "column": 13}, "end": null},
+  "message": "SyntaxError: Unexpected token ';'"
+}
+```
+
+Explicit non-success outcomes keep a failed check from looking clean:
+`missing-tool` when `node --check` cannot start, `parser-failure` when its
+output has no parseable syntax error, and `incomplete` for a timeout or a
+missing file (each exit 5). The JSON output lists `checked`, `unsupported`,
+`findings` and `incomplete`. A finding is not a release decision.
 
 ## Evidence and local state
 

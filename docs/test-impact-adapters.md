@@ -8,31 +8,34 @@ selection rules or the evidence schema.
 ## Provider declarations (0.39.0)
 
 `nidarium-verify providers [--format json]` lists one declaration for each
-built-in test adapter. A declaration gives its identifier, version, category,
-languages, files, tool commands, tool modules, file prerequisites,
-configuration schema (`required` and optional adapter keys), minimum safe
-scope, incremental capability, fallback, timeout, result parser and baseline
-support. The command reads built-in data only: it needs no repository or
-configuration and runs no command.
+built-in test adapter and the `node-syntax` static provider. A declaration
+gives its identifier, version, category, languages, files, tool commands, tool
+modules, file prerequisites, configuration schema (`required` and optional
+adapter keys), minimum safe scope, incremental capability, fallback, timeout,
+result parser and baseline support. The command reads built-in data only: it
+needs no repository or configuration and runs no command.
 
 `tool_commands` lists the executable commands. `tool_modules` lists modules
 that a command must load; the Python adapter runs `python -m pytest`.
 `file_prerequisites` lists repository paths that the adapter resolves under
-the repository root or the project directory. `fallback` lists the selector's
-conservative expansions: an unknown dependency, a missing dependent or a
-deleted file expands to the owning component; a shared fixture without a
-dependent expands to its owning components, or the full suite when no
+the repository root or the project directory. For test adapters, `fallback`
+lists the selector's conservative expansions: an unknown dependency, a missing
+dependent or a deleted file expands to the owning component; a shared fixture
+without a dependent expands to its owning components, or the full suite when no
 component owns it; build or configuration changes, unmapped files and
-full-suite triggers expand to the full suite. `timeout` gives the precedence
-`--timeout`, `component.timeout_seconds`, `execution.timeout_seconds`, with a
-default of 900 seconds.
+full-suite triggers expand to the full suite. Test adapters use the precedence
+`--timeout`, `component.timeout_seconds`, `execution.timeout_seconds` with a
+default of 900 seconds. The `node-syntax` static provider declares
+`missing-tool`, `unsupported`, `parser-failure` and `incomplete` outcomes, a
+`file` minimum safe scope and a 30 second `--timeout` default.
 
-These declarations describe the existing test adapters. Provider-backed
-planning, static providers and baseline-aware findings are not implemented
-(`REQ-VIMP-014` to `REQ-VIMP-016`). `baseline_support` is `false` for every
-provider. `command` declares no fixed languages or files because the
-configuration selects them; `cargo`, `dotnet` and `godot` declare the component
-as the minimum safe scope because they run the project.
+These declarations cover the existing test adapters and the first static
+provider. Provider-backed planning, the remaining static providers and
+baseline-aware findings are not implemented (`REQ-VIMP-014` to
+`REQ-VIMP-016`). `baseline_support` is `false` for every provider. `command`
+declares no fixed languages or files because the configuration selects them;
+`cargo`, `dotnet` and `godot` declare the component as the minimum safe scope
+because they run the project.
 
 Each adapter records `failed_tests` for the component where its tool prints
 names. Node TAP titles with the failed file from the TAP `location`, pytest

@@ -14,6 +14,30 @@ const FALLBACK = {
   unmapped_file: 'full-suite',
   full_suite_trigger: 'full-suite'
 };
+const STATIC_FALLBACK = {
+  missing_tool: 'missing-tool',
+  unsupported_scope: 'unsupported',
+  parser_failure: 'parser-failure',
+  incomplete_scan: 'incomplete'
+};
+
+export const NODE_SYNTAX_PROVIDER = {
+  id: 'node-syntax',
+  version: 1,
+  category: 'static',
+  languages: ['javascript'],
+  files: ['*.js', '*.mjs', '*.cjs'],
+  tool_commands: ['node'],
+  tool_modules: [],
+  file_prerequisites: [],
+  config: {required: [], optional: []},
+  minimum_safe_scope: 'file',
+  incremental: true,
+  fallback: STATIC_FALLBACK,
+  timeout: {precedence: ['--timeout'], default_seconds: 30},
+  result_parser: 'node-syntax-error',
+  baseline_support: false
+};
 
 function testProvider({
   id,
@@ -106,6 +130,7 @@ const PROVIDERS = [
     scope: 'test-file',
     parser: 'node-tap-summary'
   }),
+  NODE_SYNTAX_PROVIDER,
   testProvider({
     id: 'playwright',
     languages: ['javascript', 'typescript'],

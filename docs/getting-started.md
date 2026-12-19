@@ -8,6 +8,7 @@ node shared/scripts/nidarium-verify.js init
 node shared/scripts/nidarium-verify.js doctor
 node shared/scripts/nidarium-verify.js plan --working-tree --config path/to/nidarium-verify.yaml
 node shared/scripts/nidarium-verify.js run --working-tree --format json
+node shared/scripts/nidarium-verify.js syntax --working-tree --format json
 node shared/scripts/nidarium-verify.js providers --format json
 ```
 

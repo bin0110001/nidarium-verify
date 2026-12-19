@@ -20,7 +20,7 @@ Verify has 6 approved active requirements, all planned, and 0 verified, so 6 are
 - `REQ-VIMP-011`: no reporter. Status publication and signing are consumer policy, so define it at the authorized boundary or keep it deferred.
 - `REQ-VIMP-013`: changed line ranges in plan `changes[]` (0.40.0) and a versioned shared impact representation in `plan.impact` (0.41.0) are implemented; provider adoption and static-provider consumption remain open; planned only, not verified.
 - `REQ-VIMP-014`: provider declarations for the existing test adapters exist (`providers` command, 0.39.0); provider-backed planning, finding normalization and static providers remain open; planned only, not verified.
-- `REQ-VIMP-015`: static verification providers and explicit failure outcomes; planned only, not implemented.
+- `REQ-VIMP-015`: `node-syntax` checks changed `.js`, `.mjs` and `.cjs` files with normalized findings and explicit non-success outcomes (`syntax`, 0.42.0); formatting, lint, type checking, complexity, configured static commands and profile integration remain open; planned only, not verified.
 - `REQ-VIMP-016`: baseline-aware findings; planned only, not implemented.
 - `REQ-VIMP-017`: composable checks and profiles; planned only, not implemented.
 - `REQ-VIMP-018`: staged-content validation and optional pre-commit hook; planned only, not implemented.
