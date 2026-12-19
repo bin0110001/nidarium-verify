@@ -10,7 +10,8 @@
 - workspace root, `HEAD`, content digest before and after execution, and a
   stability flag;
 - for a staged run, a `snapshot` block with `kind: "staged-index"`, the tested
-  staged index digest and the number of written files;
+  staged index digest and the number of written files from the full staged
+  index;
 - configuration path, digest, version, selection policy and regression policy;
 - changed files, selected tests, reasons, fallbacks, notes and counts;
 - per-component execution: adapter, command summary, runs, exit codes, counts,
@@ -28,8 +29,11 @@ For `run --staged`, the content digest before and after execution is the staged
 index digest. The `snapshot.digest` value must match it. The status is
 `stale-workspace` when the index changes during execution. `verify-evidence`
 and `doctor` compare staged evidence with the current staged index, so later
-unstaged edits do not make it stale, but a staged change does. `pre-commit` writes the
-same staged evidence with `command: "pre-commit"`.
+unstaged edits do not make it stale, but a staged change does. A staged run
+loads configuration from the staged index; `verify-evidence` compares staged
+evidence with the staged configuration content, so unstaged configuration edits
+do not invalidate it. `pre-commit` writes the same staged evidence with
+`command: "pre-commit"`.
 
 ## Verifying evidence
 

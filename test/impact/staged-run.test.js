@@ -154,7 +154,7 @@ test('run --staged with no selected tests writes snapshot-bound no-tests-require
   assert.equal(evidence.verification_status, 'no-tests-required');
   assert.equal(evidence.snapshot.kind, 'staged-index');
   assert.match(evidence.snapshot.digest, /^sha256:/);
-  assert.equal(evidence.snapshot.files, 0);
+  assert.equal(evidence.snapshot.files, 5);
   assert.deepEqual(evidence.execution.components, []);
 });
 

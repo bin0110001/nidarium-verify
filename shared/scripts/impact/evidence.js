@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {contentDigest} from './git.js';
+import {contentDigest, indexBlobs, indexEntries} from './git.js';
 import {stagedDigest} from './staged-snapshot.js';
-import {writeJsonAtomic} from './util.js';
+import {normalizeRelative, sha256, writeJsonAtomic} from './util.js';
 
 export const EVIDENCE_SCHEMA = 'nidarium-verify-evidence/v1';
 
@@ -97,6 +97,14 @@ export function verifyEvidenceFile({file, root, config = null, requireDelivery =
   if (staged && evidence.snapshot.digest !== evidence.workspace?.content_digest) {
     reasons.push('Staged evidence snapshot digest does not match the recorded content digest');
   }
+  let stagedConfigSha = null;
+  if (staged && evidence.config?.path) {
+    const relative = normalizeRelative(path.relative(root, evidence.config.path));
+    if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+      const entry = indexEntries(root).find((item) => item.path === relative);
+      if (entry) stagedConfigSha = `sha256:${sha256(indexBlobs(root, [entry.sha]).get(entry.sha))}`;
+    }
+  }
   const current = staged ? {digest: stagedDigest(root)} : contentDigest(root);
   if (evidence.workspace?.content_digest !== current.digest) {
     const tested = evidence.workspace?.content_digest ?? 'unknown';
@@ -104,7 +112,12 @@ export function verifyEvidenceFile({file, root, config = null, requireDelivery =
       ? `Evidence is stale: tested staged content ${tested} differs from the current staged index ${current.digest}`
       : `Evidence is stale: tested content ${tested} differs from ${current.digest}`);
   }
-  if (config && evidence.config?.sha256 !== config.configSha256) reasons.push('Evidence was produced with a different selection configuration');
-  if (evidence.config?.path && !fs.existsSync(evidence.config.path)) reasons.push(`Selection configuration is missing: ${evidence.config.path}`);
+  const sameConfigPath = config && evidence.config?.path
+    && path.resolve(config.configPath) === path.resolve(evidence.config.path);
+  const expectedConfigSha = stagedConfigSha && (!config || sameConfigPath) ? stagedConfigSha : config?.configSha256 ?? null;
+  if (expectedConfigSha && evidence.config?.sha256 !== expectedConfigSha) reasons.push('Evidence was produced with a different selection configuration');
+  if (evidence.config?.path && !fs.existsSync(evidence.config.path) && !stagedConfigSha) {
+    reasons.push(`Selection configuration is missing: ${evidence.config.path}`);
+  }
   return {valid: reasons.length === 0, reasons, evidence, current_digest: current.digest};
 }

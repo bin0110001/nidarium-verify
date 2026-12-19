@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.52.0)
+# Test impact analysis and local verification (0.53.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -61,9 +61,13 @@ to select another repository root. The root must be the Git top level.
 
 `--staged` reads the Git index. For `plan` (`0.48.0`) it reports staged
 changes against `HEAD`, with line ranges from the staged diff. Unstaged
-changes, untracked files and worktree content do not change the list. For every
-staged command, configuration, discovery and the dependency graph still come
-from the current worktree.
+changes and untracked files do not change the list. Since `0.53.0`,
+`plan --staged` and staged runs load configuration, test discovery and the
+dependency graph from a disposable snapshot of the staged index, so unstaged
+edits cannot change selection. The plan reports the repository configuration
+path and the staged configuration digest, and its workspace content digest is
+the staged index digest. Recorded regression cases, the coverage map and
+Graphify edges are local state; they still come from the worktree.
 
 `syntax --staged` (`0.49.0`) writes the changed staged files from the Git index
 into a disposable directory outside the repository and checks them there.
@@ -75,12 +79,13 @@ index with unresolved conflicts is an error (exit 4).
 `run --staged` (`0.50.0`) runs the selected tests against a disposable copy of
 the full staged index in a directory outside the repository. It supports only
 components with the `node` adapter; if a selected component uses another
-adapter, the command exits 4. Unstaged edits, untracked files, `node_modules`,
+adapter, the command exits 4 after staged planning and before any test runs. Unstaged edits, untracked files, `node_modules`,
 symlinks, submodules and `.nidarium-verify/` state are absent from the
-snapshot. Evidence records
+snapshot. Planning and execution share one snapshot. Evidence records
 the tested snapshot in a `snapshot` block with the staged index digest and
-file count. The run writes evidence and history, changes no tracked file and
-does not update the incremental snapshot. `static` rejects `--staged`.
+file count from the full staged index. The run writes evidence and history,
+changes no tracked file and does not update the incremental snapshot.
+`static` rejects `--staged`.
 
 `pre-commit` (`0.51.0`) is the direct staged check command. It runs the same
 check as `run --staged` and rejects scope flags, because it always checks
@@ -614,5 +619,8 @@ makes it stale. `doctor` warns in the same way. See
 - The `--staged` scope reports staged index changes for `plan`, checks staged
   syntax for `syntax` and runs staged Node tests for `run`; `pre-commit` runs
   that staged check directly and `hook` manages an optional Git pre-commit hook.
-  Staged execution for other adapters, staged configuration and graph selection
-  and `static --staged` remain open.
+  Staged configuration and graph selection are covered for `plan --staged` and
+  staged runs; local state (regression cases, coverage map, Graphify edges)
+  and a Python `.venv` inside the repository still come from the worktree or
+  the host. Staged execution for other adapters and `static --staged` remain
+  open.

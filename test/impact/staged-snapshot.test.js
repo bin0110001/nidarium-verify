@@ -26,6 +26,7 @@ test('Staged snapshot contains only indexed content and has a stable digest', (t
     snapshotRoot = current.root;
     assert.notEqual(current.root, repo.root);
     assert.equal(current.files, 2, 'only regular indexed files are written');
+    assert.deepEqual(current.paths, ['src/a.js', 'src/b.js']);
     assert.equal(fs.readFileSync(path.join(current.root, 'src/a.js'), 'utf8'), 'export const value = 2;\n');
     assert.equal(fs.readFileSync(path.join(current.root, 'src/b.js'), 'utf8'), 'export const other = 1;\n');
     assert.ok(!fs.existsSync(path.join(current.root, 'src/new.js')));

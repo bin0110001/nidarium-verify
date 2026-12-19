@@ -126,6 +126,29 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged configuration, discovery and graph (0.53.0)
+
+- `plan --staged` and staged runs (`run --staged`, `pre-commit`) now load the
+  configuration, test discovery and dependency graph from a disposable snapshot
+  of the full staged index. Unstaged edits, untracked files and deletions in the
+  worktree cannot change selection or add tests. `run --staged` plans and runs
+  against the same snapshot; the Node adapter restriction is checked after
+  staged planning and before any test runs. The plan reports the repository configuration path
+  and the staged configuration digest, and its workspace digest is the staged
+  index digest.
+- Staged evidence compares the recorded configuration digest with the staged
+  configuration content, so an unstaged edit to the configuration does not
+  invalidate evidence tested against the staged index. Local state (recorded
+  regression cases, coverage map, Graphify edges) and an interpreter in `.venv`
+  still come from the worktree and host. A configuration outside the repository
+  is read from its path. Errors name the repository path, not the snapshot path.
+- This closes staged configuration and graph selection for `REQ-VIMP-018`.
+  Staged execution for other adapters and `static --staged` remain open.
+- The focused tests in `test/impact/staged-source.test.js` check staged
+  configuration, staged test discovery, the staged dependency graph, unchanged
+  worktree, staged evidence verification with a different worktree configuration
+  and missing staged configuration error paths.
+
 ## Optional Git pre-commit hook (0.52.0)
 
 - `hook install` writes a managed pre-commit hook in the resolved Git hooks

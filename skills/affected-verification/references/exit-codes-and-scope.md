@@ -17,7 +17,7 @@ A zero exit from the test runner is not enough. Check the evidence status.
 ## Scope flags
 
 - `--working-tree` covers staged, unstaged and untracked changes. It is not a delivery claim.
-- `--staged` reads the Git index against `HEAD` for `plan`, `syntax` and `run`. `plan --staged` reports staged changes. `syntax --staged` checks a safe snapshot of staged content. `run --staged` runs selected Node adapter tests against a snapshot of the full staged index and binds evidence to the staged snapshot digest. Unstaged edits cannot hide or cause failures, and the worktree is not modified. `static` rejects it, and `run --staged` rejects other adapters.
+- `--staged` reads the Git index against `HEAD` for `plan`, `syntax` and `run`. `plan --staged` reports staged changes and selects from staged configuration, tests and dependency graph. `syntax --staged` checks a safe snapshot of staged content. `run --staged` runs selected Node adapter tests against a snapshot of the full staged index, using configuration, discovery and graph from that snapshot, and binds evidence to the staged snapshot digest. Unstaged edits cannot change selection, hide or cause failures, and the worktree is not modified. `static` rejects it, and `run --staged` rejects other adapters.
 - `pre-commit` is the direct staged check and runs the same staged Node check as `run --staged`. It rejects scope flags. A failed, incomplete or stale staged check prints the failed tests, the staged changes and the next step. A pre-commit check is developer feedback, not a merge gate.
 - `hook install|remove|status` manages an optional Git pre-commit hook that calls `pre-commit`. It respects `core.hooksPath` and refuses to replace or remove a hook it did not install. Bypass it with `git commit --no-verify`.
 - `--base REF` covers the merge base of `REF` and `HEAD` plus working-tree changes. Use it for the final task check.
@@ -39,7 +39,7 @@ A fallback is a safety result, not a failure. It widens the selection when depen
 
 `run` writes `.nidarium-verify/evidence.json` and updates `.nidarium-verify/snapshot.json` after a successful run. The evidence holds the selection reasons, executed tests, configuration digest, toolchain identity and a digest of the exact tested content. Add `.nidarium-verify/` to the repository ignore file.
 
-`run --staged` records a `snapshot` block with the tested staged index digest. It does not update the incremental snapshot. `pre-commit` writes the same staged evidence. `verify-evidence` checks staged evidence against the current staged index, so later unstaged edits do not invalidate it, but a staged change does.
+`run --staged` records a `snapshot` block with the tested staged index digest. It does not update the incremental snapshot. `pre-commit` writes the same staged evidence. `verify-evidence` checks staged evidence against the current staged index and staged configuration content, so later unstaged edits do not invalidate it, but a staged change does.
 
 A passing local run is evidence for the author. It is not permission to claim a required GitHub check passed; that status must come from the authorized verification boundary.
 

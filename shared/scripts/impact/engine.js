@@ -2,7 +2,7 @@ import path from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {loadConfig} from './config.js';
 import {ConfigError, ImpactError} from './errors.js';
-import {addChangedPathsToDiscovery, discoverProject} from './discovery.js';
+import {addChangedPathsToDiscovery, discoverProject, discoverProjectFromFiles} from './discovery.js';
 import {buildEvidence, writeEvidence} from './evidence.js';
 import {assertRepositoryRoot, contentDigest} from './git.js';
 import {buildGraph} from './graph.js';
@@ -40,20 +40,60 @@ export function exitCodeForStatus(status) {
   return EXIT.ERROR;
 }
 
-export function planVerification({root, configPath = null, options = {}, env = process.env}) {
+// Load configuration from the staged snapshot when the path is in the
+// repository. Report the repository path, not the disposable snapshot path.
+function loadStagedConfig(root, snapshotRoot, requested) {
+  let loadRoot = snapshotRoot;
+  let request = requested;
+  if (requested) {
+    if (path.isAbsolute(requested)) {
+      const relative = path.relative(root, requested);
+      if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+        request = relative;
+      } else {
+        loadRoot = root;
+      }
+    } else {
+      const candidate = path.resolve(snapshotRoot, requested);
+      if (candidate !== snapshotRoot && !candidate.startsWith(`${snapshotRoot}${path.sep}`)) {
+        loadRoot = root;
+      }
+    }
+  }
+  let config;
+  try {
+    config = loadConfig(loadRoot, request);
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      error.message = error.message.split(snapshotRoot).join(root);
+    }
+    throw error;
+  }
+  if (loadRoot === snapshotRoot) {
+    const relative = path.relative(snapshotRoot, config.configPath);
+    if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+      config.configPath = path.join(root, relative);
+    }
+  }
+  return config;
+}
+
+function planFromSource({root, configPath = null, options = {}, env = process.env, snapshot = null, config: loadedConfig = null}) {
   const started = performance.now();
-  const config = loadConfig(root, configPath);
   assertRepositoryRoot(root);
+  const config = loadedConfig ?? (snapshot ? loadStagedConfig(root, snapshot.root, configPath) : loadConfig(root, configPath));
   const scope = resolveScope({root, options});
-  const discovery = discoverProject(root, config);
+  const discovery = snapshot
+    ? discoverProjectFromFiles(snapshot.root, config, snapshot.paths)
+    : discoverProject(root, config);
   addChangedPathsToDiscovery(discovery, scope.changes);
-  const graph = buildGraph({root, discovery, config, env});
+  const graph = buildGraph({root: snapshot ? snapshot.root : root, discovery, config, env});
   const mode = options.mode ?? config.selection.default_mode;
   const regressionCases = loadRegressionCases(root).cases;
   const coverageMap = loadCoverageMap(root);
   const graphifyEdges = loadGraphifyEdges(root);
   const selection = selectTests({config, discovery, graph, changes: scope.changes, mode, regressionCases, coverageMap, graphifyEdges});
-  const workspaceDigest = contentDigest(root).digest;
+  const workspaceDigest = snapshot ? snapshot.digest : contentDigest(root).digest;
   const selectionMs = Math.round(performance.now() - started);
   const impact = buildImpactRepresentation({changes: scope.changes, graph, discovery, config});
   return {
@@ -93,6 +133,14 @@ export function planVerification({root, configPath = null, options = {}, env = p
       unresolved_imports: [...graph.unresolved].sort((left, right) => left.localeCompare(right, 'en'))
     }
   };
+}
+
+export function planVerification(args) {
+  if (args.options?.staged && !args.snapshot) {
+    assertRepositoryRoot(args.root);
+    return withStagedSnapshot(args.root, (snapshot) => planFromSource({...args, snapshot}));
+  }
+  return planFromSource(args);
 }
 
 export function runVerification(args) {
@@ -145,22 +193,22 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
   return {plan, evidence, evidenceFile, snapshot, snapshotFile: snapshotPath(root)};
 }
 
-// Run selected Node tests against a disposable copy of the staged index, not the
-// worktree. Evidence records the tested snapshot digest and becomes stale when
-// the index changes during execution. Incremental snapshots are not updated.
+// Plan and run selected Node tests against one disposable copy of the staged
+// index, not the worktree. Configuration, discovery and the graph come from
+// the snapshot. Evidence records the tested snapshot digest and becomes stale
+// when the index changes during execution. Incremental snapshots are not updated.
 function executeStagedRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false, command = 'run'}) {
-  const config = loadConfig(root, configPath);
   assertRepositoryRoot(root);
-  const plan = planVerification({root, configPath, options: {...options, staged: true}, env});
-  const selected = new Set(plan.selection.tests.map((test) => test.component));
-  const blocked = config.components
-    .filter((component) => selected.has(component.id) && component.adapter !== 'node')
-    .map((component) => `${component.id} (${component.adapter})`);
-  if (blocked.length > 0) {
-    throw new ConfigError(`Staged execution supports only the Node adapter; selected components need another adapter: ${blocked.join(', ')}`);
-  }
-  const snapshotOptions = plan.selection.tests.length === 0 ? {paths: []} : {};
   return withStagedSnapshot(root, (snapshot) => {
+    const config = loadStagedConfig(root, snapshot.root, configPath);
+    const plan = planFromSource({root, configPath, options: {...options, staged: true}, env, snapshot, config});
+    const selected = new Set(plan.selection.tests.map((test) => test.component));
+    const blocked = config.components
+      .filter((component) => selected.has(component.id) && component.adapter !== 'node')
+      .map((component) => `${component.id} (${component.adapter})`);
+    if (blocked.length > 0) {
+      throw new ConfigError(`Staged execution supports only the Node adapter; selected components need another adapter: ${blocked.join(', ')}`);
+    }
     const execution = runSelection({
       root: snapshot.root,
       config,
@@ -190,5 +238,5 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
     }
     appendHistory(root, historyRecord({evidence, evidenceFile, root}));
     return {plan, evidence, evidenceFile, snapshot: null, snapshotFile: null};
-  }, snapshotOptions);
+  });
 }

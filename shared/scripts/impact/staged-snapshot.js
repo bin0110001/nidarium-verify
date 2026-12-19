@@ -31,7 +31,7 @@ export function withStagedSnapshot(root, callback, {paths = null} = {}) {
       fs.mkdirSync(path.dirname(target), {recursive: true});
       fs.writeFileSync(target, blobs.get(entry.sha));
     }
-    return callback({root: temp, digest, files: written.length});
+    return callback({root: temp, digest, files: written.length, paths: written.map((entry) => entry.path)});
   } finally {
     fs.rmSync(temp, {recursive: true, force: true});
   }
