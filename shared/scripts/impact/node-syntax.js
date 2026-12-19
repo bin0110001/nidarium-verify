@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {NODE_SYNTAX_PROVIDER} from './providers.js';
+import {NODE_SYNTAX_PROVIDER, STATIC_SCHEMA} from './providers.js';
 
-export const STATIC_SCHEMA = 'nidarium-verify-static/v1';
+export {STATIC_SCHEMA};
 
 const SUPPORTED = /\.(js|mjs|cjs)$/i;
 const UNSUPPORTED = /\.(jsx|ts|tsx|mts|cts)$/i;

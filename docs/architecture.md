@@ -7,3 +7,5 @@ The package offers in-process Node helpers with versioned export paths. Nidarium
 The original TAP boundary decision is in adr-0001-tap-summary.md. Later utility slices are documented in extraction-inventory.md and README.md. No standalone service, persistent evidence store, remote runner or runtime-authority transfer is established.
 
 The opt-in standalone Node TAP command composes existing capture, summary and required-case helpers. The operator selects the command and protects the output; no shell, release policy or persistent evidence service is introduced.
+
+Static checks are separate opt-in commands. `syntax` checks changed JavaScript files with `node --check`. `static` runs explicitly configured `static_checks` commands on matching changed files. Neither changes test selection or evidence.

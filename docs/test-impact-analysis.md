@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.42.0)
+# Test impact analysis and local verification (0.43.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -139,6 +139,14 @@ execution:
   # cargo: [cargo]            # optional Rust tool command override
   # godot: [godot]            # optional Godot command override
 
+static_checks:
+  - id: lint-js
+    category: lint
+    command: [node, scripts/lint.js, '{files}']
+    files:
+      - webapp/static/**/*.js
+    parser: location-lines
+
 components:
   - id: backend
     source:
@@ -197,6 +205,11 @@ Rules:
   only decides whether the component runs.
 - A `command` component needs both `command` and `success_pattern`. A zero exit
   without the pattern is incomplete, not a pass.
+- `static_checks` is optional. Each entry needs a unique `id`, a `category`, a
+  non-empty `command` and non-empty `files` globs. `category` is `syntax`,
+  `format`, `lint`, `typecheck`, `complexity` or `custom`. `parser` defaults to
+  `location-lines`. The exact command token `{files}` expands to the matched
+  changed files. Only commands written in the configuration run.
 - `include` patterns must match at least one discovered test. A stale mapping
   is a configuration error.
 - `mandatory_smoke` patterns must match at least one discovered test.
@@ -271,6 +284,7 @@ nidarium-verify regression list
 | `graphify import\|show\|remove` | Record Graphify edges that recommend extra tests; never replace a required check |
 | `history [--limit N]` | List the recorded runs, newest last |
 | `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed |
+| `static [scope]` | Run configured `static_checks` commands on matching changed files |
 | `providers` | List the built-in provider declarations; runs no command |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content |
 
@@ -359,6 +373,55 @@ Explicit non-success outcomes keep a failed check from looking clean:
 output has no parseable syntax error, and `incomplete` for a timeout or a
 missing file (each exit 5). The JSON output lists `checked`, `unsupported`,
 `findings` and `incomplete`. A finding is not a release decision.
+
+## Configured static checks (0.43.0)
+
+The `static` command runs the commands in the configuration key
+`static_checks` on matching changed files. It needs a valid configuration with
+at least one `static_checks` entry. The `configured-static` provider has a `file`
+minimum safe scope, a 30 second default timeout and the `location-lines`
+parser.
+
+```sh
+nidarium-verify static --working-tree --format json
+nidarium-verify static --base main
+```
+
+Each check runs once with its `files` globs matched against non-deleted
+changed files. The exact token `{files}` in `command` expands to those files.
+A missing file is an `incomplete` entry. A command that does not use `{files}`
+runs for the whole project when its globs match. The result records that scope
+expansion in `scope_expansions[]` as `{check, reason}`.
+
+The `location-lines` parser reads lines in the form `path:line:column: message`
+or `path:line: message`. It normalizes a path under the repository root and
+ignores other lines. Each finding uses the configured check `id` as `rule`, the
+`configured-static` provider and severity `error`:
+
+```json
+{
+  "provider": "configured-static",
+  "rule": "lint-js",
+  "severity": "error",
+  "path": "src/app.js",
+  "range": {"start": {"line": 1, "column": 5}, "end": null},
+  "message": "avoid BAD"
+}
+```
+
+A clean run reports `passed` (exit 0) and no changed files reports `no-files`
+(exit 0). Findings exit 3. When no configured check matches any changed file,
+the changed paths are listed in `unsupported` and the status is `unsupported`
+(exit 5). A command that cannot start is `missing-tool`; a nonzero exit without
+parseable findings is `parser-failure`; a timeout or missing file is
+`incomplete`. These exit 5. The JSON output lists `checked`, `unsupported`,
+`findings`, `incomplete` and `scope_expansions`. An incomplete entry has
+`path`, `check`, `outcome` and `detail` (or `path: null` for a command-level
+outcome).
+
+This provider runs only commands written in the configuration. It does not
+bundle a formatter, linter or type checker. Formatting, lint, type checking,
+complexity and profile integration remain unverified for `REQ-VIMP-015`.
 
 ## Evidence and local state
 

@@ -1,0 +1,165 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {matchesAny} from './glob.js';
+import {CONFIGURED_STATIC_PROVIDER, STATIC_SCHEMA} from './providers.js';
+import {isSafeRelative, normalizeRelative} from './util.js';
+
+const LOCATION_LINE = /^((?:[A-Za-z]:)?[^:\n]+):(\d+)(?::(\d+))?:\s+(.+)$/;
+
+function normalizeFindingPath(value, root) {
+  let result = String(value).trim().replace(/\\/g, '/');
+  if (/^[A-Za-z]:\//.test(result) || result.startsWith('/')) {
+    if (!root) return null;
+    result = path.relative(root, result).split(path.sep).join('/');
+  }
+  result = normalizeRelative(result);
+  return isSafeRelative(result) ? result : null;
+}
+
+export function parseLocationFindings(output, {root = null} = {}) {
+  const findings = [];
+  for (const raw of String(output).split(/\r?\n/)) {
+    const match = LOCATION_LINE.exec(raw.trim());
+    if (!match) continue;
+    const line = Number(match[2]);
+    const column = match[3] === undefined ? null : Number(match[3]);
+    if (!Number.isSafeInteger(line) || line <= 0) continue;
+    if (column !== null && (!Number.isSafeInteger(column) || column <= 0)) continue;
+    const file = normalizeFindingPath(match[1], root);
+    if (!file) continue;
+    findings.push({path: file, line, column, message: match[4].trim()});
+  }
+  return findings.sort((left, right) =>
+    left.path.localeCompare(right.path, 'en') ||
+    left.line - right.line ||
+    (left.column ?? 0) - (right.column ?? 0) ||
+    left.message.localeCompare(right.message, 'en'));
+}
+
+function compareFindings(left, right) {
+  return left.path.localeCompare(right.path, 'en') ||
+    (left.range?.start?.line ?? 0) - (right.range?.start?.line ?? 0) ||
+    (left.range?.start?.column ?? 0) - (right.range?.start?.column ?? 0) ||
+    left.rule.localeCompare(right.rule, 'en') ||
+    left.message.localeCompare(right.message, 'en');
+}
+
+function compareIncomplete(left, right) {
+  return String(left.path ?? '').localeCompare(String(right.path ?? ''), 'en') ||
+    String(left.check ?? '').localeCompare(String(right.check ?? ''), 'en') ||
+    left.outcome.localeCompare(right.outcome, 'en') ||
+    left.detail.localeCompare(right.detail, 'en');
+}
+
+export function runConfiguredStatic({root, changes, checks, timeoutSeconds = 30, spawn = spawnSync}) {
+  const live = changes.filter((change) => change.status !== 'D').sort((left, right) => left.path.localeCompare(right.path, 'en'));
+  const checked = new Set();
+  const findings = [];
+  const incomplete = [];
+  const scopeExpansions = [];
+  let missingTool = null;
+  let matchedAny = false;
+
+  for (const check of checks) {
+    const matched = live.filter((change) => matchesAny(change.path, check.files)).map((change) => change.path);
+    if (matched.length === 0) continue;
+    matchedAny = true;
+    const existing = [];
+    for (const file of matched) {
+      if (fs.existsSync(path.join(root, file))) existing.push(file);
+      else incomplete.push({path: file, check: check.id, outcome: 'incomplete', detail: 'file is missing'});
+    }
+    if (existing.length === 0) continue;
+    const command = check.command[0];
+    if (!check.command.slice(1).includes('{files}')) {
+      scopeExpansions.push({check: check.id, reason: 'command has no {files} token; runs on the whole project'});
+    }
+    const args = check.command.slice(1).flatMap((token) => token === '{files}' ? existing : [token]);
+    const result = spawn(command, args, {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: timeoutSeconds * 1000,
+      maxBuffer: 16 * 1024 * 1024
+    });
+    if (result.error) {
+      if (result.error.code === 'ETIMEDOUT' || result.error.errno === 'ETIMEDOUT') {
+        incomplete.push({
+          path: null,
+          check: check.id,
+          outcome: 'incomplete',
+          detail: `static check timed out after ${timeoutSeconds} s`
+        });
+        continue;
+      }
+      missingTool = `Cannot run ${command}: ${result.error.message}`;
+      break;
+    }
+    for (const file of existing) checked.add(file);
+    const parsed = parseLocationFindings(`${result.stdout ?? ''}${result.stderr ?? ''}`, {root});
+    for (const entry of parsed) {
+      findings.push({
+        provider: CONFIGURED_STATIC_PROVIDER.id,
+        rule: check.id,
+        severity: 'error',
+        path: entry.path,
+        range: {start: {line: entry.line, column: entry.column}, end: null},
+        message: entry.message
+      });
+    }
+    if (result.status !== 0 && parsed.length === 0) {
+      incomplete.push({
+        path: null,
+        check: check.id,
+        outcome: 'parser-failure',
+        detail: `${check.id} exited ${result.status ?? 'without a status'} without parseable findings`
+      });
+    }
+  }
+
+  const unsupported = live.length > 0 && !matchedAny ? live.map((change) => change.path) : [];
+  findings.sort(compareFindings);
+  incomplete.sort(compareIncomplete);
+  scopeExpansions.sort((left, right) => left.check.localeCompare(right.check, 'en'));
+  const checkedList = [...checked].sort((left, right) => left.localeCompare(right, 'en'));
+  let status;
+  let reason = null;
+  if (missingTool) {
+    status = 'missing-tool';
+    reason = missingTool;
+  } else if (incomplete.some((entry) => entry.outcome === 'parser-failure')) {
+    status = 'parser-failure';
+    reason = 'static check output could not be parsed';
+  } else if (incomplete.length > 0) {
+    status = 'incomplete';
+    reason = 'one or more static checks did not finish';
+  } else if (findings.length > 0) {
+    status = 'findings';
+    reason = `${findings.length} static finding(s)`;
+  } else if (unsupported.length > 0) {
+    status = 'unsupported';
+    reason = `no configured static check matches ${unsupported.length} changed file(s)`;
+  } else if (checkedList.length === 0) {
+    status = 'no-files';
+    reason = 'no changed files';
+  } else {
+    status = 'passed';
+  }
+
+  return {
+    schema: STATIC_SCHEMA,
+    command: 'static',
+    provider: {
+      id: CONFIGURED_STATIC_PROVIDER.id,
+      version: CONFIGURED_STATIC_PROVIDER.version,
+      category: CONFIGURED_STATIC_PROVIDER.category
+    },
+    status,
+    reason,
+    checked: checkedList,
+    unsupported,
+    findings,
+    incomplete,
+    scope_expansions: scopeExpansions
+  };
+}

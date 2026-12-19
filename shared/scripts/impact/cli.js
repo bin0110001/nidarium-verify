@@ -25,11 +25,12 @@ import {importGraphify, loadGraphifyEdges, removeGraphify} from './graphify.js';
 import {readHistory} from './history.js';
 import {PROVIDER_SCHEMA, listProviders} from './providers.js';
 import {runNodeSyntax} from './node-syntax.js';
+import {runConfiguredStatic} from './static-checks.js';
 import {resolveScope} from './scopes.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.42.0';
+export const VERSION = '0.43.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -44,6 +45,7 @@ Usage:
   nidarium-verify graphify import|show|remove [options]
   nidarium-verify history [options]
   nidarium-verify syntax [scope] [options]
+  nidarium-verify static [scope] [options]
   nidarium-verify providers [options]
   nidarium-verify verify-evidence --evidence FILE [options]
 
@@ -84,6 +86,10 @@ Static syntax:
   syntax checks changed .js, .mjs and .cjs files with node --check; it needs no
   configuration and reports findings directly.
 
+Static checks:
+  static runs configured static_checks commands on matching changed files;
+  findings use the configured check id as rule.
+
 Evidence:
   --require-delivery           reject incremental or working-tree evidence
 
@@ -96,7 +102,7 @@ Exit codes:
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph']);
 const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version']);
-const COMMANDS = ['init', 'doctor', 'plan', 'run', 'syntax', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
+const COMMANDS = ['init', 'doctor', 'plan', 'run', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
   return name.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -342,9 +348,9 @@ function formatGraphify(result) {
   return result.path ? `${result.edges} edge(s) in ${result.path}\n` : 'No Graphify edges recorded.\n';
 }
 
-function formatSyntax(result) {
+function formatStatic(result) {
   const lines = [
-    `nidarium-verify syntax (${result.provider.id})`,
+    `nidarium-verify ${result.command} (${result.provider.id})`,
     `Status: ${result.status}${result.reason ? ` — ${result.reason}` : ''}`,
     `Checked: ${result.checked.length} file(s)`
   ];
@@ -440,7 +446,23 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
       assertRepositoryRoot(root);
       const scope = resolveScope({root, options});
       const result = runNodeSyntax({root, changes: scope.changes, timeoutSeconds: options.timeout ?? 30});
-      print(options.format === 'json' ? result : formatSyntax(result), options.format);
+      print(options.format === 'json' ? result : formatStatic(result), options.format);
+      if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
+      if (result.status === 'findings') return EXIT.TESTS_FAILED;
+      return EXIT.INCOMPLETE;
+    }
+    if (command === 'static') {
+      assertRepositoryRoot(root);
+      const config = loadConfig(root, options.config);
+      if (config.static_checks.length === 0) throw new ConfigError('No static_checks are configured');
+      const scope = resolveScope({root, options});
+      const result = runConfiguredStatic({
+        root,
+        changes: scope.changes,
+        checks: config.static_checks,
+        timeoutSeconds: options.timeout ?? 30
+      });
+      print(options.format === 'json' ? result : formatStatic(result), options.format);
       if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
       if (result.status === 'findings') return EXIT.TESTS_FAILED;
       return EXIT.INCOMPLETE;

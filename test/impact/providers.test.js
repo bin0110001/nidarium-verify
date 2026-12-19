@@ -27,7 +27,7 @@ const FIELDS = [
 
 test('providers declare the contract for every existing adapter', () => {
   const providers = listProviders();
-  assert.deepEqual(providers.map((provider) => provider.id), ['cargo', 'command', 'dotnet', 'godot', 'jest', 'node', 'node-syntax', 'playwright', 'pytest', 'vitest']);
+  assert.deepEqual(providers.map((provider) => provider.id), ['cargo', 'command', 'configured-static', 'dotnet', 'godot', 'jest', 'node', 'node-syntax', 'playwright', 'pytest', 'vitest']);
   for (const provider of providers) {
     for (const field of FIELDS) assert.ok(field in provider, `${provider.id} should declare ${field}`);
     assert.ok(['test', 'static'].includes(provider.category));
@@ -77,6 +77,9 @@ test('providers declare the contract for every existing adapter', () => {
   assert.equal(byId['node-syntax'].category, 'static');
   assert.equal(byId['node-syntax'].minimum_safe_scope, 'file');
   assert.deepEqual(byId['node-syntax'].tool_commands, ['node']);
+  assert.equal(byId['configured-static'].category, 'static');
+  assert.deepEqual(byId['configured-static'].config.required, ['category', 'command', 'files']);
+  assert.equal(byId['configured-static'].result_parser, 'location-lines');
 });
 
 test('providers command lists declarations without a repository or configuration', (t) => {
@@ -86,7 +89,7 @@ test('providers command lists declarations without a repository or configuration
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout);
   assert.equal(output.schema, PROVIDER_SCHEMA);
-  assert.equal(output.providers.length, 10);
+  assert.equal(output.providers.length, 11);
   result = spawnSync(process.execPath, [CLI, 'providers'], {cwd: dir, encoding: 'utf8'});
   assert.equal(result.status, 0, result.stderr);
   for (const provider of output.providers) assert.match(result.stdout, new RegExp(`  ${provider.id} \\(${provider.category}\\)`));

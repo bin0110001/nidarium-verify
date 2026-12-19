@@ -14,6 +14,8 @@ export const DEFAULT_CONFIG_NAMES = [
 
 const MODES = new Set(['affected', 'smoke', 'full']);
 const ADAPTERS = new Set(['node', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'godot', 'command']);
+const STATIC_CATEGORIES = new Set(['syntax', 'format', 'lint', 'typecheck', 'complexity', 'custom']);
+const STATIC_PARSERS = new Set(['location-lines']);
 
 function fail(message) {
   throw new ConfigError(message);
@@ -106,7 +108,7 @@ export function loadConfig(root, requested) {
 
 export function validateConfig(input, source = '<configuration>') {
   const root = object(input, 'configuration');
-  keys(root, ['version', 'selection', 'components', 'mappings', 'full_suite_triggers', 'fixtures', 'regression', 'execution'], 'configuration');
+  keys(root, ['version', 'selection', 'components', 'mappings', 'full_suite_triggers', 'fixtures', 'regression', 'execution', 'static_checks'], 'configuration');
   if (root.version !== 1) fail(`${source}: version must be 1`);
 
   const selectionInput = root.selection === undefined ? {} : object(root.selection, 'selection');
@@ -172,6 +174,31 @@ export function validateConfig(input, source = '<configuration>') {
   const fixtures = globList(root.fixtures ?? [], 'fixtures');
   const triggers = globList(root.full_suite_triggers ?? [], 'full_suite_triggers');
 
+  if (root.static_checks !== undefined && (!Array.isArray(root.static_checks) || root.static_checks.length === 0)) {
+    fail('static_checks must be a non-empty list');
+  }
+  const staticIds = new Set();
+  const staticChecks = (root.static_checks ?? []).map((entry, index) => {
+    const where = `static_checks[${index}]`;
+    const check = object(entry, where);
+    keys(check, ['id', 'category', 'command', 'files', 'parser'], where);
+    const id = nonEmptyString(check.id, `${where}.id`);
+    if (staticIds.has(id)) fail(`${where}.id "${id}" is duplicated`);
+    staticIds.add(id);
+    if (!STATIC_CATEGORIES.has(check.category)) {
+      fail(`${where}.category must be one of syntax, format, lint, typecheck, complexity or custom`);
+    }
+    const parser = check.parser ?? 'location-lines';
+    if (!STATIC_PARSERS.has(parser)) fail(`${where}.parser must be location-lines`);
+    return {
+      id,
+      category: check.category,
+      command: stringList(check.command, `${where}.command`, {allowEmpty: false}),
+      files: globList(check.files, `${where}.files`, {allowEmpty: false}),
+      parser
+    };
+  });
+
   if (root.mappings !== undefined && !Array.isArray(root.mappings)) fail('mappings must be a list');
   const mappings = (root.mappings ?? []).map((entry, index) => {
     const where = `mappings[${index}]`;
@@ -191,5 +218,5 @@ export function validateConfig(input, source = '<configuration>') {
     before_stable_release: regressionInput.before_stable_release === undefined ? null : nonEmptyString(regressionInput.before_stable_release, 'regression.before_stable_release')
   };
 
-  return {version: 1, selection, execution, components, mappings, full_suite_triggers: triggers, fixtures, regression};
+  return {version: 1, selection, execution, components, mappings, full_suite_triggers: triggers, fixtures, regression, static_checks: staticChecks};
 }

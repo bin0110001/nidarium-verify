@@ -126,6 +126,29 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Configured static checks (0.43.0)
+
+- `nidarium-verify static [scope]` runs commands from the new optional
+  `static_checks` configuration list on changed files that match each entry's
+  `files` globs. It needs a valid configuration with at least one entry.
+- The exact command token `{files}` expands to the matched files. Output lines
+  in `path:line[:column]: message` form become normalized findings: the
+  configured check `id` is `rule`, `configured-static` is `provider`, and
+  severity is `error`.
+- `passed` and `no-files` exit 0; `findings` exits 3; `unsupported`,
+  `missing-tool`, `parser-failure` and `incomplete` exit 5. Deleted files are
+  skipped, missing files are incomplete, and the 30 second timeout can be
+  changed with `--timeout`. A check command without `{files}` runs on the whole
+  project and records the scope expansion in `scope_expansions[]`. Only
+  commands written in the configuration run.
+- The provider is declared in `providers` as `configured-static` (category
+  `static`, minimum safe scope `file`, parser `location-lines`).
+- This adds configured static commands for `REQ-VIMP-015`. Formatting, lint,
+  type checking, complexity tools and profile integration remain open.
+- The focused test in `test/impact/static-checks.test.js` checks findings,
+  outcomes, configuration errors, path normalization and command argument
+  expansion.
+
 ## JavaScript syntax provider (0.42.0)
 
 - `nidarium-verify syntax [scope]` is the first static provider. It checks

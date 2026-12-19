@@ -1,4 +1,5 @@
 export const PROVIDER_SCHEMA = 'nidarium-verify-providers/v1';
+export const STATIC_SCHEMA = 'nidarium-verify-static/v1';
 
 const JS_FILES = ['*.js', '*.mjs', '*.cjs', '*.jsx', '*.ts', '*.tsx', '*.mts', '*.cts'];
 const TIMEOUT = {
@@ -19,6 +20,24 @@ const STATIC_FALLBACK = {
   unsupported_scope: 'unsupported',
   parser_failure: 'parser-failure',
   incomplete_scan: 'incomplete'
+};
+
+export const CONFIGURED_STATIC_PROVIDER = {
+  id: 'configured-static',
+  version: 1,
+  category: 'static',
+  languages: [],
+  files: ['*'],
+  tool_commands: [],
+  tool_modules: [],
+  file_prerequisites: [],
+  config: {required: ['category', 'command', 'files'], optional: ['parser']},
+  minimum_safe_scope: 'file',
+  incremental: true,
+  fallback: STATIC_FALLBACK,
+  timeout: {precedence: ['--timeout'], default_seconds: 30},
+  result_parser: 'location-lines',
+  baseline_support: false
 };
 
 export const NODE_SYNTAX_PROVIDER = {
@@ -92,6 +111,7 @@ const PROVIDERS = [
     scope: 'component',
     parser: 'success-pattern'
   }),
+  CONFIGURED_STATIC_PROVIDER,
   testProvider({
     id: 'dotnet',
     languages: ['csharp'],
