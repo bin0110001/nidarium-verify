@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.55.0)
+# Test impact analysis and local verification (0.56.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -71,8 +71,9 @@ the staged index digest. `static --staged` (`0.54.0`) loads configuration and
 changed files from the same kind of full staged snapshot and runs configured
 checks in it, so unstaged edits cannot change findings. Since `0.55.0`,
 `run --staged` and `pre-commit` also run staged pytest tests in the same kind
-of snapshot. Recorded regression cases, the coverage map, Graphify edges and
-baseline files are local state; they still come from the worktree.
+of snapshot, and since `0.56.0` they also run staged command adapter tests
+there. Recorded regression cases, the coverage map, Graphify edges and baseline
+files are local state; they still come from the worktree.
 
 `syntax --staged` (`0.49.0`) writes the changed staged files from the Git index
 into a disposable directory outside the repository and checks them there.
@@ -83,16 +84,19 @@ index with unresolved conflicts is an error (exit 4).
 
 `run --staged` (`0.50.0`) runs the selected tests against a disposable copy of
 the full staged index in a directory outside the repository. It supports
-components with the `node` and `pytest` adapters (`0.55.0`); if a selected
-component uses another adapter, the command exits 4 after staged planning and
-before any test runs. Unstaged edits, untracked files, `node_modules`, `.venv`,
-symlinks, submodules and `.nidarium-verify/` state are absent from the
-snapshot. Planning and execution share one snapshot. The pytest interpreter
-and pytest module still come from the worktree or host: `NIDARIUM_VERIFY_PYTHON`,
-the `execution.python` array, worktree `.venv` or `venv`, then `PATH`. Evidence
-records the tested snapshot in a `snapshot` block with the staged index digest
-and file count from the full staged index. The run writes evidence and history,
-changes no tracked file and does not update the incremental snapshot.
+components with the `node`, `pytest` (`0.55.0`) and `command` (`0.56.0`)
+adapters; if a selected component uses another adapter, the command exits 4
+after staged planning and before any test runs. Unstaged edits, untracked
+files, `node_modules`, `.venv`, symlinks, submodules and `.nidarium-verify/`
+state are absent from the snapshot. Planning and execution share one snapshot.
+The pytest interpreter and pytest module still come from the worktree or host:
+`NIDARIUM_VERIFY_PYTHON`, the `execution.python` array, worktree `.venv` or
+`venv`, then `PATH`. Command adapter executables come from `PATH` or an absolute
+host path; a relative script path resolves in the snapshot, so the script must
+be staged. Evidence records the tested
+snapshot in a `snapshot` block with the staged index digest and file count from
+the full staged index. The run writes evidence and history, changes no tracked
+file and does not update the incremental snapshot.
 
 `pre-commit` (`0.51.0`) is the direct staged check command. It runs the same
 check as `run --staged` and rejects scope flags, because it always checks
@@ -333,8 +337,8 @@ nidarium-verify regression list
 | `init` | Write a conservative configuration from detected tests and the runner listed in `package.json`; runs no repository command |
 | `doctor` | Read-only diagnostics for tools, configuration, history and local state |
 | `plan` | Dry-run selection; no tests execute. `--staged` reads the Git index only |
-| `run` | Select, execute, write evidence and update the incremental snapshot on success. `--staged` runs Node and pytest tests against a staged snapshot |
-| `pre-commit` | Direct staged check: runs the same staged Node and pytest check as `run --staged`. Developer feedback, not a merge gate |
+| `run` | Select, execute, write evidence and update the incremental snapshot on success. `--staged` runs Node, pytest and command tests against a staged snapshot |
+| `pre-commit` | Direct staged check: runs the same staged Node, pytest and command check as `run --staged`. Developer feedback, not a merge gate |
 | `hook install\|remove\|status` | Manage an optional Git pre-commit hook that calls `pre-commit`. Refuses to change a foreign hook. Developer feedback, not a merge gate |
 | `explain --file FILE` | Show classification, mappings, dependents and selection, including recorded regression cases |
 | `regression add\|list\|remove\|confirm` | Record, list, delete or review a full-suite failure that affected selection missed |
@@ -391,7 +395,8 @@ inputs produce identical JSON.
   the component's tests.
 - `command`: runs a configured command once per component; an optional
   `{tests}` token expands the selected test files. The success pattern is
-  required.
+  required. A staged run executes the command in the staged snapshot with
+  staged test paths; the executable comes from `PATH` or the host.
 
 A timeout, a missing summary or a zero exit without required evidence is an
 `incomplete` result. Test output is redacted with the existing `redactLog`
@@ -634,11 +639,12 @@ makes it stale. `doctor` warns in the same way. See
   evidence and history record `selection_ms` so a pilot can measure it. This
   has not been measured on the pilots.
 - The `--staged` scope reports staged index changes for `plan`, checks staged
-  syntax for `syntax`, runs staged Node and pytest tests for `run` and runs
-  configured static checks on staged files for `static`; `pre-commit` runs that
-  staged check directly and `hook` manages an optional Git pre-commit hook.
+  syntax for `syntax`, runs staged Node, pytest and command tests for `run` and
+  runs configured static checks on staged files for `static`; `pre-commit` runs
+  that staged check directly and `hook` manages an optional Git pre-commit hook.
   Staged configuration and graph selection are covered for `plan --staged` and
   staged runs; local state (regression cases, coverage map, Graphify edges,
-  baseline files) and a Python interpreter or `.venv` inside the repository
-  still come from the worktree or the host. Staged execution for adapters other
-  than Node and pytest remains open.
+  baseline files), configured command executables, and a Python interpreter or
+  `.venv` inside the repository still come from the worktree or the host.
+  Staged execution for adapters other than Node, pytest and command remains
+  open.

@@ -102,18 +102,16 @@ test('run --staged fails staged tests even when the worktree fixes them', (t) =>
 });
 
 test('run --staged rejects unsupported adapters', (t) => {
-  const command = config([
+  const vitest = config([
     {
       id: 'app',
-      adapter: 'command',
+      adapter: 'vitest',
       source: ['src/**'],
-      tests: ['tests/*.test.js'],
-      command: [process.execPath, '-e', 'console.log("PASS")'],
-      success_pattern: 'PASS'
+      tests: ['tests/*.test.js']
     }
   ]);
   const repo = makeRepo(t, {
-    'nidarium-verify.json': `${JSON.stringify(command, null, 2)}\n`,
+    'nidarium-verify.json': `${JSON.stringify(vitest, null, 2)}\n`,
     'src/util.js': 'export const value = 1;\n',
     'tests/placeholder.test.js': "import test from 'node:test';\ntest('placeholder', () => {});\n"
   });
@@ -121,8 +119,8 @@ test('run --staged rejects unsupported adapters', (t) => {
   repo.git('add', 'src/util.js');
   const run = repo.run(['run', '--staged', '--format', 'json']);
   assert.equal(run.status, 4, run.stderr || run.stdout);
-  assert.match(JSON.parse(run.stdout).error, /only the Node and pytest adapters/);
-  assert.match(JSON.parse(run.stdout).error, /app \(command\)/);
+  assert.match(JSON.parse(run.stdout).error, /only the Node, pytest and command adapters/);
+  assert.match(JSON.parse(run.stdout).error, /app \(vitest\)/);
   assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify', 'evidence.json')));
 });
 

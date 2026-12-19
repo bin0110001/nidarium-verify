@@ -126,6 +126,26 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged command execution (0.56.0)
+
+- `run --staged` and `pre-commit` now run selected `command` adapter
+  components in the same disposable snapshot of the full staged index as the
+  Node and pytest adapters. Configuration, test discovery and `{tests}` file
+  paths come from the snapshot, and the configured command runs with the
+  snapshot as its working directory. Executables come from `PATH`, and a local
+  script must be staged or use an absolute path; the snapshot has no `.venv`,
+  `node_modules`, untracked files or local state.
+- Selected components with another adapter still fail with exit 4 after staged
+  planning and before any test runs. Evidence keeps the staged snapshot binding
+  and does not update the incremental snapshot.
+- This closes staged command adapter execution for `REQ-VIMP-018`. Staged
+  execution for adapters other than Node, pytest and command remains open.
+- The focused tests in `test/impact/command-staged.test.js` check that the
+  configured command reads staged source and test files while the worktree
+  lacks the test and has different content, ignores an untracked test file,
+  binds evidence to the staged index, accepts `pre-commit`, fails on staged
+  content even when the worktree passes, and keeps the worktree unchanged.
+
 ## Staged pytest execution (0.55.0)
 
 - `run --staged` and `pre-commit` now run selected `pytest` adapter tests in the

@@ -251,6 +251,10 @@ adapter.
 - `success_pattern` is mandatory. A zero exit without a matching line is
   `incomplete`.
 - The command is executed without a shell. Use an executable plus arguments.
+- With `--staged`, the command runs in the staged snapshot with staged `{tests}`
+  paths. Executables come from `PATH` or an absolute host path; a relative
+  script path resolves in the snapshot, so the script must be staged. The
+  snapshot has no untracked files or `node_modules`.
 
 ### Explicit mappings
 
