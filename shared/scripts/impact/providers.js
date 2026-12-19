@@ -56,7 +56,7 @@ export const NODE_SYNTAX_PROVIDER = {
   fallback: STATIC_FALLBACK,
   timeout: {precedence: ['--timeout'], default_seconds: 30},
   result_parser: 'node-syntax-error',
-  baseline_support: false
+  baseline_support: true
 };
 
 function testProvider({

@@ -4,7 +4,7 @@ description: Selects and runs only the tests affected by a code change with Nida
 license: Apache-2.0
 compatibility: Requires Node.js 22+ and Git on PATH, and a Git working tree with a version 1 nidarium-verify configuration. Needs a local shell (Claude Code or similar); no network or LLM.
 metadata:
-  version: 0.45.0
+  version: 0.46.0
 ---
 
 # Affected verification

@@ -111,9 +111,9 @@ test('static --baseline classifies unchanged, new, worsened, resolved and indete
   assert.match(human.stdout, /Baseline: compatible \(baseline-both\.json\)/);
   assert.match(human.stdout, /Baseline classifications:/);
 
-  result = repo.run(['syntax', '--baseline', 'baseline.json']);
+  result = repo.run(['plan', '--baseline', 'baseline.json']);
   assert.equal(result.status, 4, result.stderr || result.stdout);
-  assert.match(result.stderr, /--baseline is only valid for static/);
+  assert.match(result.stderr, /--baseline is only valid for syntax and static/);
 
   result = repo.run(['static', '--baseline', 'baseline.json', '--plan']);
   assert.equal(result.status, 4, result.stderr || result.stdout);
@@ -183,6 +183,58 @@ test('static --baseline matches findings after rename and reports missing or inc
   output = JSON.parse(result.stdout);
   assert.equal(output.baseline.status, 'incompatible');
   assert.match(output.baseline.reason, /normalized repository-relative path/);
+});
+
+test('syntax --baseline classifies findings without a configuration digest', (t) => {
+  const repo = makeRepo(t, {
+    'src/bad.js': 'const x = 1;\nconsole.log(2);\n',
+    'src/good.js': 'export const value = 1;\n'
+  });
+  repo.write({'src/bad.js': 'const x = 1;\nconsole.log(;\n'});
+  let result = repo.run(['syntax', '--format', 'json']);
+  assert.equal(result.status, 3, result.stderr || result.stdout);
+  const baseline = JSON.parse(result.stdout);
+  assert.equal(baseline.config_sha256, undefined);
+  repo.write({'syntax-baseline.json': `${JSON.stringify(baseline, null, 2)}\n`});
+  const empty = structuredClone(baseline);
+  empty.findings = [];
+  repo.write({'syntax-empty.json': `${JSON.stringify(empty, null, 2)}\n`});
+  const wrongProvider = structuredClone(baseline);
+  wrongProvider.provider.version = 99;
+  repo.write({'syntax-wrong-provider.json': `${JSON.stringify(wrongProvider, null, 2)}\n`});
+
+  repo.write({'src/bad.js': 'const note = 1;\nconst x = 1;\nconsole.log(;\n'});
+  result = repo.run(['syntax', '--baseline', 'syntax-baseline.json', '--format', 'json']);
+  assert.equal(result.status, 3, result.stderr || result.stdout);
+  let output = JSON.parse(result.stdout);
+  assert.equal(output.baseline.status, 'compatible');
+  assert.equal(output.baseline.config_sha256, null);
+  assert.equal(output.baseline.classifications.length, 1);
+  assert.equal(output.baseline.classifications[0].classification, 'unchanged');
+  assert.equal(output.baseline.classifications[0].finding.range.start.line, 3);
+
+  result = repo.run(['syntax', '--baseline', 'syntax-empty.json', '--format', 'json']);
+  assert.equal(result.status, 3, result.stderr || result.stdout);
+  output = JSON.parse(result.stdout);
+  assert.equal(output.baseline.status, 'compatible');
+  assert.equal(output.baseline.classifications.length, 1);
+  assert.equal(output.baseline.classifications[0].classification, 'new');
+
+  result = repo.run(['syntax', '--baseline', 'syntax-wrong-provider.json', '--format', 'json']);
+  assert.equal(result.status, 5, result.stderr || result.stdout);
+  output = JSON.parse(result.stdout);
+  assert.equal(output.baseline.status, 'incompatible');
+  assert.match(output.baseline.reason, /provider does not match/);
+  assert.equal(output.baseline.classifications[0].classification, 'indeterminate');
+
+  repo.write({'src/bad.js': 'const x = 2;\nconsole.log(2);\n'});
+  result = repo.run(['syntax', '--baseline', 'syntax-baseline.json', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  output = JSON.parse(result.stdout);
+  assert.equal(output.status, 'passed');
+  assert.equal(output.baseline.status, 'compatible');
+  assert.equal(output.baseline.classifications.length, 1);
+  assert.equal(output.baseline.classifications[0].classification, 'resolved');
 });
 
 test('static --baseline keeps baseline findings indeterminate after a parser failure', (t) => {

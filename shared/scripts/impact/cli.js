@@ -31,7 +31,7 @@ import {resolveScope} from './scopes.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.45.0';
+export const VERSION = '0.46.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -46,6 +46,7 @@ Usage:
   nidarium-verify graphify import|show|remove [options]
   nidarium-verify history [options]
   nidarium-verify syntax [scope] [options]
+  nidarium-verify syntax [scope] --baseline FILE [options]
   nidarium-verify static [scope] [options]
   nidarium-verify static [scope] --baseline FILE [options]
   nidarium-verify providers [options]
@@ -65,7 +66,7 @@ Selection and execution:
   --no-report                  do not write evidence
   --format human|json          output format
   --plan                       list static files or checks without running commands (syntax, static)
-  --baseline FILE              compare static findings with a saved static JSON result (static only)
+  --baseline FILE              compare syntax or static findings with a saved result (syntax, static)
 
 Setup:
   --force                      replace an existing configuration (init only)
@@ -176,7 +177,7 @@ export function parseArgs(argv) {
   if (options.workingTree && (options.base || options.incremental)) throw new UsageError('--working-tree cannot be combined with another scope');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
-  if (options.baseline && command !== 'static') throw new UsageError('--baseline is only valid for static');
+  if (options.baseline && !['syntax', 'static'].includes(command)) throw new UsageError('--baseline is only valid for syntax and static');
   if (options.baseline && options.plan) throw new UsageError('--baseline cannot be combined with --plan');
   if (command === 'regression' && action && !['add', 'list', 'remove', 'confirm'].includes(action)) {
     throw new UsageError('regression needs add, list, remove or confirm');
@@ -412,6 +413,24 @@ function formatStaticPlan(result) {
   return `${lines.join('\n')}\n`;
 }
 
+function attachBaseline({root, result, baselineOption, changes, configSha256 = null}) {
+  const baselineFile = path.resolve(root, baselineOption);
+  const loaded = loadStaticBaseline(baselineFile);
+  const relativeBaseline = normalizeRelative(path.relative(root, baselineFile));
+  return {
+    ...result,
+    baseline: compareStaticBaseline({
+      result,
+      baseline: loaded.baseline,
+      baselinePath: isSafeRelative(relativeBaseline) ? relativeBaseline : baselineFile,
+      baselineProblem: loaded.status === 'loaded' ? null : {status: loaded.status, reason: loaded.reason},
+      baselineSha256: loaded.sha256,
+      changes,
+      configSha256
+    })
+  };
+}
+
 function formatProviders(result) {
   const lines = [`nidarium-verify providers (${result.providers.length})`];
   for (const provider of result.providers) {
@@ -492,8 +511,12 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
         print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
         return EXIT.OK;
       }
-      const result = runNodeSyntax({root, changes: scope.changes, timeoutSeconds: options.timeout ?? 30});
+      let result = runNodeSyntax({root, changes: scope.changes, timeoutSeconds: options.timeout ?? 30});
+      if (options.baseline) {
+        result = attachBaseline({root, result, baselineOption: options.baseline, changes: scope.changes});
+      }
       print(options.format === 'json' ? result : formatStatic(result), options.format);
+      if (result.baseline && result.baseline.status !== 'compatible') return EXIT.INCOMPLETE;
       if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
       if (result.status === 'findings') return EXIT.TESTS_FAILED;
       return EXIT.INCOMPLETE;
@@ -508,7 +531,7 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
         print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
         return EXIT.OK;
       }
-      const result = runConfiguredStatic({
+      let result = runConfiguredStatic({
         root,
         changes: scope.changes,
         checks: config.static_checks,
@@ -516,15 +539,10 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
       });
       result.config_sha256 = config.configSha256;
       if (options.baseline) {
-        const baselineFile = path.resolve(root, options.baseline);
-        const loaded = loadStaticBaseline(baselineFile);
-        const relativeBaseline = normalizeRelative(path.relative(root, baselineFile));
-        result.baseline = compareStaticBaseline({
+        result = attachBaseline({
+          root,
           result,
-          baseline: loaded.baseline,
-          baselinePath: isSafeRelative(relativeBaseline) ? relativeBaseline : baselineFile,
-          baselineProblem: loaded.status === 'loaded' ? null : {status: loaded.status, reason: loaded.reason},
-          baselineSha256: loaded.sha256,
+          baselineOption: options.baseline,
           changes: scope.changes,
           configSha256: config.configSha256
         });

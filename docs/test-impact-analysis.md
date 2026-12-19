@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.45.0)
+# Test impact analysis and local verification (0.46.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -445,13 +445,16 @@ A plan runs no command, writes no evidence and exits 0 unless the configuration
 or usage is invalid. A plan is not verification. Missing files stay in
 `missing`; a later run reports them as incomplete.
 
-## Baseline-aware findings (0.45.0)
+## Baseline-aware findings (0.45.0 and 0.46.0)
 
 `static --baseline FILE` compares findings with a saved `static --format json`
-result. A compatible baseline has schema `nidarium-verify-static/v1`, the same
-provider identity and the same `config_sha256`. The tool only reads the
-baseline file; it does not write or replace one. Keep the trusted copy under
-owner control.
+result, and `syntax --baseline FILE` compares findings with a saved `syntax
+--format json` result (`0.46.0`). A compatible baseline has schema
+`nidarium-verify-static/v1` and the same provider identity. A configured static
+baseline must also have the same `config_sha256`; a syntax baseline has no
+configuration digest (`config_sha256: null`). The tool only reads the baseline
+file; it does not write or replace one. Keep the trusted copy under owner
+control.
 
 A compatible baseline classifies each finding as:
 
@@ -470,9 +473,9 @@ The JSON result adds `baseline` (`nidarium-verify-baseline-comparison/v1`) with
 Blocking policy remains with project configuration; classifications do not
 change the exit code for a compatible baseline.
 
-This is a partial step for `REQ-VIMP-016`. Syntax baseline comparison, a
-protected baseline capture workflow, tool-version identity beyond the provider
-version and consumer blocking policy remain open.
+This is a partial step for `REQ-VIMP-016`. A protected baseline capture
+workflow, tool-version identity beyond the provider version and consumer
+blocking policy remain open.
 
 ## Evidence and local state
 

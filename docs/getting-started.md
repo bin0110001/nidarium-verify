@@ -11,6 +11,7 @@ node shared/scripts/nidarium-verify.js run --working-tree --format json
 node shared/scripts/nidarium-verify.js syntax --working-tree --format json
 node shared/scripts/nidarium-verify.js static --working-tree --format json
 node shared/scripts/nidarium-verify.js static --plan --working-tree --format json
+node shared/scripts/nidarium-verify.js syntax --baseline baseline.json --working-tree --format json
 node shared/scripts/nidarium-verify.js static --baseline baseline.json --working-tree --format json
 node shared/scripts/nidarium-verify.js providers --format json
 ```

@@ -49,7 +49,7 @@ function baselineIssue(baseline, result, configSha256) {
       baseline.provider.category !== result.provider.category) {
     return 'baseline provider does not match the current provider';
   }
-  if (typeof baseline.config_sha256 !== 'string' || baseline.config_sha256 !== configSha256) {
+  if (configSha256 !== null && (typeof baseline.config_sha256 !== 'string' || baseline.config_sha256 !== configSha256)) {
     return 'baseline configuration digest does not match';
   }
   if (!Array.isArray(baseline.findings)) return 'baseline findings must be a list';

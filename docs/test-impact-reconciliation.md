@@ -126,6 +126,25 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Syntax baseline comparison (0.46.0)
+
+- `syntax --baseline FILE` compares node syntax findings with a saved
+  `syntax --format json` result using the same comparison schema and
+  classifications as `static --baseline`.
+- A syntax baseline must match the `node-syntax` provider identity and schema.
+  It has no configuration digest, so the comparison reports
+  `config_sha256: null`.
+- Missing, malformed or incompatible baselines make current findings
+  `indeterminate` and exit 5. The tool only reads the baseline file.
+- `node-syntax` now declares `baseline_support: true`; both static providers
+  support baseline comparison.
+- This is a partial step for `REQ-VIMP-016`. A protected baseline capture
+  workflow, tool-version identity beyond the provider version and consumer
+  blocking policy remain open.
+- The focused test in `test/impact/baseline.test.js` checks unchanged findings
+  after a line shift, new and resolved syntax findings, provider
+  incompatibility and the `--baseline` command restriction.
+
 ## Baseline-aware static findings (0.45.0)
 
 - Static findings from `syntax` and `static` now include a line-independent
