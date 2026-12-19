@@ -126,6 +126,13 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Doctor history check (0.33.0)
+
+- `doctor` reads `.nidarium-verify/history.jsonl` when the file exists and
+  reports the recorded run count. Unreadable lines are counted and shown as a
+  warning; doctor still exits 0.
+- The focused test in `test/impact/onboarding.test.js` checks both lines.
+
 ## Selection timing (0.32.0)
 
 - `plan` returns `timing.selection_ms`: the wall time from the start of the

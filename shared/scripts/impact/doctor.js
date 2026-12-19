@@ -5,6 +5,7 @@ import {loadConfig} from './config.js';
 import {discoverProject} from './discovery.js';
 import {EXIT} from './engine.js';
 import {assertRepositoryRoot, contentDigest, gitVersion, headCommit} from './git.js';
+import {historyPath, readHistory} from './history.js';
 import {inspectRunLock} from './lock.js';
 import {findPython} from './python.js';
 import {resolveNodeTool} from './runner.js';
@@ -147,6 +148,13 @@ export function diagnose({root, configPath = null, env = process.env}) {
     checks.push(lock.alive
       ? check('ok', 'run-lock', `${relative} is held (${lock.holder}); a run now stops with exit code 6`)
       : check('warn', 'run-lock', `${relative} is stale (${lock.holder}); the next run reclaims it`));
+  }
+
+  if (fs.existsSync(historyPath(root))) {
+    const history = readHistory(root);
+    checks.push(history.skipped > 0
+      ? check('warn', 'history', `${history.path} (${history.total} run(s), ${history.skipped} unreadable line(s) skipped)`)
+      : check('ok', 'history', `${history.path} (${history.total} run(s))`));
   }
 
   for (const [name, file] of [['evidence', 'evidence.json'], ['snapshot', 'snapshot.json']]) {

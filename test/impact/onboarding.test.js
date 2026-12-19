@@ -235,6 +235,30 @@ test('doctor reports a stale or held run lock and still exits 0', (t) => {
   assert.ok(fs.existsSync(path.join(repo.root, lock)));
 });
 
+test('doctor reports history state and warns on unreadable lines', (t) => {
+  const repo = makeRepo(t, nodeFiles({
+    'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,
+    'src/util.js': changedUtil
+  }));
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  let entry = JSON.parse(result.stdout).checks.find((item) => item.name === 'history');
+  assert.equal(entry.status, 'ok');
+  assert.match(entry.detail, /1 run\(s\)/);
+
+  fs.appendFileSync(path.join(repo.root, '.nidarium-verify', 'history.jsonl'), 'not json\n');
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.errors, 0);
+  entry = report.checks.find((item) => item.name === 'history');
+  assert.equal(entry.status, 'warn');
+  assert.match(entry.detail, /unreadable line\(s\) skipped/);
+});
+
 test('doctor reports stale evidence and still exits 0', (t) => {
   const repo = makeRepo(t, nodeFiles({
     'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,
