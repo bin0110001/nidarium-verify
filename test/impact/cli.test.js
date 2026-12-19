@@ -225,12 +225,11 @@ test('Staged scope reports only staged changes and leaves the worktree unchanged
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8'), otherBefore);
 });
 
-test('Staged scope is limited to plan, syntax and run and rejects other scopes', (t) => {
+test('Staged scope is limited to plan, syntax, run and static and rejects other scopes', (t) => {
   const repo = makeRepo(t, files());
   repo.write({'src/util.js': 'export const value = 2;\n'});
   repo.git('add', 'src/util.js');
   for (const args of [
-    ['static', '--staged'],
     ['explain', '--staged', '--file', 'src/util.js'],
     ['plan', '--staged', '--working-tree'],
     ['plan', '--staged', '--base', 'main'],
@@ -240,8 +239,8 @@ test('Staged scope is limited to plan, syntax and run and rejects other scopes',
     const result = repo.run(args);
     assert.equal(result.status, 4, result.stderr || result.stdout);
   }
-  let result = repo.run(['static', '--staged']);
-  assert.match(result.stderr, /--staged is only supported for plan, syntax and run/);
+  let result = repo.run(['explain', '--staged', '--file', 'src/util.js']);
+  assert.match(result.stderr, /--staged is only supported for plan, syntax, run and static/);
   result = repo.run(['plan', '--staged', '--base', 'main']);
   assert.match(result.stderr, /--staged cannot be combined with another scope/);
 });

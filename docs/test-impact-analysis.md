@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.53.0)
+# Test impact analysis and local verification (0.54.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -37,6 +37,7 @@ nidarium-verify run --staged
 nidarium-verify pre-commit
 nidarium-verify hook status
 nidarium-verify syntax --staged
+nidarium-verify static --staged
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main
 nidarium-verify run --mode smoke
@@ -55,7 +56,7 @@ to select another repository root. The root must be the Git top level.
 | Scope | Changes included | Delivery claim |
 | --- | --- | --- |
 | `--working-tree` (default) | Staged, unstaged and untracked files against `HEAD` | No |
-| `--staged` | Staged changes in the Git index against `HEAD` (`plan`, `syntax` and `run`) | No |
+| `--staged` | Staged changes in the Git index against `HEAD` (`plan`, `syntax`, `run` and `static`) | No |
 | `--base REF` | Merge base of `REF` and `HEAD`, plus the working tree | Yes; recorded as delivery |
 | `--incremental` | Changes since the last successful snapshot, plus new commits | No |
 
@@ -66,8 +67,11 @@ changes and untracked files do not change the list. Since `0.53.0`,
 dependency graph from a disposable snapshot of the staged index, so unstaged
 edits cannot change selection. The plan reports the repository configuration
 path and the staged configuration digest, and its workspace content digest is
-the staged index digest. Recorded regression cases, the coverage map and
-Graphify edges are local state; they still come from the worktree.
+the staged index digest. `static --staged` (`0.54.0`) loads configuration and
+changed files from the same kind of full staged snapshot and runs configured
+checks in it, so unstaged edits cannot change findings. Recorded regression
+cases, the coverage map, Graphify edges and baseline files are local state;
+they still come from the worktree.
 
 `syntax --staged` (`0.49.0`) writes the changed staged files from the Git index
 into a disposable directory outside the repository and checks them there.
@@ -85,7 +89,6 @@ snapshot. Planning and execution share one snapshot. Evidence records
 the tested snapshot in a `snapshot` block with the staged index digest and
 file count from the full staged index. The run writes evidence and history,
 changes no tracked file and does not update the incremental snapshot.
-`static` rejects `--staged`.
 
 `pre-commit` (`0.51.0`) is the direct staged check command. It runs the same
 check as `run --staged` and rejects scope flags, because it always checks
@@ -335,7 +338,7 @@ nidarium-verify regression list
 | `graphify import\|show\|remove` | Record Graphify edges that recommend extra tests; never replace a required check |
 | `history [--limit N]` | List the recorded runs, newest last |
 | `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed. `--plan` lists the work without running commands. `--staged` checks a snapshot of the Git index |
-| `static [scope]` | Run configured `static_checks` commands on matching changed files. `--plan` lists the work without running commands |
+| `static [scope]` | Run configured `static_checks` commands on matching changed files. `--plan` lists the work without running commands. `--staged` reads configuration and changed files from a snapshot of the Git index |
 | `providers` | List the built-in provider declarations; runs no command |
 | `verify-evidence --evidence FILE` | Recheck evidence against current content; staged evidence is checked against the current staged index |
 
@@ -444,6 +447,14 @@ changed files. The exact token `{files}` in `command` expands to those files.
 A missing file is an `incomplete` entry. A command that does not use `{files}`
 runs for the whole project when its globs match. The result records that scope
 expansion in `scope_expansions[]` as `{check, reason}`.
+
+`static --staged` (`0.54.0`) reads configuration and changed files from a
+disposable snapshot of the full staged index, runs each check with the snapshot
+as its working directory and reports repository-relative paths. Unstaged edits,
+untracked files, `node_modules` and local state are absent from the snapshot. A
+local script run by a check must be in the staged index or the command must be
+on `PATH`. A `--baseline FILE` path is read from the worktree, and the
+comparison uses the staged configuration digest.
 
 The `location-lines` parser reads lines in the form `path:line:column: message`
 or `path:line: message`. It normalizes a path under the repository root and
@@ -617,10 +628,10 @@ makes it stale. `doctor` warns in the same way. See
   evidence and history record `selection_ms` so a pilot can measure it. This
   has not been measured on the pilots.
 - The `--staged` scope reports staged index changes for `plan`, checks staged
-  syntax for `syntax` and runs staged Node tests for `run`; `pre-commit` runs
-  that staged check directly and `hook` manages an optional Git pre-commit hook.
-  Staged configuration and graph selection are covered for `plan --staged` and
-  staged runs; local state (regression cases, coverage map, Graphify edges)
-  and a Python `.venv` inside the repository still come from the worktree or
-  the host. Staged execution for other adapters and `static --staged` remain
-  open.
+  syntax for `syntax`, runs staged Node tests for `run` and runs configured
+  static checks on staged files for `static`; `pre-commit` runs that staged
+  check directly and `hook` manages an optional Git pre-commit hook. Staged
+  configuration and graph selection are covered for `plan --staged` and staged
+  runs; local state (regression cases, coverage map, Graphify edges, baseline
+  files) and a Python `.venv` inside the repository still come from the
+  worktree or the host. Staged execution for other adapters remains open.

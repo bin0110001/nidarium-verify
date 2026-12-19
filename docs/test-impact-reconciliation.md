@@ -126,6 +126,26 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged static checks (0.54.0)
+
+- `static --staged` writes the full staged index to a disposable directory
+  outside the repository, loads configuration from it with the same staged
+  configuration loader as plan and run, and runs configured checks with the
+  snapshot as the working directory. `static --staged --plan` checks file
+  existence in the snapshot. Unstaged configuration or file edits and untracked
+  files cannot change planned files or findings. Findings and checked paths are
+  repository-relative, and `config_sha256` is the staged configuration digest.
+- A `--baseline FILE` path is read from the worktree and compared with the
+  staged configuration digest. Check commands must be on `PATH`, or a local
+  script must be in the staged index; the snapshot has no `node_modules`,
+  untracked files or local state.
+- This closes `static --staged` for `REQ-VIMP-018`. Staged execution for other
+  adapters remains open.
+- The focused tests in `test/impact/static-staged.test.js` check staged
+  configuration, staged file content, ignored unstaged configuration, file and
+  untracked changes, staged plans with a staged addition and deletion, baseline
+  comparison from a worktree baseline file, and an unchanged worktree.
+
 ## Staged configuration, discovery and graph (0.53.0)
 
 - `plan --staged` and staged runs (`run --staged`, `pre-commit`) now load the

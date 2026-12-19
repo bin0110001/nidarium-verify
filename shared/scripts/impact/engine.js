@@ -42,7 +42,7 @@ export function exitCodeForStatus(status) {
 
 // Load configuration from the staged snapshot when the path is in the
 // repository. Report the repository path, not the disposable snapshot path.
-function loadStagedConfig(root, snapshotRoot, requested) {
+export function loadStagedConfig(root, snapshotRoot, requested) {
   let loadRoot = snapshotRoot;
   let request = requested;
   if (requested) {

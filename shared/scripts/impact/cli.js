@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {DEFAULT_CONFIG_NAMES, loadConfig} from './config.js';
 import {ConfigError, UsageError} from './errors.js';
-import {EXIT, exitCodeForStatus, planVerification, runVerification} from './engine.js';
+import {EXIT, exitCodeForStatus, loadStagedConfig, planVerification, runVerification} from './engine.js';
 import {EVIDENCE_SCHEMA, verifyEvidenceFile} from './evidence.js';
 import {assertRepositoryRoot} from './git.js';
 import {discoverProject} from './discovery.js';
@@ -33,7 +33,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.53.0';
+export const VERSION = '0.54.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -60,7 +60,7 @@ Comparison scope (choose one; default --working-tree):
   --working-tree           staged, unstaged and untracked changes against HEAD
   --base REF               delivery changes from merge-base(REF, HEAD) plus working tree
   --incremental            changes since the last successful verification snapshot
-  --staged                 staged changes in the Git index against HEAD (plan, syntax and run)
+  --staged                 staged changes in the Git index against HEAD (plan, syntax, run and static)
 
 Selection and execution:
   --mode affected|smoke|full   selection mode (default from configuration)
@@ -111,7 +111,9 @@ Git pre-commit hook (optional developer feedback, not a merge gate):
 
 Static checks:
   static runs configured static_checks commands on matching changed files;
-  findings use the configured check id as rule.
+  findings use the configured check id as rule. static --staged reads the
+  configuration and changed files from a disposable snapshot of the staged
+  index, so unstaged edits cannot change findings.
 
 Evidence:
   --require-delivery           reject non-delivery evidence (working-tree, staged or incremental)
@@ -200,7 +202,7 @@ export function parseArgs(argv) {
   if (command === 'hook' && (options.workingTree || options.staged || options.base || options.incremental)) {
     throw new UsageError('hook manages the Git hook only; do not combine it with --working-tree, --staged, --base or --incremental');
   }
-  if (options.staged && !['plan', 'syntax', 'run'].includes(command)) throw new UsageError('--staged is only supported for plan, syntax and run');
+  if (options.staged && !['plan', 'syntax', 'run', 'static'].includes(command)) throw new UsageError('--staged is only supported for plan, syntax, run and static');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
   if (options.baseline && !['syntax', 'static'].includes(command)) throw new UsageError('--baseline is only valid for syntax and static');
@@ -573,35 +575,40 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
     }
     if (command === 'static') {
       assertRepositoryRoot(root);
-      const config = loadConfig(root, options.config);
-      if (config.static_checks.length === 0) throw new ConfigError('No static_checks are configured');
       const scope = resolveScope({root, options});
-      if (options.plan) {
-        const result = planConfiguredStatic({root, changes: scope.changes, checks: config.static_checks});
-        print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
-        return EXIT.OK;
-      }
-      let result = runConfiguredStatic({
-        root,
-        changes: scope.changes,
-        checks: config.static_checks,
-        timeoutSeconds: options.timeout ?? 30
-      });
-      result.config_sha256 = config.configSha256;
-      if (options.baseline) {
-        result = attachBaseline({
-          root,
-          result,
-          baselineOption: options.baseline,
+      const runStatic = (checkRoot, config) => {
+        if (config.static_checks.length === 0) throw new ConfigError('No static_checks are configured');
+        if (options.plan) {
+          const result = planConfiguredStatic({root: checkRoot, changes: scope.changes, checks: config.static_checks});
+          print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
+          return EXIT.OK;
+        }
+        let result = runConfiguredStatic({
+          root: checkRoot,
           changes: scope.changes,
-          configSha256: config.configSha256
+          checks: config.static_checks,
+          timeoutSeconds: options.timeout ?? 30
         });
+        result.config_sha256 = config.configSha256;
+        if (options.baseline) {
+          result = attachBaseline({
+            root,
+            result,
+            baselineOption: options.baseline,
+            changes: scope.changes,
+            configSha256: config.configSha256
+          });
+        }
+        print(options.format === 'json' ? result : formatStatic(result), options.format);
+        if (result.baseline && result.baseline.status !== 'compatible') return EXIT.INCOMPLETE;
+        if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
+        if (result.status === 'findings') return EXIT.TESTS_FAILED;
+        return EXIT.INCOMPLETE;
+      };
+      if (options.staged) {
+        return withStagedSnapshot(root, (snapshot) => runStatic(snapshot.root, loadStagedConfig(root, snapshot.root, options.config)));
       }
-      print(options.format === 'json' ? result : formatStatic(result), options.format);
-      if (result.baseline && result.baseline.status !== 'compatible') return EXIT.INCOMPLETE;
-      if (result.status === 'passed' || result.status === 'no-files') return EXIT.OK;
-      if (result.status === 'findings') return EXIT.TESTS_FAILED;
-      return EXIT.INCOMPLETE;
+      return runStatic(root, loadConfig(root, options.config));
     }
     if (command === 'init') {
       const result = initProject({root, target: options.config ?? null, force: Boolean(options.force)});
