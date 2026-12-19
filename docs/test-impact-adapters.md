@@ -163,6 +163,9 @@ exit codes still decide it.
 - The adapter runs `dotnet test <project> --results-directory ... --logger
   "trx;LogFileName=report.trx"`. The SDK command is `dotnet` from
   `NIDARIUM_VERIFY_DOTNET` or PATH, or the `execution.dotnet` array.
+- With `--staged`, .NET runs on staged content, with the project path and
+  working directory from the snapshot and the SDK command from
+  `execution.dotnet`, `NIDARIUM_VERIFY_DOTNET` or PATH.
 - Counts come from TRX `<UnitTestResult>` outcomes: `Passed` is passed,
   `NotExecuted` and `Inconclusive` are skipped, and any other outcome is
   failed.

@@ -4,7 +4,7 @@ description: Selects and runs only the tests affected by a code change with Nida
 license: Apache-2.0
 compatibility: Requires Node.js 22+ and Git on PATH, and a Git working tree with a version 1 nidarium-verify configuration. Needs a local shell (Claude Code or similar); no network or LLM.
 metadata:
-  version: 0.59.0
+  version: 0.60.0
 ---
 
 # Affected verification
@@ -26,7 +26,7 @@ After making the change, run `verify plan --working-tree`. Read the selected tes
 ### Step 3: Run
 Run `verify run --working-tree`. On failure, repair the code and repeat `plan` and `run`. Never delete or skip a selected test, weaken a glob, change the selection configuration, or edit evidence to obtain a pass.
 
-To check only staged content before a commit, use `verify pre-commit` (or `verify run --staged`) for Node, pytest, command, Vitest, Jest and Playwright adapter components. `verify plan --staged` and staged runs read configuration, tests and the dependency graph from a snapshot of the Git index, so unstaged edits cannot change selection or hide a failure, and a failed check prints the failed tests and next step. To run configured static checks on staged content, use `verify static --staged`. It reads configuration and changed files from a snapshot of the Git index, so unstaged edits cannot change findings. Evidence from a staged run is checked against the current staged index, not the worktree. A local pre-commit check is developer feedback, not a merge gate. To call it from Git, run `verify hook install`; remove it with `verify hook remove`. The hook can be bypassed with `git commit --no-verify`.
+To check only staged content before a commit, use `verify pre-commit` (or `verify run --staged`) for Node, pytest, command, Vitest, Jest, Playwright and .NET adapter components. `verify plan --staged` and staged runs read configuration, tests and the dependency graph from a snapshot of the Git index, so unstaged edits cannot change selection or hide a failure, and a failed check prints the failed tests and next step. To run configured static checks on staged content, use `verify static --staged`. It reads configuration and changed files from a snapshot of the Git index, so unstaged edits cannot change findings. Evidence from a staged run is checked against the current staged index, not the worktree. A local pre-commit check is developer feedback, not a merge gate. To call it from Git, run `verify hook install`; remove it with `verify hook remove`. The hook can be bypassed with `git commit --no-verify`.
 
 ### Step 4: Delivery check
 Before completion run `verify run --base origin/main` (or the repository's target branch). Use `--mode full` only when policy requires it or selection cannot be determined reliably.

@@ -102,18 +102,18 @@ test('run --staged fails staged tests even when the worktree fixes them', (t) =>
 });
 
 test('run --staged rejects unsupported adapters', (t) => {
-  const dotnet = config([
+  const cargo = config([
     {
       id: 'app',
-      adapter: 'dotnet',
+      adapter: 'cargo',
       source: ['src/**'],
       tests: ['tests/*.test.js'],
-      project: 'App.csproj'
+      project: 'Cargo.toml'
     }
   ]);
   const repo = makeRepo(t, {
-    'nidarium-verify.json': `${JSON.stringify(dotnet, null, 2)}\n`,
-    'App.csproj': '<Project Sdk="Microsoft.NET.Sdk" />\n',
+    'nidarium-verify.json': `${JSON.stringify(cargo, null, 2)}\n`,
+    'Cargo.toml': '[package]\nname = "fixture"\nversion = "0.1.0"\n',
     'src/util.js': 'export const value = 1;\n',
     'tests/placeholder.test.js': "import test from 'node:test';\ntest('placeholder', () => {});\n"
   });
@@ -121,8 +121,8 @@ test('run --staged rejects unsupported adapters', (t) => {
   repo.git('add', 'src/util.js');
   const run = repo.run(['run', '--staged', '--format', 'json']);
   assert.equal(run.status, 4, run.stderr || run.stdout);
-  assert.match(JSON.parse(run.stdout).error, /only the Node, pytest, command, Vitest, Jest and Playwright adapters/);
-  assert.match(JSON.parse(run.stdout).error, /app \(dotnet\)/);
+  assert.match(JSON.parse(run.stdout).error, /only the Node, pytest, command, Vitest, Jest, Playwright and \.NET adapters/);
+  assert.match(JSON.parse(run.stdout).error, /app \(cargo\)/);
   assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify', 'evidence.json')));
 });
 

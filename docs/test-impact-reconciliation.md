@@ -126,6 +126,29 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged .NET execution (0.60.0)
+
+- `run --staged` and `pre-commit` now run selected `dotnet` adapter components
+  in the same disposable snapshot of the full staged index as the Node, pytest,
+  command, Vitest, Jest and Playwright adapters. Configuration, the project
+  path, source files and the working directory come from the snapshot. The
+  .NET SDK command resolves from `execution.dotnet`, `NIDARIUM_VERIFY_DOTNET`
+  or `PATH`, and the snapshot does not contain installed packages or build
+  output.
+- Selected components with another adapter still fail with exit 4 after staged
+  planning and before any test runs. Evidence keeps the staged snapshot binding
+  and does not update the incremental snapshot. Failed test names come from the
+  TRX report.
+- This closes staged .NET execution for `REQ-VIMP-018`. Staged execution for
+  adapters other than Node, pytest, command, Vitest, Jest, Playwright and .NET
+  remains open.
+- The focused tests in `test/impact/dotnet-staged.test.js` check that .NET runs
+  on staged source and test files while the worktree lacks the test and has
+  different content, uses a staged relative tool script, binds evidence to the
+  staged index, accepts `pre-commit`, fails a staged test even when the
+  worktree passes, reports the failed test name, and keeps the worktree
+  unchanged.
+
 ## Staged Playwright execution (0.59.0)
 
 - `run --staged` and `pre-commit` now run selected `playwright` adapter
