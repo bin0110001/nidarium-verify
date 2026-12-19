@@ -72,3 +72,51 @@ UID: REQ-VIMP-012
 TITLE: Standalone operation
 STATEMENT: The tool shall run as a standalone local command without an LLM, an external service, a persistent daemon or a database for normal execution.
 COMMENT: Proposed. The MVP is a Node package and CLI with a local file-based evidence and snapshot store.
+
+[REQUIREMENT]
+UID: REQ-VIMP-013
+TITLE: Versioned shared impact representation
+STATEMENT: The tool shall expose one versioned impact representation that is independent of test and static-analysis providers and shall include normalized changed paths, optional changed ranges, affected dependencies and components, unresolved edges, fallback reasons and graph provenance in a deterministic form.
+APPROVAL: approved
+STATUS: planned
+COMMENT: Added by the 2026-12-19 reconciliation of the incoming standalone-expansion proposal (sections 3 and 6). Scope approved for planning by the Nidarium documentation factory in dark mode; no implementation, evidence or acceptance is claimed.
+
+[REQUIREMENT]
+UID: REQ-VIMP-014
+TITLE: Replaceable verification provider contract
+STATEMENT: Each verification provider shall declare its identifier, version, category, supported languages and files, tool prerequisites, configuration schema, minimum safe scope, incremental capability, fallback behavior, timeout, result parser and baseline support; shall plan without running verification commands; and shall normalize outcomes and findings, record any scope expansion with its reason, and never run commands discovered from an unreviewed repository.
+APPROVAL: approved
+STATUS: planned
+COMMENT: Added by the 2026-12-19 reconciliation (section 4). Extends the replaceable adapter boundary in REQ-VIMP-005 to test and static providers. Scope approved for planning by the Nidarium documentation factory in dark mode; no implementation, evidence or acceptance is claimed.
+
+[REQUIREMENT]
+UID: REQ-VIMP-015
+TITLE: Static verification providers
+STATEMENT: The tool shall provide replaceable static-analysis providers for existing configured tools, including syntax, read-only formatting, lint, type checking, complexity and configured static commands, and shall normalize supported findings and report missing tools, unsupported scope, parser failures and incomplete scans as explicit non-successful outcomes.
+APPROVAL: approved
+STATUS: planned
+COMMENT: Added by the 2026-12-19 reconciliation (section 6). Reuses REQ-VIMP-013 and REQ-VIMP-014 and keeps analysis scope separate from reporting scope. Scope approved for planning by the Nidarium documentation factory in dark mode; no implementation, evidence or acceptance is claimed.
+
+[REQUIREMENT]
+UID: REQ-VIMP-016
+TITLE: Baseline-aware findings
+STATEMENT: The tool shall classify normalized findings as new, worsened, unchanged, resolved or indeterminate against a comparable baseline, account for shifted lines and renamed files, invalidate or reconcile baselines after analyzer, ruleset or configuration changes, report missing or incompatible baselines as indeterminate, leave blocking policy to project configuration, and shall not classify an excluded finding as resolved, mask tool errors, or let a modifying agent reset a trusted baseline or suppress a rule.
+APPROVAL: approved
+STATUS: planned
+COMMENT: Added by the 2026-12-19 reconciliation (section 7). Scope approved for planning by the Nidarium documentation factory in dark mode; no implementation, evidence or acceptance is claimed.
+
+[REQUIREMENT]
+UID: REQ-VIMP-017
+TITLE: Composable checks and profiles
+STATEMENT: The tool shall select composable check categories and configured profiles for edit, pre-commit, delivery and full regression with explicit precedence, and shall not let a smaller requested scope override required delivery policy or run an unknown required provider.
+APPROVAL: approved
+STATUS: planned
+COMMENT: Added by the 2026-12-19 reconciliation (section 8). Test commands exist; check selection, profiles and provider-backed profiles are not implemented. Scheduling and release authorization remain with the consumer. Scope approved for planning by the Nidarium documentation factory in dark mode; no implementation, evidence or acceptance is claimed.
+
+[REQUIREMENT]
+UID: REQ-VIMP-018
+TITLE: Staged-content validation and optional pre-commit hook
+STATEMENT: The tool shall support an optional Git pre-commit hook and direct invocation that validate a safe snapshot of the staged content without unstaged changes masking failures, keep normal verification read-only, provide actionable failures, bind evidence to the tested snapshot, and treat hooks as developer feedback rather than authoritative merge checks.
+APPROVAL: approved
+STATUS: planned
+COMMENT: Added by the 2026-12-19 reconciliation (sections 3 and 11). Workspace reuse and stale-content rejection remain in REQ-VIMP-008. Scope approved for planning by the Nidarium documentation factory in dark mode; no implementation, evidence or acceptance is claimed.

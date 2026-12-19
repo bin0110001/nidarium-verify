@@ -1,12 +1,13 @@
 # Requirement status
 
-Checked 2026-12-18. This page records the state of every open requirement. It changes no requirement text, approval or acceptance.
+Checked 2026-12-19. This page records the state of every open requirement. It changes no requirement text, approval or acceptance.
 
-Verify has no approved active requirements. The documentation standard counts outstanding work as approved active minus verified, so the total is not applicable, not zero and not 100%. Every open item is proposed:
+Verify has 6 approved active requirements, all planned, and 0 verified, so 6 are outstanding. The deterministic scan also lists 14 existing records as unresolved because they carry no `APPROVAL` or `STATUS` metadata; the manual records below treat the 12 impact proposals and the two copied quality proposals as proposed. No requirement is accepted or verified.
 
 | Set | State | Record |
 | --- | --- | --- |
-| Verify impact proposals | Proposed; not accepted | [test-impact.sdoc](../requirements/test-impact.sdoc) |
+| Verify impact proposals (`REQ-VIMP-001` to `REQ-VIMP-012`) | Proposed; not accepted | [test-impact.sdoc](../requirements/test-impact.sdoc) |
+| Standalone-expansion scope (`REQ-VIMP-013` to `REQ-VIMP-018`) | Scope approved for planning in dark mode on 2026-12-19; planned; not accepted or verified | [test-impact.sdoc](../requirements/test-impact.sdoc); [reconciliation](standalone-expansion-reconciliation.md) |
 | Copied quality proposals (`REQ-QA-003`, `REQ-QA-008`) | Proposed, deferred from release; not accepted | [quality.sdoc](../requirements/quality.sdoc) |
 | Pinned improvement reference (`REQ-CI-009`) | Proposed, deferred from release; reference only | [handoff](improvement-requirement-handoff.md) |
 | Remaining candidates | Owned outside Verify | [ownership review](uid-ownership-review.md) |
@@ -17,11 +18,17 @@ Verify has no approved active requirements. The documentation standard counts ou
 - `REQ-VIMP-005`: a local pytest pilot passed on small synthetic projects in `src/` and flat layouts on 2026-12-11, and Vitest, Jest, Playwright, .NET, Rust Cargo and Godot/GdUnit adapters are implemented; the Tomefoundry/BookGenerator pilot and a large Python repository remain open.
 - `REQ-VIMP-010`: the portable skill exists; adoption in a consumer repository is not observed.
 - `REQ-VIMP-011`: no reporter. Status publication and signing are consumer policy, so define it at the authorized boundary or keep it deferred.
+- `REQ-VIMP-013`: versioned shared impact representation with changed ranges; planned only, not implemented.
+- `REQ-VIMP-014`: replaceable verification provider contract; planned only, not implemented.
+- `REQ-VIMP-015`: static verification providers and explicit failure outcomes; planned only, not implemented.
+- `REQ-VIMP-016`: baseline-aware findings; planned only, not implemented.
+- `REQ-VIMP-017`: composable checks and profiles; planned only, not implemented.
+- `REQ-VIMP-018`: staged-content validation and optional pre-commit hook; planned only, not implemented.
 - `REQ-QA-003`: no implementation in this checkout; cross-provider scanner outcome policy is open.
 - `REQ-QA-008`: the TAP parser names Node runner errors (`uncaughtException`, `unhandledRejection`, `hookFailed`) and covers cancellation and timeout; the rest of the requirement is open and proposed.
 
 ## Limits of this record
 
 - The other 19 quality and artifact UIDs stay with their recorded external owners; the ownership review is the record.
-- The requirement files carry no `APPROVAL` or `STATUS` metadata, so a deterministic scan reports unresolved approval for every record.
+- The 14 existing records (`REQ-VIMP-001` to `REQ-VIMP-012`, `REQ-QA-003`, `REQ-QA-008`) carry no `APPROVAL` or `STATUS` metadata, so a deterministic scan reports unresolved approval for each. The six new records carry metadata and count as planned.
 - Open work is in the [backlog](backlog.md); backlog items are not requirement state.

@@ -4,8 +4,9 @@ Source baseline: Nidarium `8cea5d6f09716850c87401f44365d7bb27512e6d`. Canonical 
 
 - [Requirement status](requirements-status.md): the open set, observed implementation and gaps per UID.
 - [UID ownership review](uid-ownership-review.md): decisions for all 21 quality and artifact candidates, with source hashes, provenance, relation targets and owners.
+- [Standalone-expansion reconciliation](standalone-expansion-reconciliation.md): the 2026-12-19 decisions, archived [incoming proposal](archive/standalone-expansion/index.md) and backlog mapping.
 - [Improvement requirement reference](improvement-requirement-handoff.md): the pinned `REQ-CI-009` block and checker.
-- [Impact proposals](../requirements/test-impact.sdoc): `REQ-VIMP-001` to `REQ-VIMP-012`, proposed.
+- [Impact requirements](../requirements/test-impact.sdoc): `REQ-VIMP-001` to `REQ-VIMP-012`, proposed; `REQ-VIMP-013` to `REQ-VIMP-018`, scope approved for planning on 2026-12-19, not implemented or verified.
 - [Copied quality proposals](../requirements/quality.sdoc): `REQ-QA-003` and `REQ-QA-008`, proposed and deferred from release.
 
 Verify owns `REQ-QA-003` and `REQ-QA-008`. The other 19 candidates remain with their recorded external owners. No statement is accepted by this project, and no acceptance record changed.

@@ -285,7 +285,10 @@ analysis and advanced analytics. These do not block the standalone MVP.
 ## Requirement and work-item handling
 
 - Proposed IDs `REQ-VIMP-001` to `REQ-VIMP-012` are in
-  `requirements/test-impact.sdoc`. They are not accepted.
+  `requirements/test-impact.sdoc`. They are not accepted. The 2026-12-19
+  [standalone-expansion reconciliation](standalone-expansion-reconciliation.md)
+  added `REQ-VIMP-013` to `REQ-VIMP-018` as planned scope (approved for
+  planning, not implemented or verified) and archived the incoming proposal.
 - `REQ-GRAPH-027` remains the accepted recommendation-only constraint; this
   tool never turns graph-derived information into a required-check replacement.
 - No Nidarium requirement is marked accepted and no acceptance record changed.
