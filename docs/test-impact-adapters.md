@@ -132,7 +132,8 @@ exit codes still decide it.
 - Dependency extraction and selection use the Node scanner.
 - Playwright runs the installed `node_modules/@playwright/test` binary with
   `test --reporter=json` and reads the report file named by
-  `PLAYWRIGHT_JSON_OUTPUT_NAME`.
+  `PLAYWRIGHT_JSON_OUTPUT_NAME`. With `--staged`, Playwright runs on staged
+  content and resolves the binary from worktree `node_modules`.
 - Counts come from the report `stats`: `expected` and `flaky` are passed,
   `unexpected` is failed and `skipped` is skipped.
 - A missing tool, missing report or parse failure is `incomplete`, not a skip.

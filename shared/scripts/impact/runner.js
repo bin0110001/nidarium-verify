@@ -340,8 +340,8 @@ function jsonReportRun({root, toolRoot, config, component, tests, timeout, env, 
   };
 }
 
-function playwrightRun({root, config, component, tests, timeout, env}) {
-  const script = resolveNodeTool(root, '@playwright/test');
+function playwrightRun({root, toolRoot, config, component, tests, timeout, env}) {
+  const script = resolveNodeTool(toolRoot ?? root, '@playwright/test');
   if (!script) {
     return {adapter: 'playwright', status: 'incomplete', reason: '@playwright/test is not installed in node_modules', runs: [], counts: {}, duration_ms: 0};
   }
