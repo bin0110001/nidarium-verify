@@ -1,7 +1,7 @@
 import path from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {loadConfig} from './config.js';
-import {ImpactError} from './errors.js';
+import {ConfigError, ImpactError} from './errors.js';
 import {addChangedPathsToDiscovery, discoverProject} from './discovery.js';
 import {buildEvidence, writeEvidence} from './evidence.js';
 import {assertRepositoryRoot, contentDigest} from './git.js';
@@ -95,6 +95,9 @@ export function planVerification({root, configPath = null, options = {}, env = p
 }
 
 export function runVerification(args) {
+  if (args.options?.staged) {
+    throw new ConfigError('Staged validation needs a safe snapshot that is not implemented; use plan --staged to report staged changes');
+  }
   const lock = acquireRunLock(args.root);
   try {
     return executeRun(args);

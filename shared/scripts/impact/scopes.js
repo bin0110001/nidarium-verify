@@ -1,12 +1,19 @@
 import path from 'node:path';
 import {UsageError} from './errors.js';
-import {deliveryChanges, diffRanges, fileHash, headCommit, mergeChanges, rangeChanges, workingTreeChanges} from './git.js';
+import {deliveryChanges, diffRanges, fileHash, headCommit, mergeChanges, rangeChanges, stagedChanges, workingTreeChanges} from './git.js';
 import {assertSnapshotUsable, readSnapshot} from './snapshot.js';
 
 export function resolveScope({root, options = {}}) {
-  const requested = ['base', 'incremental', 'workingTree'].filter((key) => options[key]);
+  const requested = ['base', 'incremental', 'workingTree', 'staged'].filter((key) => options[key]);
   if (requested.length > 1) throw new UsageError(`Choose one comparison scope, not ${requested.join(', ')}`);
   const head = headCommit(root);
+  if (options.staged) {
+    return {
+      changes: stagedChanges(root),
+      baseRevision: head,
+      scope: {kind: 'staged', delivery: false, incremental: false, head}
+    };
+  }
   if (options.base) {
     const result = deliveryChanges(root, options.base);
     return {

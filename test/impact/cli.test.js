@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {runVerification} from '../../shared/scripts/impact/engine.js';
 import {
   config,
   makeRepo,
@@ -192,6 +193,67 @@ test('Stacked staged and unstaged changes are reported together', (t) => {
   repo.write({'src/other.js': 'export const other = 2;\n'});
   const result = plan(repo);
   assert.deepEqual(result.changes.map((change) => change.path).sort(), ['src/other.js', 'src/util.js']);
+});
+
+test('Staged scope reports only staged changes and leaves the worktree unchanged', (t) => {
+  const repo = makeRepo(t, files());
+  repo.write({'src/util.js': 'export const value = 2;\n'});
+  repo.git('add', 'src/util.js');
+  repo.write({
+    'src/other.js': 'export const other = 2;\n',
+    'src/untracked.js': 'export const untracked = 1;\n'
+  });
+  const otherBefore = fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8');
+  const statusBefore = repo.git('status', '--porcelain');
+
+  const result = repo.run(['plan', '--staged', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.scope.kind, 'staged');
+  assert.equal(output.scope.delivery, false);
+  assert.equal(output.scope.incremental, false);
+  assert.deepEqual(output.changes.map((change) => change.path), ['src/util.js']);
+  assert.deepEqual(output.changes[0].ranges, [{start: 1, end: 1}]);
+  assert.ok(output.selection.tests.some((entry) => entry.path === 'tests/util.test.js'));
+  assert.equal(fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8'), otherBefore);
+  assert.equal(repo.git('status', '--porcelain'), statusBefore);
+
+  const human = repo.run(['plan', '--staged']);
+  assert.equal(human.status, 0, human.stderr || human.stdout);
+  assert.match(human.stdout, /Scope: staged, HEAD [0-9a-f]+/);
+  assert.match(human.stdout, /Changed files: 1/);
+  assert.equal(fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8'), otherBefore);
+});
+
+test('Staged scope is limited to plan and rejects other scopes', (t) => {
+  const repo = makeRepo(t, files());
+  repo.write({'src/util.js': 'export const value = 2;\n'});
+  repo.git('add', 'src/util.js');
+  for (const args of [
+    ['run', '--staged'],
+    ['syntax', '--staged'],
+    ['static', '--staged'],
+    ['plan', '--staged', '--working-tree'],
+    ['plan', '--staged', '--base', 'main']
+  ]) {
+    const result = repo.run(args);
+    assert.equal(result.status, 4, result.stderr || result.stdout);
+  }
+  let result = repo.run(['run', '--staged']);
+  assert.match(result.stderr, /--staged is only supported for plan/);
+  result = repo.run(['plan', '--staged', '--base', 'main']);
+  assert.match(result.stderr, /--staged cannot be combined with another scope/);
+});
+
+test('Staged execution is rejected before the run lock or worktree reads', (t) => {
+  const repo = makeRepo(t, files());
+  repo.write({'src/util.js': 'export const value = 2;\n'});
+  repo.git('add', 'src/util.js');
+  assert.throws(
+    () => runVerification({root: repo.root, options: {staged: true}}),
+    /needs a safe snapshot/
+  );
+  assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify')));
 });
 
 test('Missing history is an explicit configuration-scope failure', (t) => {

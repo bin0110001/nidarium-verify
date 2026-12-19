@@ -202,6 +202,12 @@ export function workingTreeChanges(root) {
   return withRanges(changes, diffRanges(root, ['HEAD']));
 }
 
+export function stagedChanges(root) {
+  headCommit(root);
+  const changes = mergeChanges(diffNameStatus(root, '--cached')).filter((change) => !isStatePath(change.path));
+  return withRanges(changes, diffRanges(root, ['--cached', 'HEAD']));
+}
+
 export function rangeChanges(root, from, to) {
   const fromRevision = resolveRef(root, from);
   const toRevision = resolveRef(root, to);

@@ -17,6 +17,7 @@ A zero exit from the test runner is not enough. Check the evidence status.
 ## Scope flags
 
 - `--working-tree` covers staged, unstaged and untracked changes. It is not a delivery claim.
+- `--staged` reports staged index changes against `HEAD` for `plan` only. It reads the index and does not modify the worktree. `run`, `syntax` and `static` reject it.
 - `--base REF` covers the merge base of `REF` and `HEAD` plus working-tree changes. Use it for the final task check.
 - `--incremental` covers changes since the last successful snapshot. Never report it as delivery validation.
 - `--mode full` is an explicit override. A configured full-suite trigger also selects everything.

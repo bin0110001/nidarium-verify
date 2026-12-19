@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.47.0)
+# Test impact analysis and local verification (0.48.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -32,6 +32,7 @@ run:
 
 ```sh
 nidarium-verify plan --working-tree
+nidarium-verify plan --staged
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main
 nidarium-verify run --mode smoke
@@ -50,8 +51,18 @@ to select another repository root. The root must be the Git top level.
 | Scope | Changes included | Delivery claim |
 | --- | --- | --- |
 | `--working-tree` (default) | Staged, unstaged and untracked files against `HEAD` | No |
+| `--staged` | Staged changes in the Git index against `HEAD` (`plan` only) | No |
 | `--base REF` | Merge base of `REF` and `HEAD`, plus the working tree | Yes; recorded as delivery |
 | `--incremental` | Changes since the last successful snapshot, plus new commits | No |
+
+`--staged` is a read-only reporting scope for `plan` (`0.48.0`). It reads the
+Git index and reports staged changes against `HEAD`, with line ranges from the
+staged diff. Unstaged changes, untracked files and worktree content do not
+change the list, and the command does not modify the worktree. Configuration,
+discovery and the dependency graph still come from the current worktree.
+`run`, `syntax` and `static` reject `--staged` until a safe snapshot of staged
+content exists, so this scope reports changes and does not validate staged
+content.
 
 `--incremental` needs `.nidarium-verify/snapshot.json`. The snapshot stores the
 commit, the tested content digest and the per-file hashes of the content that
@@ -276,7 +287,7 @@ nidarium-verify regression list
 | --- | --- |
 | `init` | Write a conservative configuration from detected tests and the runner listed in `package.json`; runs no repository command |
 | `doctor` | Read-only diagnostics for tools, configuration, history and local state |
-| `plan` | Dry-run selection; no tests execute |
+| `plan` | Dry-run selection; no tests execute. `--staged` reads the Git index only |
 | `run` | Select, execute, write evidence and update the snapshot on success |
 | `explain --file FILE` | Show classification, mappings, dependents and selection, including recorded regression cases |
 | `regression add\|list\|remove\|confirm` | Record, list, delete or review a full-suite failure that affected selection missed |
@@ -559,3 +570,6 @@ execution. No snapshot is written. See [evidence](test-impact-evidence.md).
 - Selection targets five seconds for typical pilot repositories. Plan output,
   evidence and history record `selection_ms` so a pilot can measure it. This
   has not been measured on the pilots.
+- The `--staged` scope reports staged index changes for `plan` only. Safe staged
+  snapshot validation, evidence bound to a staged snapshot and the optional
+  pre-commit hook remain open.

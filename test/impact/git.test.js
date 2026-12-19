@@ -8,6 +8,7 @@ import {
   headCommit,
   isAncestor,
   rangeChanges,
+  stagedChanges,
   workingTreeChanges
 } from '../../shared/scripts/impact/git.js';
 import {resolveScope} from '../../shared/scripts/impact/scopes.js';
@@ -21,6 +22,49 @@ test('Working-tree scope includes staged, unstaged and untracked files', (t) => 
   const changes = workingTreeChanges(repo.root);
   assert.deepEqual(changes.map((change) => change.path).sort(), ['src/a.js', 'src/b.js', 'src/new.js']);
   assert.equal(changes.find((change) => change.path === 'src/new.js').status, 'A');
+});
+
+test('Staged scope reads only the Git index and never changes the worktree', (t) => {
+  const repo = makeRepo(t, {
+    'src/a.js': 'line 1\nline 2\nline 3\nline 4\nline 5\n',
+    'src/b.js': 'b\n',
+    'src/c.js': 'c\n',
+    'src/old.js': 'export const old = 1;\n'.repeat(40)
+  });
+  repo.write({'src/a.js': 'line 1\nline 2 staged\nline 3\nline 4\nline 5\n'});
+  repo.git('add', 'src/a.js');
+  repo.write({'src/a.js': 'line 1\nline 2 staged\nline 3\nline 4\nline 5 unstaged\n'});
+  repo.write({
+    'src/b.js': 'unstaged\n',
+    'src/new.js': 'new one\nnew two\n',
+    'src/untracked.js': 'untracked\n'
+  });
+  repo.git('add', 'src/new.js');
+  repo.git('rm', '-q', 'src/c.js');
+  repo.git('mv', 'src/old.js', 'src/renamed.js');
+
+  const before = fs.readFileSync(path.join(repo.root, 'src/a.js'), 'utf8');
+  const changes = stagedChanges(repo.root);
+  assert.ok(!changes.some((change) => change.path === 'src/b.js'));
+  assert.ok(!changes.some((change) => change.path === 'src/untracked.js'));
+
+  const modified = changes.find((change) => change.path === 'src/a.js');
+  assert.equal(modified.status, 'M');
+  assert.deepEqual(modified.ranges, [{start: 2, end: 2}]);
+
+  const added = changes.find((change) => change.path === 'src/new.js');
+  assert.equal(added.status, 'A');
+  assert.deepEqual(added.ranges, [{start: 1, end: 2}]);
+
+  const deleted = changes.find((change) => change.path === 'src/c.js');
+  assert.equal(deleted.status, 'D');
+  assert.ok(!('ranges' in deleted));
+
+  const renamed = changes.find((change) => change.path === 'src/renamed.js');
+  assert.equal(renamed.status, 'R');
+  assert.equal(renamed.oldPath, 'src/old.js');
+  assert.ok(!('ranges' in renamed));
+  assert.equal(fs.readFileSync(path.join(repo.root, 'src/a.js'), 'utf8'), before);
 });
 
 test('Commit range and delivery merge-base scopes detect multiple commits', (t) => {

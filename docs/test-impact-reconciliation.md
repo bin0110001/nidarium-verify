@@ -126,6 +126,22 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged index scope (0.48.0)
+
+- `plan --staged` reads the Git index and reports staged changes against `HEAD`,
+  with line ranges from the staged diff. Unstaged changes, untracked files and
+  worktree edits are excluded, and the command does not modify the worktree.
+- `run`, `syntax` and `static` reject `--staged`, and the engine rejects staged
+  execution, because they would read worktree content. A safe snapshot of
+  staged content is not implemented.
+- This is a partial step for `REQ-VIMP-018`. Configuration, discovery and the
+  dependency graph still come from the current worktree. Safe staged snapshot
+  validation, evidence bound to that snapshot, actionable hook failures and the
+  optional pre-commit hook remain open.
+- The focused tests in `test/impact/git.test.js` and `test/impact/cli.test.js`
+  check staged-only changes, staged ranges, exclusion of unstaged and untracked
+  files, an unchanged worktree, scope conflicts and command restriction.
+
 ## Syntax analyzer identity (0.47.0)
 
 - `syntax` results now record `analyzer: {id: "node", version}` from the Node

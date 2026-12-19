@@ -31,7 +31,7 @@ import {resolveScope} from './scopes.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.47.0';
+export const VERSION = '0.48.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -56,6 +56,7 @@ Comparison scope (choose one; default --working-tree):
   --working-tree           staged, unstaged and untracked changes against HEAD
   --base REF               delivery changes from merge-base(REF, HEAD) plus working tree
   --incremental            changes since the last successful verification snapshot
+  --staged                 staged changes in the Git index against HEAD (plan only)
 
 Selection and execution:
   --mode affected|smoke|full   selection mode (default from configuration)
@@ -106,7 +107,7 @@ Exit codes:
 `;
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph', 'baseline']);
-const FLAG_OPTIONS = new Set(['working-tree', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version', 'plan']);
+const FLAG_OPTIONS = new Set(['working-tree', 'staged', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version', 'plan']);
 const COMMANDS = ['init', 'doctor', 'plan', 'run', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
@@ -174,7 +175,9 @@ export function parseArgs(argv) {
   if (command === 'graphify' && action && !['import', 'show', 'remove'].includes(action)) {
     throw new UsageError('graphify needs import, show or remove');
   }
-  if (options.workingTree && (options.base || options.incremental)) throw new UsageError('--working-tree cannot be combined with another scope');
+  if (options.workingTree && (options.base || options.incremental || options.staged)) throw new UsageError('--working-tree cannot be combined with another scope');
+  if (options.staged && (options.base || options.incremental)) throw new UsageError('--staged cannot be combined with another scope');
+  if (options.staged && command !== 'plan') throw new UsageError('--staged is only supported for plan; staged validation needs a safe snapshot that is not implemented');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
   if (options.baseline && !['syntax', 'static'].includes(command)) throw new UsageError('--baseline is only valid for syntax and static');
