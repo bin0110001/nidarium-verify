@@ -65,9 +65,9 @@ test('REQ-OFFLINE-REVIEW-001/002 REQ-AW-VERIFY REQ-AUTO-INDEPENDENCE-001 REQ-AW-
       unsupported:[],recommendation:'pass_within_scope',notes:[]}}}));
   let pause,readCount=0,authorized=true,invocations=0;
   const previous={};
-  async function observe(role,binding){
+  async function observe(role,binding,attemptId){
     observations++;
-    if(pause) await pause(role,binding);
+    if(pause) await pause(role,binding,attemptId);
     if (behavior==='withdraw' && role==='integration') authorized=false;
     const runs=['scope','db'].map((suite,i)=>{
       const failed=behavior==='fail' && role==='integration' && i===1;
@@ -381,9 +381,9 @@ test('REQ-OFFLINE-REVIEW-001/002 REQ-AW-VERIFY REQ-AUTO-INDEPENDENCE-001 REQ-AW-
   await t.test('barrier between admitted start and a pass holds before approval',async()=>{
     const before=(await records()).length;
     let attempt,barrierDigest;
-    pause=async(_role,binding)=>{
+    pause=async(_role,_binding,attemptId)=>{
       pause=null;
-      attempt=binding;
+      attempt=attemptId;
       const barrier=await transaction(tx=>tx.append({type:'revocation',attempt,reason:'withdrawn'}));
       barrierDigest=barrier.digest;
     };
