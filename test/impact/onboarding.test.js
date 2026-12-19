@@ -235,6 +235,45 @@ test('doctor reports a stale or held run lock and still exits 0', (t) => {
   assert.ok(fs.existsSync(path.join(repo.root, lock)));
 });
 
+test('doctor reports local state counts and warns on invalid files', (t) => {
+  const repo = makeRepo(t, nodeFiles({
+    'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,
+    'src/util.js': changedUtil
+  }));
+  const dir = path.join(repo.root, '.nidarium-verify');
+  fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(path.join(dir, 'coverage-map.json'), JSON.stringify({version: 1, tests: {'tests/util.test.js': ['src/util.js']}}));
+  fs.writeFileSync(path.join(dir, 'graphify-edges.json'), JSON.stringify({version: 1, edges: [{from: 'tests/util.test.js', to: 'src/util.js'}]}));
+  fs.writeFileSync(path.join(dir, 'regression-cases.json'), JSON.stringify({version: 1, cases: [{test: 'tests/util.test.js'}]}));
+
+  const stateChecks = [
+    ['coverage-map', /1 test\(s\)/],
+    ['graphify', /1 edge\(s\)/],
+    ['regression', /1 case\(s\)/]
+  ];
+  let result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  let report = JSON.parse(result.stdout);
+  for (const [name, pattern] of stateChecks) {
+    const entry = report.checks.find((item) => item.name === name);
+    assert.equal(entry.status, 'ok');
+    assert.match(entry.detail, pattern);
+  }
+
+  for (const [file] of [['coverage-map.json'], ['graphify-edges.json'], ['regression-cases.json']]) {
+    fs.writeFileSync(path.join(dir, file), 'not json\n');
+  }
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  report = JSON.parse(result.stdout);
+  assert.equal(report.errors, 0);
+  for (const [name] of stateChecks) {
+    const entry = report.checks.find((item) => item.name === name);
+    assert.equal(entry.status, 'warn');
+    assert.match(entry.detail, /not valid JSON/);
+  }
+});
+
 test('doctor reports history state and warns on unreadable lines', (t) => {
   const repo = makeRepo(t, nodeFiles({
     'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,

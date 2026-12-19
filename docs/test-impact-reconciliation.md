@@ -126,6 +126,17 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Doctor local state checks (0.35.0)
+
+- `doctor` checks `.nidarium-verify/coverage-map.json`,
+  `.nidarium-verify/graphify-edges.json` and
+  `.nidarium-verify/regression-cases.json` when each file exists.
+- A valid file shows its count: tests, edges or cases. An invalid file shows a
+  warning with the reason. Doctor changes no file and still exits 0 for
+  warnings.
+- The focused test in `test/impact/onboarding.test.js` checks the counts and
+  the invalid-file warnings.
+
 ## History selection time display (0.34.0)
 
 - `history` text output shows each run's selection time in milliseconds. A

@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.34.0)
+# Test impact analysis and local verification (0.35.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -234,7 +234,8 @@ nidarium-verify regression list
 - `regression remove --test FILE` deletes a case. A case for a test that no
   longer exists is a configuration error.
 - The cases file is local state. It is outside the content digest and is not a
-  workspace change.
+  workspace change. `doctor` reports the recorded case count and warns when
+  the file is invalid.
 
 ## CLI and exit codes
 
@@ -333,7 +334,8 @@ chose, it counts as a dependent for the no-dependents fallback, and the unknown
 dependency fallbacks still apply. A mapped test that is no longer discovered is
 noted and not selected. The plan reports the map path, digest and test count.
 The tool does not run coverage or judge whether a map is current; the consumer
-refreshes it.
+refreshes it. `doctor` reports the recorded test count and warns when the file
+is invalid.
 
 ### Graphify recommendations
 
@@ -346,7 +348,8 @@ the edges, up to four steps away, with the rule `graphify-recommendation`.
 Recommendations only add tests (`REQ-GRAPH-027`): they do not count as a
 discovered dependent, so every fallback still applies, and they never remove or
 replace a required check. The tool does not run Graphify; the node-link shape is
-a best-effort reading, and the edge list is the stable contract.
+a best-effort reading, and the edge list is the stable contract. `doctor`
+reports the recorded edge count and warns when the file is invalid.
 
 The run is `stale-workspace` and exits 6 if the content digest changes during
 execution. No snapshot is written. See [evidence](test-impact-evidence.md).

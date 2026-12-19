@@ -2,12 +2,15 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {loadConfig} from './config.js';
+import {loadCoverageMap} from './coverage.js';
 import {discoverProject} from './discovery.js';
 import {EXIT} from './engine.js';
 import {assertRepositoryRoot, contentDigest, gitVersion, headCommit} from './git.js';
+import {loadGraphifyEdges} from './graphify.js';
 import {historyPath, readHistory} from './history.js';
 import {inspectRunLock} from './lock.js';
 import {findPython} from './python.js';
+import {loadRegressionCases} from './regression.js';
 import {resolveNodeTool} from './runner.js';
 import {findCargo} from '../tool-discovery.js';
 import {normalizeRelative} from './util.js';
@@ -155,6 +158,24 @@ export function diagnose({root, configPath = null, env = process.env}) {
     checks.push(history.skipped > 0
       ? check('warn', 'history', `${history.path} (${history.total} run(s), ${history.skipped} unreadable line(s) skipped)`)
       : check('ok', 'history', `${history.path} (${history.total} run(s))`));
+  }
+
+  for (const [name, file, count] of [
+    ['coverage-map', 'coverage-map.json', (data) => `${data.tests.size} test(s)`],
+    ['graphify', 'graphify-edges.json', (data) => `${data.edges} edge(s)`],
+    ['regression', 'regression-cases.json', (data) => `${data.cases.length} case(s)`]
+  ]) {
+    const relative = `.nidarium-verify/${file}`;
+    const filePath = path.join(root, '.nidarium-verify', file);
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      const data = name === 'coverage-map' ? loadCoverageMap(root)
+        : name === 'graphify' ? loadGraphifyEdges(root)
+          : loadRegressionCases(root);
+      checks.push(check('ok', name, `${relative} (${count(data)})`));
+    } catch (error) {
+      checks.push(check('warn', name, `${relative}: ${error.message}`));
+    }
   }
 
   for (const [name, file] of [['evidence', 'evidence.json'], ['snapshot', 'snapshot.json']]) {
