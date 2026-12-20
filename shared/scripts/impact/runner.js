@@ -636,7 +636,7 @@ function junitReport(directory) {
   return null;
 }
 
-function godotRun({root, config, component, tests, timeout, env}) {
+function godotRun({root, config, component, tests, timeout, env, staged = false}) {
   const base = config.execution.godot ?? (env.GODOT ? [env.GODOT] : ['godot']);
   const projectFile = path.join(root, component.project);
   if (!fs.existsSync(projectFile)) {
@@ -656,9 +656,39 @@ function godotRun({root, config, component, tests, timeout, env}) {
     }
     suiteArgs.push('-a', suite);
   }
+  const projectArgument = path.relative(root, projectDirectory) || '.';
+  if (staged) {
+    const importCommand = [...base, '--headless', '--path', projectArgument, '--import'];
+    const imported = spawn(root, importCommand[0], importCommand.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
+    if (imported.result.error || imported.timed_out) {
+      return {
+        adapter: 'godot',
+        command: importCommand,
+        status: 'incomplete',
+        reason: imported.timed_out
+          ? 'Godot project import timed out'
+          : imported.result.error?.code === 'ENOENT'
+            ? `godot command was not found (${base[0]}); install Godot 4 or set GODOT or execution.godot`
+            : `Godot project import failed to start: ${imported.result.error?.message ?? 'unknown error'}`,
+        runs: [{tests: tests.length, status: 'incomplete', duration_ms: imported.duration_ms, output: imported.output}],
+        counts: {},
+        duration_ms: imported.duration_ms
+      };
+    }
+    if (imported.result.status !== 0) {
+      return {
+        adapter: 'godot',
+        command: importCommand,
+        status: 'incomplete',
+        reason: `Godot project import failed (exit code ${imported.result.status})`,
+        runs: [{tests: tests.length, status: 'incomplete', exit_code: imported.result.status, duration_ms: imported.duration_ms, output: imported.output}],
+        counts: {},
+        duration_ms: imported.duration_ms
+      };
+    }
+  }
   const reportDirectory = fs.mkdtempSync(path.join(projectDirectory, '.nidarium-verify-gdunit-'));
   const reportRes = `res://${path.relative(projectDirectory, reportDirectory).split(path.sep).join('/')}`;
-  const projectArgument = path.relative(root, projectDirectory) || '.';
   const command = [...base, '--headless', '--path', projectArgument, '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '--ignoreHeadlessMode', ...suiteArgs, '-rd', reportRes, '-c'];
   const execution = spawn(root, command[0], command.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
   let report = null;
@@ -764,7 +794,7 @@ function commandRun({root, config, component, tests, timeout, env}) {
   };
 }
 
-export function runSelection({root, toolRoot = root, config, selection, env = process.env, timeout = null}) {
+export function runSelection({root, toolRoot = root, config, selection, env = process.env, timeout = null, staged = false}) {
   const started = performance.now();
   const results = [];
   const byComponent = new Map();
@@ -782,7 +812,8 @@ export function runSelection({root, toolRoot = root, config, selection, env = pr
       component,
       tests: [...tests].sort((left, right) => left.localeCompare(right, 'en')),
       timeout: timeoutMs(config, component, timeout),
-      env
+      env,
+      staged
     };
     const result = component.adapter === 'node'
       ? nodeRun(options)

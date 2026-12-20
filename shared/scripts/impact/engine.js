@@ -197,7 +197,8 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
 // Cargo or Godot tests against one disposable copy of the staged index, not
 // the worktree. Configuration, discovery and the graph come from the snapshot;
 // the Python interpreter, configured command executables, the .NET SDK, Cargo,
-// Godot and node_modules tools still come from the worktree or host. Evidence
+// Godot and node_modules tools still come from the worktree or host. A staged
+// Godot run imports the disposable snapshot before it runs GdUnit4. Evidence
 // records the tested snapshot digest and becomes stale when the index changes
 // during execution. Incremental snapshots are not updated.
 function executeStagedRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false, command = 'run'}) {
@@ -211,7 +212,8 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
       config,
       selection: plan.selection,
       env,
-      timeout: options.timeout ?? null
+      timeout: options.timeout ?? null,
+      staged: true
     });
     const digestAfter = stagedDigest(root);
     const evidence = buildEvidence({

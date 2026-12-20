@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.64.0)
+# Test impact analysis and local verification (0.65.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -110,7 +110,10 @@ and working directory come from the snapshot; Cargo build output stays in the
 disposable snapshot. The Godot command comes from `execution.godot`, `GODOT`
 or `PATH`, and the project path and working directory come from the snapshot;
 the `.godot/` cache and temporary report directory stay in the disposable
-snapshot. Evidence records the tested snapshot in a `snapshot` block with the
+snapshot. Before GdUnit4, a staged Godot run executes `godot --headless
+--import` in the snapshot. This builds the class cache for projects that
+ignore `.godot/`, so they do not need to stage a generated cache. A failed or
+timed-out project import is `incomplete`. Evidence records the tested snapshot in a `snapshot` block with the
 staged index digest and file count from the full staged index. The run writes
 `.nidarium-verify/evidence-staged.json` by default, or the `--report` path, and
 appends history. It changes no tracked file and does not update the incremental

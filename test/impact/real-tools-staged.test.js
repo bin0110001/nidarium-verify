@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {resolveNodeTool} from '../../shared/scripts/impact/runner.js';
@@ -48,22 +47,6 @@ function findGdUnit4Addon() {
     if (fs.existsSync(path.join(candidate, 'bin', 'GdUnitCmdTool.gd'))) return {addon: candidate, reason: null};
   }
   return {addon: null, reason: 'GDUNIT4_ADDON does not point to a GdUnit4 checkout or addons/gdUnit4 directory'};
-}
-
-function gdUnit4ClassCache(godot, addon) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nidarium-verify-gdunit4-'));
-  try {
-    fs.mkdirSync(path.join(directory, 'addons'), {recursive: true});
-    fs.cpSync(addon, path.join(directory, 'addons', 'gdUnit4'), {recursive: true});
-    fs.writeFileSync(path.join(directory, 'project.godot'), 'config_version=5\n\n[application]\n\nconfig/name="fixture"\n');
-    const imported = spawnSync(godot, ['--headless', '--path', directory, '--import'], {cwd: directory, encoding: 'utf8', timeout: 120000});
-    assert.equal(imported.status, 0, imported.stderr || imported.stdout);
-    const cache = path.join(directory, '.godot', 'global_script_class_cache.cfg');
-    assert.ok(fs.existsSync(cache), 'Godot did not create .godot/global_script_class_cache.cfg');
-    return fs.readFileSync(cache, 'utf8');
-  } finally {
-    fs.rmSync(directory, {recursive: true, force: true});
-  }
 }
 
 function assertStagedPass(run, adapter) {
@@ -295,8 +278,6 @@ test('run --staged runs real Godot on staged content with the real GdUnit4 addon
   });
   fs.mkdirSync(path.join(repo.root, 'addons'), {recursive: true});
   fs.cpSync(addon, path.join(repo.root, 'addons', 'gdUnit4'), {recursive: true});
-  repo.write({'.godot/global_script_class_cache.cfg': gdUnit4ClassCache(command, addon)});
-  repo.git('add', '-f', '.godot/global_script_class_cache.cfg');
   repo.commit('add real GdUnit4 addon');
   repo.write({
     'src/player.gd': 'extends Node\nconst VALUE := 2\n',
@@ -306,5 +287,5 @@ test('run --staged runs real Godot on staged content with the real GdUnit4 addon
   repo.write({'src/player.gd': 'extends Node\nconst VALUE := 1\n'});
   assertStagedPass(repo.run(['run', '--staged', '--format', 'json']), 'godot');
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/player.gd'), 'utf8'), 'extends Node\nconst VALUE := 1\n');
-  assert.deepEqual(fs.readdirSync(path.join(repo.root, '.godot')), ['global_script_class_cache.cfg']);
+  assert.ok(!fs.existsSync(path.join(repo.root, '.godot')));
 });

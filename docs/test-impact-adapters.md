@@ -235,11 +235,14 @@ exit codes still decide it.
 - Exit codes with failing results mark the run failed. Exit 101 (orphan nodes,
   tests passed) is passed. 103 (headless refused), 104 (unsupported Godot
   version) and 105 (script parse error) are `incomplete`. A missing Godot,
-  missing report or timeout is also `incomplete`.
-- With `--staged`, Godot runs on staged content, with the project path and
-  working directory from the snapshot and the command from `execution.godot`,
-  `GODOT` or PATH. The `.godot/` cache and the temporary report directory are
-  written inside the disposable snapshot, so the worktree is not changed.
+  missing report, failed staged project import or timeout is also `incomplete`.
+- With `--staged`, Godot first runs `godot --headless --path <project dir>
+  --import` in the disposable snapshot, then runs GdUnit4 on staged content.
+  The project path and working directory come from the snapshot, and the
+  command comes from `execution.godot`, `GODOT` or PATH. The import writes the
+  `.godot/` cache inside the snapshot, so a project that ignores `.godot/`
+  works without staging a generated class cache. The temporary report
+  directory is also inside the snapshot, so the worktree is not changed.
 - Godot 4 creates a `.godot/` cache. Add it to `.gitignore`, or the run can
   change the workspace digest. `doctor` warns when it is not ignored. The
   temporary report directory is removed after the run.
@@ -248,11 +251,10 @@ exit codes still decide it.
 - The real-tool tests run Godot with a stub command script and with the real
   GdUnit4 addon. The stub test checks the headless launch, arguments and JUnit
   parsing without the addon. The real-addon staged test reads `GDUNIT4_ADDON`,
-  which points to a GdUnit4 checkout or its `addons/gdUnit4` directory. It runs
-  `godot --headless --import` in a temporary project to create
-  `.godot/global_script_class_cache.cfg`, stages that cache with the addon, and
-  runs `run --staged`. Both skip with the reason when Godot is not found. The
-  real-addon test also skips when `GDUNIT4_ADDON` is missing or invalid.
+  which points to a GdUnit4 checkout or its `addons/gdUnit4` directory. Its
+  fixture ignores `.godot/` and stages no generated class cache. Both skip
+  with the reason when Godot is not found. The real-addon test also skips when
+  `GDUNIT4_ADDON` is missing or invalid.
 
 ### Generic command groups
 

@@ -8,6 +8,12 @@ const fakeGodot = `const fs = require('node:fs');
 const path = require('node:path');
 const args = process.argv.slice(2);
 const project = args[args.indexOf('--path') + 1];
+if (args.includes('--import')) {
+  fs.mkdirSync(path.join(project, '.godot'), {recursive: true});
+  fs.writeFileSync(path.join(project, '.godot', 'imported'), 'ready');
+  process.exit(0);
+}
+if (!fs.existsSync(path.join(project, '.godot', 'imported'))) process.exit(2);
 const report = args[args.indexOf('-rd') + 1];
 const directory = report.startsWith('res://') ? path.resolve(project, report.slice('res://'.length)) : report;
 fs.mkdirSync(directory, {recursive: true});
@@ -106,4 +112,21 @@ test('run --staged fails staged Godot tests even when the worktree passes them',
   assert.equal(human.status, 3, human.stderr || human.stdout);
   assert.match(human.stdout, /Failed tests:\n  positive/);
   assert.match(human.stdout, /Next step: fix the failure, stage the fix, then run nidarium-verify pre-commit again\./);
+});
+
+test('run --staged reports incomplete when the Godot project import fails', (t) => {
+  const repo = godotRepo(t);
+  repo.write({
+    'src/player.gd': '# value = 2\nextends Node\n',
+    'tools/fake-godot.js': "const args = process.argv.slice(2);\nprocess.exit(args.includes('--import') ? 4 : 0);\n"
+  });
+  repo.git('add', 'src/player.gd', 'tools/fake-godot.js');
+
+  const run = repo.run(['run', '--staged', '--format', 'json']);
+  assert.equal(run.status, 5, run.stderr || run.stdout);
+  const evidence = JSON.parse(run.stdout);
+  assert.equal(evidence.verification_status, 'incomplete');
+  assert.equal(evidence.execution.components[0].adapter, 'godot');
+  assert.equal(evidence.execution.components[0].status, 'incomplete');
+  assert.equal(evidence.execution.components[0].reason, 'Godot project import failed (exit code 4)');
 });

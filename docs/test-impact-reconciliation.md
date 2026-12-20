@@ -126,6 +126,23 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged Godot snapshot import (0.65.0)
+
+- `run --staged` and `pre-commit` now run
+  `godot --headless --path <project dir> --import` in the disposable snapshot
+  before GdUnit4. The import creates the `.godot/` class cache inside the
+  snapshot, so a real project that ignores `.godot/` works without staging a
+  generated cache. The worktree is not changed.
+- A failed, timed-out or unstartable project import is `incomplete` with the
+  import command and output. Working-tree runs do not run the import step.
+- The focused tests in `test/impact/godot-staged.test.js` check that the
+  import runs before the configured Godot test command and that a failed
+  import reports `incomplete`. The real-addon test in
+  `test/impact/real-tools-staged.test.js` now stages only the addon and project
+  files, with `.godot/` ignored, and does not stage a generated cache. It
+  passed on 2026-12-20 with Godot 4.8.stable and GdUnit4 6.2.3, as did the
+  stub-script staged test.
+
 ## Real-tool staged checks (0.64.0)
 
 - Focused tests in `test/impact/real-tools-staged.test.js` run `run --staged`
@@ -143,12 +160,11 @@ fallback. Version 0.23.0 adds the scanner.
   because Godot is not installed. The tests do not report skips as passes.
 - A separate test in `test/impact/real-tools-staged.test.js` runs the Godot
   staged check with the real GdUnit4 addon. It reads `GDUNIT4_ADDON`; set it to
-  a GdUnit4 checkout or its `addons/gdUnit4` directory. It creates
-  `.godot/global_script_class_cache.cfg` with `godot --headless --import` in a
-  temporary project, stages that cache with the addon, and then runs
-  `run --staged`. It skips with a reason when Godot or the addon is
-  unavailable. The real-addon test passed on 2026-12-20 with Godot 4.8.stable
-  and GdUnit4 6.2.3.
+  a GdUnit4 checkout or its `addons/gdUnit4` directory. It skips with a reason
+  when Godot or the addon is unavailable. The real-addon test passed on
+  2026-12-20 with Godot 4.8.stable and GdUnit4 6.2.3. At 0.64.0 the test staged
+  a generated `.godot/global_script_class_cache.cfg`; 0.65.0 removes that
+  workaround and the staged check imports the snapshot (see above).
 - Follow-up local result on 2026-12-20: with pytest 9.2.0 in a temporary Python
   3.15 virtual environment and a portable Godot 4.8.stable Windows build in a
   temporary folder, all 7 tests then in `test/impact/real-tools-staged.test.js`
