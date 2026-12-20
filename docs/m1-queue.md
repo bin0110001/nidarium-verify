@@ -11,6 +11,20 @@
 
 Handoff note, 2026-12-19: branch `work/m1-verify-bind` is not pushed. Commit `81a0eae` adds the `after` bindings on both pass records and the approval, consumption checks on start, pins, principals and receipts, and format and bad-binding controls in `consumers/offline-review-host`. Commit `0389f23` adds controls for a barrier between the admitted start and a pass in both the run and consume paths and tightens the README wording. Commits `6402615` and `2459032` update this handoff. Commit `a651fbd` makes the barrier control read the attempt ID from the third `observe` argument, so the withdrawn barrier and failure events use the real attempt ID. With the new Nidarium module digest `a28c068a2682e79520cf7b02c0ba647a97f8a2f6618aadc66bbb88cccb406041` in disposable copies (test pin checks temporarily changed only there), the full host suite (`npm --prefix consumers/offline-review-host test`) passed 27 tests with 0 failures, and the qualification replay (`node --test consumers/offline-review-host/qualification/exercise.mjs`) passed 1/1 with the baseline and all 20 cut points. The checked-in pin and README digest remain `897de1d2dcc696beb12c65a6a06e6d1bce2a1fb23310e6b5d7a4f78934ea01d2` in all three locations. The old-pin suite and replay were not run because the old currency module `897de1d2dcc696beb12c65a6a06e6d1bce2a1fb23310e6b5d7a4f78934ea01d2` and pinned Verify archive `bdf07212fd5d9d0248f80821d2b63142866524e9e6ed6809953af704843deaa4` are not available in local checkouts, cached archives or GitHub records inspected on 2026-12-19; the unmodified checks stop at their digest checks. Verify needs to supply them or record which retained baseline is acceptable; the Nidarium contract records the full gap. Remaining blockers: Verify confirmation of the pin and receipt format, and the pin and README update with the old baseline retained separately. Item 01 stays open.
 
+### Verify decision record template
+
+**Status:** Draft. This template changes no pin or queue item.
+
+- **Date:** [date]
+- **Verify owner:** [name]
+- **Nidarium owner:** [name]
+- **References:** Nidarium contract [commit or link]; Verify branch `work/m1-verify-bind` at [commit].
+- **Pin confirmation:** proposed Nidarium review-currency pin `a28c068a2682e79520cf7b02c0ba647a97f8a2f6618aadc66bbb88cccb406041`; current checked-in pin `897de1d2dcc696beb12c65a6a06e6d1bce2a1fb23310e6b5d7a4f78934ea01d2`. Decision: [confirm / reject / defer]. Conditions: [none or list].
+- **Receipt format decision:** proposed format [contract section or link]. Decision: [accept / accept with changes / defer]. Required changes: [none or list].
+- **Old baseline choice:** missing inputs: old `review-currency.js` with SHA-256 `897de1d2dcc696beb12c65a6a06e6d1bce2a1fb23310e6b5d7a4f78934ea01d2` and the pinned Verify archive for commit `9c3887dca2eb0225f88c9e615fe642d874b1587c` with SHA-256 `bdf07212fd5d9d0248f80821d2b63142866524e9e6ed6809953af704843deaa4`. Decision: [supply original files / name a retained baseline / defer]. Supplied files and checksums: [list or none]. Accepted retained baseline: [source and checksum or none].
+- **Follow-up after this decision:** update the checked-in pin and README digest only after pin confirmation; retain the old baseline separately; rerun the host test suite and qualification replay; record the results in this handoff note; keep item 01 unchanged until the evidence is complete.
+- **Sign-off:** [name and date].
+
 ## P1 · portable verification
 
 - [ ] Rehearse the [paired producer](../examples/paired/produce.mjs) with the pinned Agents consumer. Run the [regression commands](../examples/verify-replays.md) and compare identical, changed-tree and mixed-gate execution counts. Require fresh role-specific evidence and zero false passes.
