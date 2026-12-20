@@ -126,6 +126,22 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Real-tool staged checks (0.64.0)
+
+- Focused tests in `test/impact/real-tools-staged.test.js` run `run --staged`
+  with real Vitest, Jest, Playwright, pytest, .NET, Cargo and Godot on staged
+  content. Each test stages a fix, reverts the worktree to failing content, and
+  checks that the staged run passes with snapshot-bound evidence. Each skips
+  with a reason when its tool is missing.
+- Node and command staged tests already use real Node: `staged-run.test.js`
+  runs `node --test` and `command-staged.test.js` runs a staged Node script.
+- Playwright staged runs now set `NODE_PATH` to the worktree `node_modules`
+  folder, so a staged test file can require `@playwright/test` while the test
+  file and source stay in the snapshot.
+- Local result on 2026-12-20: Vitest, Jest, Playwright, .NET and Cargo passed;
+  pytest skipped because no interpreter with pytest was found and Godot skipped
+  because Godot is not installed. The tests do not report skips as passes.
+
 ## Separate staged evidence file (0.63.0)
 
 - `run --staged` and `pre-commit` now write

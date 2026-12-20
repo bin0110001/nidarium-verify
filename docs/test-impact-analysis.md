@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.63.0)
+# Test impact analysis and local verification (0.64.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -100,7 +100,9 @@ worktree `.venv` or `venv`, then `PATH`. Command adapter executables come from
 `PATH` or an absolute host path; a relative script path resolves in the
 snapshot, so the script must be staged. Vitest, Jest and Playwright resolve
 their binaries and modules from worktree `node_modules`, while their working
-directory and selected files come from the snapshot. The .NET SDK command comes
+directory and selected files come from the snapshot. Playwright also sets
+`NODE_PATH` to worktree `node_modules`, so a staged test file can require
+`@playwright/test`. The .NET SDK command comes
 from `execution.dotnet`, `NIDARIUM_VERIFY_DOTNET` or `PATH`, and the project
 path and working directory come from the snapshot. The Cargo command comes from
 `execution.cargo`, `CARGO`, `PATH` or `CARGO_HOME/bin`, and the manifest path
@@ -113,7 +115,10 @@ staged index digest and file count from the full staged index. The run writes
 `.nidarium-verify/evidence-staged.json` by default, or the `--report` path, and
 appends history. It changes no tracked file and does not update the incremental
 snapshot, and it does not replace delivery evidence in
-`.nidarium-verify/evidence.json`.
+`.nidarium-verify/evidence.json`. Focused real-tool staged tests in
+`test/impact/real-tools-staged.test.js` cover Vitest, Jest, Playwright, pytest,
+.NET, Cargo and Godot when the tools are installed and skip with a reason when
+missing; the Node and command staged tests already use real Node.
 
 `pre-commit` (`0.51.0`) is the direct staged check command. It runs the same
 check as `run --staged` and rejects scope flags, because it always checks

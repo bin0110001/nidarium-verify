@@ -95,8 +95,9 @@ exit codes still decide it.
   reads the interpreter and pytest module from the worktree or host.
 - The destination suite tests the adapter command and summary path with a
   synthetic interpreter command. A focused test runs the adapter against a
-  real pytest for a passing and a failing test when the host has one, and
-  skips with the reason when no candidate interpreter has pytest. A local pilot on 2026-12-11 used Python
+  real pytest for a passing and a failing test when the host has one. A
+  real-tool staged test runs pytest on staged content when available. Both
+  skip with the reason when no candidate interpreter has pytest. A local pilot on 2026-12-11 used Python
   3.15.2 and pytest 9.2.0 in a repository `.venv`. It covered a `src/`
   layout with `python_roots: [src]` and a flat layout with root modules.
   Selection found direct and transitive tests, a deleted source expanded to
@@ -133,7 +134,8 @@ exit codes still decide it.
 - Playwright runs the installed `node_modules/@playwright/test` binary with
   `test --reporter=json` and reads the report file named by
   `PLAYWRIGHT_JSON_OUTPUT_NAME`. With `--staged`, Playwright runs on staged
-  content and resolves the binary from worktree `node_modules`.
+  content, resolves the binary from worktree `node_modules` and sets
+  `NODE_PATH` to that folder so a staged test file can import `@playwright/test`.
 - Counts come from the report `stats`: `expected` and `flaky` are passed,
   `unexpected` is failed and `skipped` is skipped.
 - A missing tool, missing report or parse failure is `incomplete`, not a skip.

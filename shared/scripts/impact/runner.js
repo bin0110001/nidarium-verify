@@ -354,9 +354,11 @@ function playwrightRun({root, toolRoot, config, component, tests, timeout, env})
   for (const chunk of chunks(tests, CHUNK_SIZE)) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nidarium-verify-playwright-'));
     const reportPath = path.join(directory, 'report.json');
+    const modules = path.join(toolRoot ?? root, 'node_modules');
+    const nodePath = [modules, env.NODE_PATH].filter(Boolean).join(path.delimiter);
     const execution = spawn(root, process.execPath, [script, 'test', '--reporter=json', ...chunk], {
       timeout,
-      env: {...env, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath},
+      env: {...env, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath, NODE_PATH: nodePath},
       maxOutput: config.execution.max_output_bytes
     });
     let report = null;
