@@ -245,9 +245,14 @@ exit codes still decide it.
   temporary report directory is removed after the run.
 - The project must contain the GdUnit4 addon at
   `addons/gdUnit4/bin/GdUnitCmdTool.gd`; `doctor` checks this path.
-- The real-tool test runs Godot with a stub command script in a disposable
-  project. It checks the headless launch, arguments and JUnit parsing, not the
-  GdUnit4 addon itself. It skips with the reason when Godot is not found.
+- The real-tool tests run Godot with a stub command script and with the real
+  GdUnit4 addon. The stub test checks the headless launch, arguments and JUnit
+  parsing without the addon. The real-addon staged test reads `GDUNIT4_ADDON`,
+  which points to a GdUnit4 checkout or its `addons/gdUnit4` directory. It runs
+  `godot --headless --import` in a temporary project to create
+  `.godot/global_script_class_cache.cfg`, stages that cache with the addon, and
+  runs `run --staged`. Both skip with the reason when Godot is not found. The
+  real-addon test also skips when `GDUNIT4_ADDON` is missing or invalid.
 
 ### Generic command groups
 

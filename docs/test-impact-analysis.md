@@ -118,7 +118,9 @@ snapshot, and it does not replace delivery evidence in
 `.nidarium-verify/evidence.json`. Focused real-tool staged tests in
 `test/impact/real-tools-staged.test.js` cover Vitest, Jest, Playwright, pytest,
 .NET, Cargo and Godot when the tools are installed and skip with a reason when
-missing; the Node and command staged tests already use real Node.
+missing; the Node and command staged tests already use real Node. The Godot
+coverage includes a stub GdUnit script and the real GdUnit4 addon when
+`GDUNIT4_ADDON` points to a GdUnit4 checkout or its `addons/gdUnit4` directory.
 
 `pre-commit` (`0.51.0`) is the direct staged check command. It runs the same
 check as `run --staged` and rejects scope flags, because it always checks

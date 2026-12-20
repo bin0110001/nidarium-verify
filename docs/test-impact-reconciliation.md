@@ -141,9 +141,17 @@ fallback. Version 0.23.0 adds the scanner.
 - Local result on 2026-12-20: Vitest, Jest, Playwright, .NET and Cargo passed;
   pytest skipped because no interpreter with pytest was found and Godot skipped
   because Godot is not installed. The tests do not report skips as passes.
+- A separate test in `test/impact/real-tools-staged.test.js` runs the Godot
+  staged check with the real GdUnit4 addon. It reads `GDUNIT4_ADDON`; set it to
+  a GdUnit4 checkout or its `addons/gdUnit4` directory. It creates
+  `.godot/global_script_class_cache.cfg` with `godot --headless --import` in a
+  temporary project, stages that cache with the addon, and then runs
+  `run --staged`. It skips with a reason when Godot or the addon is
+  unavailable. The real-addon test passed on 2026-12-20 with Godot 4.8.stable
+  and GdUnit4 6.2.3.
 - Follow-up local result on 2026-12-20: with pytest 9.2.0 in a temporary Python
   3.15 virtual environment and a portable Godot 4.8.stable Windows build in a
-  temporary folder, all 7 tests in `test/impact/real-tools-staged.test.js`
+  temporary folder, all 7 tests then in `test/impact/real-tools-staged.test.js`
   passed, including the real pytest and Godot staged paths. The Godot test ran
   the real Godot binary with the fixture stub GdUnit script, not the GdUnit4
   addon. The existing real tests `test/impact/pytest-real.test.js` and
