@@ -126,6 +126,25 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged Godot/GdUnit execution (0.62.0)
+
+- `run --staged` and `pre-commit` now run selected `godot` adapter components
+  in the same disposable snapshot of the full staged index as the other test
+  adapters. Configuration, the project file, source files, tests and the
+  working directory come from the snapshot. The Godot command resolves from
+  `execution.godot`, `GODOT` or `PATH`; the `.godot/` cache and temporary
+  report directory are written inside the snapshot.
+- Evidence keeps the staged snapshot binding and does not update the
+  incremental snapshot. Failed test names come from the JUnit report.
+- This closes staged Godot/GdUnit execution for `REQ-VIMP-018`. Staged
+  execution now covers every existing test adapter.
+- The focused tests in `test/impact/godot-staged.test.js` check that Godot
+  runs on staged source and test files while the worktree lacks the test and
+  has a different source and tool script, selects the test from a staged
+  source change, binds evidence to the staged index, accepts `pre-commit`,
+  fails a staged test even when the worktree passes, reports the failed test
+  name, and keeps the worktree unchanged.
+
 ## Staged Cargo execution (0.61.0)
 
 - `run --staged` and `pre-commit` now run selected `cargo` adapter components

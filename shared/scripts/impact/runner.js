@@ -656,7 +656,8 @@ function godotRun({root, config, component, tests, timeout, env}) {
   }
   const reportDirectory = fs.mkdtempSync(path.join(projectDirectory, '.nidarium-verify-gdunit-'));
   const reportRes = `res://${path.relative(projectDirectory, reportDirectory).split(path.sep).join('/')}`;
-  const command = [...base, '--headless', '--path', projectDirectory, '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '--ignoreHeadlessMode', ...suiteArgs, '-rd', reportRes, '-c'];
+  const projectArgument = path.relative(root, projectDirectory) || '.';
+  const command = [...base, '--headless', '--path', projectArgument, '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '--ignoreHeadlessMode', ...suiteArgs, '-rd', reportRes, '-c'];
   const execution = spawn(root, command[0], command.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
   let report = null;
   try {

@@ -234,6 +234,10 @@ exit codes still decide it.
   tests passed) is passed. 103 (headless refused), 104 (unsupported Godot
   version) and 105 (script parse error) are `incomplete`. A missing Godot,
   missing report or timeout is also `incomplete`.
+- With `--staged`, Godot runs on staged content, with the project path and
+  working directory from the snapshot and the command from `execution.godot`,
+  `GODOT` or PATH. The `.godot/` cache and the temporary report directory are
+  written inside the disposable snapshot, so the worktree is not changed.
 - Godot 4 creates a `.godot/` cache. Add it to `.gitignore`, or the run can
   change the workspace digest. `doctor` warns when it is not ignored. The
   temporary report directory is removed after the run.
