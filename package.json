@@ -1,6 +1,6 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.65.0",
+  "version": "0.66.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -28,6 +28,7 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:real-tools": "node scripts/setup-real-tools.js -- node --test test/impact/real-tools-staged.test.js test/impact/pytest-real.test.js test/impact/godot.test.js",
     "verify:affected": "node shared/scripts/nidarium-verify.js run --working-tree",
     "command-provenance:check": "node shared/scripts/check-command-provenance.js"
   },

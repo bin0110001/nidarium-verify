@@ -27,6 +27,10 @@ npm ci --offline --ignore-scripts
 npm test
 ```
 
+Real-tool tests skip when their tools are missing. `npm run test:real-tools`
+installs pinned tools and runs them; see
+[real-tool test setup](test-impact-adapters.md#real-tool-test-setup-0660).
+
 The improvement-handoff comparison skips when the sibling Nidarium checkout is absent and NIDARIUM_SOURCE_DIR is unset; this is not source comparison evidence. For the complete source handoff, supply a Nidarium checkout containing the pinned Git objects and run:
 
 ```sh

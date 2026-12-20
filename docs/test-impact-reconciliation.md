@@ -126,6 +126,28 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Pinned real-tool setup (0.66.0)
+
+- `npm run test:real-tools` runs `scripts/setup-real-tools.js` and then the
+  real-tool tests in `test/impact/real-tools-staged.test.js`,
+  `test/impact/pytest-real.test.js` and `test/impact/godot.test.js`.
+- Pins: Godot `4.8-stable` for Windows and Linux x86-64 (SHA-512 from the
+  release checksum file), GdUnit4 `6.2.3` (tag archive, SHA-512), pytest
+  `9.2.0` in a virtual environment, and Node test tools Vitest `5.1.2`, Jest
+  `30.5.2` and `@playwright/test` `1.66.0` installed with `npm install --no-save
+  --package-lock=false --ignore-scripts`.
+- The script checks each archive, reuses a verified tool, writes to
+  `.nidarium-verify/real-tools` by default, and accepts `--dest` and a command
+  after `--`. It sets `GODOT`, `GDUNIT4_ADDON` and `NIDARIUM_VERIFY_PYTHON` for
+  the command.
+- `.github/workflows/ci.yml` adds a `real-tools` job for Windows and Ubuntu.
+  This workflow change is local preparation. Hosted CI was not observed.
+- Local result on 2026-12-20: `npm run test:real-tools` downloaded Godot
+  `4.8-stable`, GdUnit4 `6.2.3` and pytest `9.2.0`, installed Vitest, Jest
+  and Playwright into `node_modules`, and ran the three files: 13 tests, 13
+  passed, 0 failed, 0 skipped. The downloaded tools were removed after the
+  run.
+
 ## Staged Godot snapshot import (0.65.0)
 
 - `run --staged` and `pre-commit` now run

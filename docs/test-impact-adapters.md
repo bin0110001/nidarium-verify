@@ -254,7 +254,9 @@ exit codes still decide it.
   which points to a GdUnit4 checkout or its `addons/gdUnit4` directory. Its
   fixture ignores `.godot/` and stages no generated class cache. Both skip
   with the reason when Godot is not found. The real-addon test also skips when
-  `GDUNIT4_ADDON` is missing or invalid.
+  `GDUNIT4_ADDON` is missing or invalid. Run `npm run test:real-tools` to
+  install the pinned tools and run these tests (see
+  [real-tool test setup](#real-tool-test-setup-0660)).
 
 ### Generic command groups
 
@@ -294,6 +296,43 @@ mappings:
 
 A mapping that matches no discovered test is a configuration error. A mapped
 change does not also need a graph fallback.
+
+## Real-tool test setup (0.66.0)
+
+The real-tool tests in `test/impact/real-tools-staged.test.js`,
+`test/impact/pytest-real.test.js` and `test/impact/godot.test.js` skip with a
+reason when a tool is missing. `npm run test:real-tools` installs pinned tools
+and runs these three files:
+
+```sh
+npm run test:real-tools
+node scripts/setup-real-tools.js --dest path/to/tools -- node --test test/impact/real-tools-staged.test.js
+```
+
+The setup script installs these pinned tools:
+
+| Tool | Pin |
+| --- | --- |
+| Godot | `4.8-stable` (Windows and Linux x86-64 zips) |
+| GdUnit4 | `6.2.3` (tag archive) |
+| pytest | `9.2.0` (in a virtual environment) |
+| Vitest | `5.1.2` (in `node_modules`) |
+| Jest | `30.5.2` (in `node_modules`) |
+| `@playwright/test` | `1.66.0` (in `node_modules`) |
+
+The script needs Python 3, npm and network access. It checks each archive
+against a pinned SHA-512 value from the Godot release checksum file and the
+GdUnit4 archive. It reuses a verified tool on later runs. The default folder is
+`.nidarium-verify/real-tools`, which Git ignores; use `--dest DIR` for another
+folder. The Node test tools are installed with `npm install --no-save
+--package-lock=false --ignore-scripts`, so `package.json` and `package-lock.json`
+do not change. The script sets `GODOT`, `GDUNIT4_ADDON` and
+`NIDARIUM_VERIFY_PYTHON` for the command after `--`. Without a command, the
+script prints a JSON summary that includes their paths.
+
+The `real-tools` job in `.github/workflows/ci.yml` runs the same script and
+tests on Windows and Ubuntu. CI configuration is local preparation, not
+evidence that hosted CI ran. A skipped test stays a skip and is not a pass.
 
 ## Not implemented
 
