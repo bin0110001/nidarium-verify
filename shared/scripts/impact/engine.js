@@ -230,7 +230,7 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
     });
     let evidenceFile = null;
     if (!noReport) {
-      evidenceFile = report || path.join(root, '.nidarium-verify', 'evidence.json');
+      evidenceFile = report || path.join(root, '.nidarium-verify', 'evidence-staged.json');
       writeEvidence(evidenceFile, evidence);
     }
     appendHistory(root, historyRecord({evidence, evidenceFile, root}));

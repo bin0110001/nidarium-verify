@@ -37,7 +37,7 @@ A fallback is a safety result, not a failure. It widens the selection when depen
 
 ## Evidence
 
-`run` writes `.nidarium-verify/evidence.json` and updates `.nidarium-verify/snapshot.json` after a successful run. The evidence holds the selection reasons, executed tests, configuration digest, toolchain identity and a digest of the exact tested content. Add `.nidarium-verify/` to the repository ignore file.
+`run` writes `.nidarium-verify/evidence.json` and updates `.nidarium-verify/snapshot.json` after a successful run. The evidence holds the selection reasons, executed tests, configuration digest, toolchain identity and a digest of the exact tested content. Add `.nidarium-verify/` to the repository ignore file. Staged runs and `pre-commit` write `.nidarium-verify/evidence-staged.json` by default, so they do not replace delivery evidence; `--report FILE` overrides the path for any run.
 
 `run --staged` records a `snapshot` block with the tested staged index digest. It does not update the incremental snapshot. `pre-commit` writes the same staged evidence. `verify-evidence` checks staged evidence against the current staged index and staged configuration content, so later unstaged edits do not invalidate it, but a staged change does.
 

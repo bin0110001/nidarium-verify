@@ -33,7 +33,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.62.0';
+export const VERSION = '0.63.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -67,7 +67,8 @@ Selection and execution:
   --timeout SECONDS            execution timeout override
   --root DIR                   repository root (default: current directory)
   --config FILE                versioned configuration file
-  --report FILE                evidence output path
+  --report FILE                evidence output path (default: .nidarium-verify/evidence.json;
+                               .nidarium-verify/evidence-staged.json for staged runs)
   --no-report                  do not write evidence
   --format human|json          output format
   --plan                       list static files or checks without running commands (syntax, static)
@@ -105,7 +106,9 @@ Staged execution:
   Vitest, Jest and Playwright come from worktree node_modules.
   pre-commit is the direct staged check: it runs the same staged check for
   Node, pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot and
-  is developer feedback, not a merge gate.
+  is developer feedback, not a merge gate. Staged runs and pre-commit write
+  .nidarium-verify/evidence-staged.json by default, so they do not replace
+  evidence in .nidarium-verify/evidence.json.
 
 Git pre-commit hook (optional developer feedback, not a merge gate):
   hook install writes a pre-commit hook in the Git hooks folder that runs

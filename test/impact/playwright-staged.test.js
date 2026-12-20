@@ -86,7 +86,7 @@ test('run --staged runs Playwright on staged content with the worktree tool and 
   assert.equal(worktreeStatus(), statusBefore, 'staged Playwright run leaves the worktree unchanged');
   assert.ok(!run.stdout.includes('nidarium-verify-staged-'), 'output does not expose the disposable snapshot path');
 
-  const verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--format', 'json']);
+  const verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--format', 'json']);
   assert.equal(verify.status, 0, verify.stdout);
   assert.equal(JSON.parse(verify.stdout).valid, true);
 

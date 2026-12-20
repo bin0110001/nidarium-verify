@@ -75,7 +75,7 @@ test('run --staged runs Godot on staged content with the configured tool and rec
   assert.equal(worktreeStatus(), statusBefore, 'staged Godot run leaves the worktree unchanged');
   assert.ok(!run.stdout.includes('nidarium-verify-staged-'), 'output does not expose the disposable snapshot path');
 
-  const verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--format', 'json']);
+  const verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--format', 'json']);
   assert.equal(verify.status, 0, verify.stdout);
   assert.equal(JSON.parse(verify.stdout).valid, true);
 

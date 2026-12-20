@@ -99,7 +99,7 @@ test('the installed hook runs the direct staged check and can be bypassed', (t) 
 
   const blocked = spawnSync('git', ['commit', '-m', 'blocked'], {cwd: repo.root, encoding: 'utf8'});
   assert.notEqual(blocked.status, 0, blocked.stdout + blocked.stderr);
-  const evidenceFile = path.join(repo.root, '.nidarium-verify', 'evidence.json');
+  const evidenceFile = path.join(repo.root, '.nidarium-verify', 'evidence-staged.json');
   assert.ok(fs.existsSync(evidenceFile), 'the hook wrote staged evidence');
   const evidence = JSON.parse(fs.readFileSync(evidenceFile, 'utf8'));
   assert.equal(evidence.verification_status, 'failed');

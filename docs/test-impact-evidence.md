@@ -33,7 +33,11 @@ unstaged edits do not make it stale, but a staged change does. A staged run
 loads configuration from the staged index; `verify-evidence` compares staged
 evidence with the staged configuration content, so unstaged configuration edits
 do not invalidate it. `pre-commit` writes the same staged evidence with
-`command: "pre-commit"`.
+`command: "pre-commit"`. Staged runs and `pre-commit` write
+`.nidarium-verify/evidence-staged.json` by default, so they do not replace
+delivery or working-tree evidence in `.nidarium-verify/evidence.json`.
+`--report FILE` overrides the default path for any run, and `--no-report`
+writes no evidence.
 
 ## Verifying evidence
 
@@ -42,6 +46,9 @@ nidarium-verify verify-evidence \
   --evidence .nidarium-verify/evidence.json \
   --config nidarium-verify.yaml
 ```
+
+Use `--evidence .nidarium-verify/evidence-staged.json` to verify staged
+evidence.
 
 Exit code 6 means invalid or stale evidence. Add `--require-delivery` to reject
 working-tree, staged and incremental evidence.
@@ -56,8 +63,10 @@ Never present local evidence as proof that a required check passed.
 
 ## Retention and limits
 
-- The MVP keeps one evidence file and one snapshot per workspace. It is a local
-  convenience store, not a durable history service.
+- The MVP keeps one default evidence file per scope kind
+  (`.nidarium-verify/evidence.json` and `.nidarium-verify/evidence-staged.json`)
+  and one snapshot per workspace. It is a local convenience store, not a
+  durable history service.
 - Put `--report` outside the repository or inside `.nidarium-verify/`. A report
   written elsewhere in the repository becomes an untracked change.
 - Evidence contains test output. Protect the path and retention policy.
@@ -74,8 +83,9 @@ Never present local evidence as proof that a required check passed.
 - `doctor` names the run lock holder. A stale lock is a warning, because the
   next run reclaims it. A lock whose process is alive is informational, and it
   says that a run now stops with exit code 6. `doctor` removes nothing.
-- `doctor` warns with a `stale-evidence` line when evidence exists and the
-  workspace changed since it was written. The warning is informational, because
-  the next run writes new evidence. `doctor` removes nothing and keeps exit
-  code 0.
+- `doctor` checks both evidence files. It warns with a `stale-evidence` line
+  for `.nidarium-verify/evidence.json` and a `stale-staged-evidence` line for
+  `.nidarium-verify/evidence-staged.json` when the recorded content changed
+  since it was written. The warning is informational, because the next run
+  writes new evidence. `doctor` removes nothing and keeps exit code 0.
 - Evidence from one workspace or digest must not be reused for another.

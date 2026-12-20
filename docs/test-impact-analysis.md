@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.62.0)
+# Test impact analysis and local verification (0.63.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -110,13 +110,16 @@ or `PATH`, and the project path and working directory come from the snapshot;
 the `.godot/` cache and temporary report directory stay in the disposable
 snapshot. Evidence records the tested snapshot in a `snapshot` block with the
 staged index digest and file count from the full staged index. The run writes
-evidence and history, changes no tracked file and does not update the
-incremental snapshot.
+`.nidarium-verify/evidence-staged.json` by default, or the `--report` path, and
+appends history. It changes no tracked file and does not update the incremental
+snapshot, and it does not replace delivery evidence in
+`.nidarium-verify/evidence.json`.
 
 `pre-commit` (`0.51.0`) is the direct staged check command. It runs the same
 check as `run --staged` and rejects scope flags, because it always checks
 staged content. Its evidence records `command: "pre-commit"` with the same
-staged snapshot binding. Human output from a failed, incomplete or stale staged check
+staged snapshot binding and writes `.nidarium-verify/evidence-staged.json` by
+default. Human output from a failed, incomplete or stale staged check
 lists the failed tests, the staged changes and the next step. Lists are bounded
 to ten entries. A local pre-commit check is developer feedback, not a merge
 gate.
@@ -577,7 +580,10 @@ policy remain open.
 ## Evidence and local state
 
 `run` writes `.nidarium-verify/evidence.json` unless `--no-report` is given.
-`--report FILE` writes another path. Evidence contains:
+Staged runs and `pre-commit` write `.nidarium-verify/evidence-staged.json` by
+default, so they do not replace delivery or working-tree evidence in
+`.nidarium-verify/evidence.json`. `--report FILE` writes another path for any
+run. Evidence contains:
 
 - comparison scope and delivery flag;
 - commit and content digest before and after execution;
@@ -631,8 +637,8 @@ The run is `stale-workspace` and exits 6 if the content digest changes during
 execution, or if the staged index changes during a staged run. No incremental
 snapshot is written. `verify-evidence` checks staged evidence against the
 current staged index, so later unstaged edits keep it valid and a staged change
-makes it stale. `doctor` warns in the same way. See
-[evidence](test-impact-evidence.md).
+makes it stale. `doctor` reports `staged-evidence` and warns with
+`stale-staged-evidence` in the same way. See [evidence](test-impact-evidence.md).
 
 ## Limits
 

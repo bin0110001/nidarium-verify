@@ -179,17 +179,18 @@ export function diagnose({root, configPath = null, env = process.env}) {
     }
   }
 
-  for (const [name, file] of [['evidence', 'evidence.json'], ['snapshot', 'snapshot.json']]) {
+  for (const [name, file] of [['evidence', 'evidence.json'], ['staged-evidence', 'evidence-staged.json'], ['snapshot', 'snapshot.json']]) {
     const relative = `.nidarium-verify/${file}`;
     const filePath = path.join(root, '.nidarium-verify', file);
     if (!fs.existsSync(filePath)) continue;
     try {
       const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      const detail = name === 'evidence'
+      const isEvidence = name === 'evidence' || name === 'staged-evidence';
+      const detail = isEvidence
         ? `status ${data.verification_status ?? 'unknown'}`
         : `HEAD ${String(data.head ?? 'unknown').slice(0, 12)}`;
       checks.push(check('ok', name, `${relative} (${detail})`));
-      if (name === 'evidence') {
+      if (isEvidence) {
         // A Git failure is already reported by the repository check.
         const staged = data.snapshot?.kind === 'staged-index';
         let current = null;
@@ -197,7 +198,7 @@ export function diagnose({root, configPath = null, env = process.env}) {
           current = staged ? stagedDigest(root) : contentDigest(root).digest;
         } catch {}
         if (current && data.workspace?.content_digest !== current) {
-          checks.push(check('warn', 'stale-evidence', staged
+          checks.push(check('warn', name === 'evidence' ? 'stale-evidence' : 'stale-staged-evidence', staged
             ? `${relative} is stale: the staged index changed since it was written`
             : `${relative} is stale: the workspace changed since it was written`));
         }

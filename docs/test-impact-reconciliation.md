@@ -126,6 +126,22 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Separate staged evidence file (0.63.0)
+
+- `run --staged` and `pre-commit` now write
+  `.nidarium-verify/evidence-staged.json` by default. Runs with other scopes
+  keep writing `.nidarium-verify/evidence.json`, so a staged check no longer
+  replaces delivery or working-tree evidence.
+- `--report FILE` still overrides the default path for any run. `--no-report`
+  still writes no evidence. History records the evidence path that was used.
+- `doctor` checks both evidence files. It keeps the `stale-evidence` warning for
+  `evidence.json` and adds `staged-evidence` and `stale-staged-evidence` for
+  `evidence-staged.json`.
+- The focused test in `test/impact/staged-run.test.js` checks that delivery
+  `evidence.json` stays unchanged across `run --staged`, `pre-commit` and a
+  staged `--report` run, that both files verify, and that `doctor` reports both
+  files without stale warnings.
+
 ## Staged Godot/GdUnit execution (0.62.0)
 
 - `run --staged` and `pre-commit` now run selected `godot` adapter components

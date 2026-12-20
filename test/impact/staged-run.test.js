@@ -54,19 +54,20 @@ test('run --staged tests staged content and records snapshot-bound evidence', (t
   assert.equal(human.status, 0, human.stderr || human.stdout);
   assert.match(human.stdout, /Tested staged snapshot: sha256:/);
 
-  let verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--format', 'json']);
+  let verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--format', 'json']);
   assert.equal(verify.status, 0, verify.stdout);
   assert.equal(JSON.parse(verify.stdout).valid, true);
   let doctor = repo.run(['doctor', '--format', 'json']);
   assert.equal(doctor.status, 0, doctor.stderr || doctor.stdout);
-  assert.ok(!JSON.parse(doctor.stdout).checks.some((entry) => entry.name === 'stale-evidence'), 'staged evidence is current while the index is unchanged');
+  assert.ok(!JSON.parse(doctor.stdout).checks.some((entry) => entry.name === 'stale-staged-evidence'), 'staged evidence is current while the index is unchanged');
+  assert.ok(JSON.parse(doctor.stdout).checks.some((entry) => entry.name === 'staged-evidence' && entry.status === 'ok'));
 
   repo.git('add', 'src/util.js');
-  verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--format', 'json']);
+  verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--format', 'json']);
   assert.equal(verify.status, 6, verify.stdout);
   assert.match(JSON.parse(verify.stdout).reasons.join(' '), /stale/);
   doctor = repo.run(['doctor', '--format', 'json']);
-  const stale = JSON.parse(doctor.stdout).checks.find((entry) => entry.name === 'stale-evidence');
+  const stale = JSON.parse(doctor.stdout).checks.find((entry) => entry.name === 'stale-staged-evidence');
   assert.ok(stale, 'a staged index change makes staged evidence stale');
   assert.match(stale.detail, /staged index changed/);
 });
@@ -151,11 +152,63 @@ test('pre-commit runs the staged check directly and rejects scope flags', (t) =>
   assert.equal(evidence.scope.kind, 'staged');
   assert.equal(evidence.snapshot.kind, 'staged-index');
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/util.js'), 'utf8'), before);
-  assert.ok(fs.existsSync(path.join(repo.root, '.nidarium-verify', 'evidence.json')));
+  assert.ok(fs.existsSync(path.join(repo.root, '.nidarium-verify', 'evidence-staged.json')));
 
   for (const scope of [['--staged'], ['--working-tree'], ['--base', 'main'], ['--incremental']]) {
     const rejected = repo.run(['pre-commit', ...scope]);
     assert.equal(rejected.status, 4, rejected.stderr || rejected.stdout);
     assert.match(rejected.stderr, /pre-commit always checks staged content/);
   }
+});
+
+test('staged runs and pre-commit keep delivery evidence in evidence.json', (t) => {
+  const repo = stagedRepo(t);
+  repo.write({
+    'src/util.js': 'export const value = 2;\n',
+    'tests/util.test.js': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {value} from '../src/util.js';\ntest('util', () => assert.equal(value, 2));\n"
+  });
+  let run = repo.run(['run', '--base', 'HEAD', '--format', 'json']);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  assert.equal(JSON.parse(run.stdout).scope.delivery, true);
+  const deliveryFile = path.join(repo.root, '.nidarium-verify', 'evidence.json');
+  const stagedFile = path.join(repo.root, '.nidarium-verify', 'evidence-staged.json');
+  const delivery = fs.readFileSync(deliveryFile, 'utf8');
+
+  repo.git('add', 'src/util.js', 'tests/util.test.js');
+  run = repo.run(['run', '--staged', '--format', 'json']);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  assert.equal(JSON.parse(run.stdout).scope.kind, 'staged');
+  assert.ok(fs.existsSync(stagedFile));
+  assert.equal(JSON.parse(fs.readFileSync(stagedFile, 'utf8')).scope.kind, 'staged');
+  assert.equal(fs.readFileSync(deliveryFile, 'utf8'), delivery, 'staged run does not overwrite delivery evidence');
+
+  const human = repo.run(['run', '--staged']);
+  assert.equal(human.status, 0, human.stderr || human.stdout);
+  assert.match(human.stdout, /Evidence: .*evidence-staged\.json/);
+
+  const direct = repo.run(['pre-commit', '--format', 'json']);
+  assert.equal(direct.status, 0, direct.stderr || direct.stdout);
+  assert.equal(JSON.parse(fs.readFileSync(stagedFile, 'utf8')).command, 'pre-commit');
+  assert.equal(fs.readFileSync(deliveryFile, 'utf8'), delivery, 'pre-commit does not overwrite delivery evidence');
+
+  const stagedBefore = fs.readFileSync(stagedFile, 'utf8');
+  const custom = repo.run(['run', '--staged', '--report', '.nidarium-verify/custom.json', '--format', 'json']);
+  assert.equal(custom.status, 0, custom.stderr || custom.stdout);
+  assert.ok(fs.existsSync(path.join(repo.root, '.nidarium-verify', 'custom.json')));
+  assert.equal(fs.readFileSync(stagedFile, 'utf8'), stagedBefore, '--report leaves the default staged evidence in place');
+  assert.equal(fs.readFileSync(deliveryFile, 'utf8'), delivery);
+
+  let verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--require-delivery', '--format', 'json']);
+  assert.equal(verify.status, 0, verify.stdout);
+  assert.equal(JSON.parse(verify.stdout).valid, true);
+  verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--format', 'json']);
+  assert.equal(verify.status, 0, verify.stdout);
+  assert.equal(JSON.parse(verify.stdout).valid, true);
+
+  const doctor = repo.run(['doctor', '--format', 'json']);
+  assert.equal(doctor.status, 0, doctor.stderr || doctor.stdout);
+  const checks = JSON.parse(doctor.stdout).checks;
+  assert.ok(checks.some((entry) => entry.name === 'evidence' && entry.status === 'ok'));
+  assert.ok(checks.some((entry) => entry.name === 'staged-evidence' && entry.status === 'ok'));
+  assert.ok(!checks.some((entry) => entry.name === 'stale-evidence' || entry.name === 'stale-staged-evidence'));
 });

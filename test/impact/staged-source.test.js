@@ -100,12 +100,12 @@ test('staged evidence stays valid when the worktree configuration differs from t
   assert.equal(evidence.config.sha256, sha256Text(baseConfig));
   assert.equal(evidence.verification_status, 'passed');
 
-  const verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--format', 'json']);
+  const verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--format', 'json']);
   assert.equal(verify.status, 0, verify.stdout);
   assert.equal(JSON.parse(verify.stdout).valid, true);
 
   repo.remove('nidarium-verify.json');
-  const noWorktreeConfig = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--format', 'json']);
+  const noWorktreeConfig = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--format', 'json']);
   assert.equal(noWorktreeConfig.status, 0, noWorktreeConfig.stdout);
   assert.equal(JSON.parse(noWorktreeConfig.stdout).valid, true, 'staged evidence is checked against the staged configuration');
 });
