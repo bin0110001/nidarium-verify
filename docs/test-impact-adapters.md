@@ -194,6 +194,10 @@ exit codes still decide it.
 - The adapter runs `cargo test --manifest-path <Cargo.toml> --no-fail-fast`.
   It finds cargo through `CARGO`, PATH or `CARGO_HOME/bin`, or uses the
   `execution.cargo` array.
+- With `--staged`, Cargo runs on staged content, with the manifest path and
+  working directory from the snapshot and the command from `execution.cargo`,
+  `CARGO`, PATH or `CARGO_HOME/bin`. Cargo writes `Cargo.lock` and `target/`
+  inside the disposable snapshot, so the worktree is not changed.
 - Counts come from each `test result:` summary line: passed, failed and
   ignored (skipped) are summed. Cargo writes `Cargo.lock` and `target/`; add
   both to `.gitignore` so the run does not change the workspace digest.

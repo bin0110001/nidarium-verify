@@ -126,6 +126,29 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged Cargo execution (0.61.0)
+
+- `run --staged` and `pre-commit` now run selected `cargo` adapter components
+  in the same disposable snapshot of the full staged index as the Node, pytest,
+  command, Vitest, Jest, Playwright and .NET adapters. Configuration, the
+  manifest path, source files and the working directory come from the
+  snapshot. The Cargo command resolves from `execution.cargo`, `CARGO`, `PATH`
+  or `CARGO_HOME/bin`, and the snapshot does not contain Cargo build output.
+- Selected components with another adapter still fail with exit 4 after staged
+  planning and before any test runs. Evidence keeps the staged snapshot binding
+  and does not update the incremental snapshot. Failed test names come from
+  the Cargo output. Cargo build output stays in the disposable snapshot, not
+  the worktree.
+- This closes staged Cargo execution for `REQ-VIMP-018`. Staged execution for
+  adapters other than Node, pytest, command, Vitest, Jest, Playwright, .NET and
+  Cargo remains open.
+- The focused tests in `test/impact/cargo-staged.test.js` check that Cargo runs
+  on staged source and test files while the worktree lacks the test and has a
+  different source and tool script, selects the test from a staged source
+  change, binds evidence to the staged index, accepts `pre-commit`, fails a
+  staged test even when the worktree passes, reports the failed test name, and
+  keeps the worktree unchanged.
+
 ## Staged .NET execution (0.60.0)
 
 - `run --staged` and `pre-commit` now run selected `dotnet` adapter components
