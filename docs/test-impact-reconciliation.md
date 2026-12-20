@@ -141,6 +141,14 @@ fallback. Version 0.23.0 adds the scanner.
 - Local result on 2026-12-20: Vitest, Jest, Playwright, .NET and Cargo passed;
   pytest skipped because no interpreter with pytest was found and Godot skipped
   because Godot is not installed. The tests do not report skips as passes.
+- Follow-up local result on 2026-12-20: with pytest 9.2.0 in a temporary Python
+  3.15 virtual environment and a portable Godot 4.8.stable Windows build in a
+  temporary folder, all 7 tests in `test/impact/real-tools-staged.test.js`
+  passed, including the real pytest and Godot staged paths. The Godot test ran
+  the real Godot binary with the fixture stub GdUnit script, not the GdUnit4
+  addon. The existing real tests `test/impact/pytest-real.test.js` and
+  `test/impact/godot.test.js` also passed (5 tests, 0 skipped). The temporary
+  tools were removed after the run.
 
 ## Separate staged evidence file (0.63.0)
 
