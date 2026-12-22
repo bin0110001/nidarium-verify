@@ -56,7 +56,7 @@ function jestRepo(t) {
     'tests/app.test.js': '// value = 1\n'
   });
   repo.write({
-    'node_modules/jest/package.json': `${JSON.stringify({name: 'jest', bin: {jest: './cli.js'}})}\n`,
+    'node_modules/jest/package.json': `${JSON.stringify({name: 'jest', version: '1.2.3', bin: {jest: './cli.js'}})}\n`,
     'node_modules/jest/cli.js': fakeJest
   });
   return repo;
@@ -93,6 +93,7 @@ test('run --staged runs Jest on staged content with the worktree tool and record
   assert.equal(evidence.execution.components[0].adapter, 'jest');
   assert.equal(evidence.execution.components[0].status, 'passed');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'jest', version: '1.2.3', source: 'worktree'});
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/app.js'), 'utf8'), 'export const value = 1;\n');
   assert.ok(!fs.existsSync(path.join(repo.root, 'tests/app.test.js')));
   assert.equal(worktreeStatus(), statusBefore, 'staged Jest run leaves the worktree unchanged');

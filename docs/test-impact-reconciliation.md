@@ -126,6 +126,35 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged tool identity (0.67.0)
+
+- `run --staged` and `pre-commit` record each executed component's resolved tool
+  identity as `execution.components[].tool` with `name`, `version` and `source`.
+  `source` is `runtime`, `worktree`, `environment`, `config`, `host` or
+  `missing`. The version comes from the installed manifest for Node tools,
+  `python -m pytest --version` for the default pytest command, or
+  `<tool> --version` for a single-executable .NET, Cargo or Godot command. It
+  is `null` when the version cannot be probed safely, such as a configured
+  command array. `toolchain.python.source` records the interpreter origin.
+- The staged snapshot and digest cover only the Git index. Tools, installed
+  dependencies (`node_modules`, `.venv`), package caches and build output stay
+  outside the digest. A later worktree tool change changes the recorded
+  identity in new evidence, and `verify-evidence` checks the staged digest and
+  configuration, not tools. Cargo and .NET build output stays in the
+  disposable snapshot and is rebuilt on each staged run.
+- Focused staged tests assert the tool identity for every adapter. A Vitest
+  test checks that changing the worktree tool version keeps the staged digest
+  unchanged while the new evidence records the new version and both evidence
+  files stay valid.
+- Local result on 2026-12-22: focused staged adapter tests passed. `npm test`
+  ran 245 tests: 233 passed, 0 failed and 12 skipped. The skips were the real
+  Godot, Playwright, pytest, Vitest and Jest tests that need tools absent from
+  the worktree, the six real-tool staged tests that need them, and the Nidarium
+  source handoff check. The real-tool staged .NET and Cargo tests passed with
+  their tool versions recorded. `npm run test:real-tools` installed the pinned
+  tools and ran 13 tests: 13 passed, 0 failed, 0 skipped. The temporary tools
+  were removed after the run.
+
 ## Pinned real-tool setup (0.66.0)
 
 - `npm run test:real-tools` runs `scripts/setup-real-tools.js` and then the

@@ -11,7 +11,7 @@ export function toolchainIdentity({root, config, env = process.env}) {
     os_release: os.release(),
     git: gitVersion(root),
     python: python
-      ? {available: true, command: python.command, args: python.args, version: python.version}
-      : {available: false, command: null, args: [], version: null}
+      ? {available: true, command: python.command, args: python.args, version: python.version, source: python.source}
+      : {available: false, command: null, args: [], version: null, source: null}
   };
 }

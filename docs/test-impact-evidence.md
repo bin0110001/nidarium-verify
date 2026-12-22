@@ -14,10 +14,12 @@
   index;
 - configuration path, digest, version, selection policy and regression policy;
 - changed files, selected tests, reasons, fallbacks, notes and counts;
-- per-component execution: adapter, command summary, runs, exit codes, counts,
-  duration and bounded redacted output;
+- per-component execution: adapter, command summary, resolved tool identity
+  (`tool: {name, version, source}`), runs, exit codes, counts, duration and
+  bounded redacted output;
 - timing: `selection_ms` (wall time, rounded);
-- Node, Git, Python, platform, architecture and OS identity.
+- Node, Git, Python, platform, architecture and OS identity; Python also
+  records its `source`.
 
 The content digest covers `HEAD`, the tree object and the hash of every tracked
 file that differs from `HEAD` plus every untracked file, excluding
@@ -38,6 +40,14 @@ do not invalidate it. `pre-commit` writes the same staged evidence with
 delivery or working-tree evidence in `.nidarium-verify/evidence.json`.
 `--report FILE` overrides the default path for any run, and `--no-report`
 writes no evidence.
+
+Each executed component in `execution.components[]` records a `tool` object with
+`name`, `version` and `source`. `source` tells where the resolved tool came from
+(`runtime`, `worktree`, `environment`, `config`, `host` or `missing`). For a
+staged run, tools and installed dependencies outside the Git index come from
+the worktree or host and are not covered by the staged digest.
+`toolchain.python.source` records the same origin for the selected Python
+interpreter. `version` can be `null` when it cannot be probed safely.
 
 ## Verifying evidence
 

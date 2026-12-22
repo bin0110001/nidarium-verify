@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.66.0)
+# Test impact analysis and local verification (0.67.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -113,7 +113,27 @@ the `.godot/` cache and temporary report directory stay in the disposable
 snapshot. Before GdUnit4, a staged Godot run executes `godot --headless
 --import` in the snapshot. This builds the class cache for projects that
 ignore `.godot/`, so they do not need to stage a generated cache. A failed or
-timed-out project import is `incomplete`. Evidence records the tested snapshot in a `snapshot` block with the
+timed-out project import is `incomplete`.
+
+Tools and installed dependencies outside the Git index are not part of the
+staged snapshot or digest. This includes `node_modules`, `.venv`, package
+caches and build output. Evidence records each executed component's resolved
+tool in `execution.components[].tool` as `{name, version, source}`. `source` is
+`runtime` for Node, `worktree` for `node_modules` tools or a repository
+`.venv`, `environment` for an environment override, `config` for a configured
+command or `execution.*` array, `host` for PATH or default discovery, and
+`missing` when no tool was found. The version comes from the installed
+manifest for Node tools, `python -m pytest --version` for the default pytest
+command, or `<tool> --version` for a single-executable .NET, Cargo or Godot
+command. It is `null` when the version cannot be probed safely, such as a
+configured command array. A change to a worktree tool changes its recorded
+identity in later evidence, while the staged digest stays bound to the index;
+`verify-evidence` checks the staged digest and configuration, not tools.
+Cargo target and `Cargo.lock` and .NET `bin/` and `obj/` stay in the disposable
+snapshot and are rebuilt on each staged run. Package caches such as the NuGet
+global packages folder still come from the host.
+
+Evidence records the tested snapshot in a `snapshot` block with the
 staged index digest and file count from the full staged index. The run writes
 `.nidarium-verify/evidence-staged.json` by default, or the `--report` path, and
 appends history. It changes no tracked file and does not update the incremental
@@ -601,8 +621,10 @@ run. Evidence contains:
   file count;
 - configuration path and SHA-256;
 - changed files and every selection reason and fallback;
-- execution status, counts, duration and bounded output;
-- Node, Git, Python, platform, architecture and OS identity.
+- execution status, per-component resolved tool identity (`tool: {name, version,
+  source}`), counts, duration and bounded output;
+- Node, Git, Python, platform, architecture and OS identity; Python also
+  records its `source`.
 
 Every run also appends one line to `.nidarium-verify/history.jsonl`
 (`nidarium-verify-history/v1`): time, status, scope, commit, content digest,
@@ -684,5 +706,8 @@ makes it stale. `doctor` reports `staged-evidence` and warns with
   runs; local state (regression cases, coverage map, Graphify edges, baseline
   files), configured command executables, the .NET SDK, Cargo, Godot, worktree
   `node_modules` tools, and a Python interpreter or `.venv` inside the
-  repository still come from the worktree or the host. Staged execution covers
-  every existing test adapter.
+  repository still come from the worktree or the host. Staged evidence records
+  each component's resolved tool identity, but the staged digest covers only
+  the Git index, not installed tools or dependencies. Cargo and .NET build
+  output is rebuilt in the disposable snapshot. Staged execution covers every
+  existing test adapter.

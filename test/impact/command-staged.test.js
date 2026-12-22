@@ -65,6 +65,7 @@ test('run --staged runs a configured command on staged content and records snaps
   assert.equal(evidence.workspace.content_digest, evidence.snapshot.digest);
   assert.deepEqual(evidence.selection.selected.map((entry) => entry.path), ['tests/check.test.js']);
   assert.equal(evidence.execution.components[0].adapter, 'command');
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'command', version: null, source: 'config'});
   assert.equal(evidence.execution.components[0].status, 'passed');
   assert.equal(evidence.execution.components[0].runs[0].exit_code, 0);
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/app.js'), 'utf8'), 'export const value = 1;\n');

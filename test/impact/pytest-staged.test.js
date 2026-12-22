@@ -91,6 +91,7 @@ test('run --staged tests staged pytest content and records snapshot-bound eviden
   assert.equal(evidence.workspace.content_digest, evidence.snapshot.digest);
   assert.deepEqual(evidence.selection.selected.map((entry) => entry.path), ['tests/test_db.py']);
   assert.equal(evidence.execution.components[0].adapter, 'pytest');
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'pytest', version: null, source: 'config'});
   assert.equal(evidence.execution.components[0].counts.passed, 1);
   assert.equal(evidence.execution.components[0].counts.failed, 0);
   assert.equal(fs.readFileSync(path.join(repo.root, 'app/db.py'), 'utf8'), 'def get():\n    return 1\n');

@@ -46,6 +46,7 @@ test('run --staged tests staged content and records snapshot-bound evidence', (t
   assert.equal(evidence.workspace.stable, true);
   assert.equal(evidence.execution.status, 'passed');
   assert.equal(evidence.execution.components[0].adapter, 'node');
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'node', version: process.version, source: 'runtime'});
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/util.js'), 'utf8'), before);
   assert.equal(worktreeStatus(), statusBefore);
   assert.ok(!fs.existsSync(path.join(repo.root, '.nidarium-verify', 'snapshot.json')));

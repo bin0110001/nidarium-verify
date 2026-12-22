@@ -56,7 +56,7 @@ function vitestRepo(t) {
     'tests/app.test.js': '// value = 1\n'
   });
   repo.write({
-    'node_modules/vitest/package.json': `${JSON.stringify({name: 'vitest', bin: {vitest: './cli.js'}})}\n`,
+    'node_modules/vitest/package.json': `${JSON.stringify({name: 'vitest', version: '1.2.3', bin: {vitest: './cli.js'}})}\n`,
     'node_modules/vitest/cli.js': fakeVitest
   });
   return repo;
@@ -93,6 +93,7 @@ test('run --staged runs Vitest on staged content with the worktree tool and reco
   assert.equal(evidence.execution.components[0].adapter, 'vitest');
   assert.equal(evidence.execution.components[0].status, 'passed');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'vitest', version: '1.2.3', source: 'worktree'});
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/app.js'), 'utf8'), 'export const value = 1;\n');
   assert.ok(!fs.existsSync(path.join(repo.root, 'tests/app.test.js')));
   assert.equal(worktreeStatus(), statusBefore, 'staged Vitest run leaves the worktree unchanged');
@@ -107,6 +108,35 @@ test('run --staged runs Vitest on staged content with the worktree tool and reco
   const directEvidence = JSON.parse(direct.stdout);
   assert.equal(directEvidence.command, 'pre-commit');
   assert.equal(directEvidence.execution.components[0].adapter, 'vitest');
+});
+
+test('staged evidence records the worktree tool version without binding it to the staged index', (t) => {
+  const repo = vitestRepo(t);
+  repo.write({
+    'src/app.js': 'export const value = 2;\n',
+    'tests/app.test.js': '// value = 2\n'
+  });
+  repo.git('add', 'src/app.js', 'tests/app.test.js');
+  let run = repo.run(['run', '--staged', '--report', '.nidarium-verify/first.json', '--format', 'json']);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const first = JSON.parse(run.stdout);
+  assert.equal(first.snapshot.files, 4, 'node_modules is not part of the staged snapshot');
+  assert.deepEqual(first.execution.components[0].tool, {name: 'vitest', version: '1.2.3', source: 'worktree'});
+
+  repo.write({
+    'node_modules/vitest/package.json': `${JSON.stringify({name: 'vitest', version: '2.0.0', bin: {vitest: './cli.js'}})}\n`
+  });
+  run = repo.run(['run', '--staged', '--format', 'json']);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const second = JSON.parse(run.stdout);
+  assert.equal(second.snapshot.digest, first.snapshot.digest, 'the staged digest does not change with node_modules');
+  assert.deepEqual(second.execution.components[0].tool, {name: 'vitest', version: '2.0.0', source: 'worktree'});
+
+  for (const file of ['.nidarium-verify/first.json', '.nidarium-verify/evidence-staged.json']) {
+    const verify = repo.run(['verify-evidence', '--evidence', file, '--config', 'nidarium-verify.json', '--format', 'json']);
+    assert.equal(verify.status, 0, verify.stdout);
+    assert.equal(JSON.parse(verify.stdout).valid, true);
+  }
 });
 
 test('run --staged fails staged Vitest tests even when the worktree passes them', (t) => {

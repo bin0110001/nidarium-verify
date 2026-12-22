@@ -3,7 +3,11 @@
 The selector is language-neutral at the file level. A component chooses an
 adapter for test execution and the dependency scanner is chosen from the file
 extension. Adapters are replaceable; adding a runner does not change the
-selection rules or the evidence schema.
+selection rules or the evidence schema. Each executed component records its
+resolved tool identity as `tool: {name, version, source}` in evidence. During a
+staged run, project files come from the staged snapshot, but tools and
+installed dependencies outside the Git index come from the worktree or host;
+see [staged tools](test-impact-analysis.md#comparison-scopes).
 
 ## Provider declarations (0.39.0)
 

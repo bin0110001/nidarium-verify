@@ -58,6 +58,11 @@ function assertStagedPass(run, adapter) {
   assert.equal(evidence.workspace.content_digest_before, evidence.snapshot.digest);
   assert.equal(evidence.workspace.content_digest, evidence.snapshot.digest);
   assert.equal(evidence.execution.components[0].adapter, adapter);
+  const tool = evidence.execution.components[0].tool;
+  assert.equal(tool.name, adapter);
+  assert.equal(typeof tool.version, 'string', `${adapter} did not record a tool version`);
+  assert.ok(tool.version.length > 0, `${adapter} recorded an empty tool version`);
+  assert.ok(['runtime', 'worktree', 'host', 'environment', 'config'].includes(tool.source), `${adapter} recorded tool source ${tool.source}`);
   assert.ok(evidence.execution.components[0].counts.passed >= 1, `${adapter} reported no passing test`);
 }
 

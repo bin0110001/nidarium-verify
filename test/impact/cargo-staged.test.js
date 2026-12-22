@@ -66,6 +66,7 @@ test('run --staged runs Cargo on staged content with the configured tool and rec
   assert.equal(evidence.workspace.content_digest, evidence.snapshot.digest);
   assert.deepEqual(evidence.selection.selected.map((entry) => entry.path), ['tests/app.rs']);
   assert.equal(evidence.execution.components[0].adapter, 'cargo');
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'cargo', version: null, source: 'config'});
   assert.equal(evidence.execution.components[0].status, 'passed');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/lib.rs'), 'utf8'), '// value = 1\npub fn value() -> i32 {\n    1\n}\n');

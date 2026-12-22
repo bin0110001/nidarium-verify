@@ -65,6 +65,7 @@ test('run --staged runs .NET on staged content with the configured tool and reco
   assert.equal(evidence.workspace.content_digest, evidence.snapshot.digest);
   assert.deepEqual(evidence.selection.selected.map((entry) => entry.path), ['tests/CalculatorTests.cs']);
   assert.equal(evidence.execution.components[0].adapter, 'dotnet');
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'dotnet', version: null, source: 'config'});
   assert.equal(evidence.execution.components[0].status, 'passed');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/Calculator.cs'), 'utf8'), '// value = 1\n');

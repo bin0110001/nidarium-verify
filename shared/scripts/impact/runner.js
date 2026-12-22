@@ -22,6 +22,23 @@ function timeoutMs(config, component, override) {
   return seconds * 1000;
 }
 
+const versionProbes = new Map();
+
+function probeVersion(command, args, pattern = null) {
+  const key = JSON.stringify([command, ...args]);
+  if (versionProbes.has(key)) return versionProbes.get(key);
+  const probe = spawnSync(command, args, {encoding: 'utf8', timeout: 15000, windowsHide: true});
+  let version = null;
+  if (!probe.error && probe.status === 0) {
+    const lines = String(probe.stdout ?? '').split(/\r?\n/).map((entry) => entry.trim()).filter(Boolean);
+    const line = pattern ? lines.find((entry) => pattern.test(entry)) : lines[0];
+    if (line) version = pattern ? pattern.exec(line)?.[1] ?? null : line;
+  }
+  const result = {version, started: !probe.error};
+  versionProbes.set(key, result);
+  return result;
+}
+
 function output(result, env, limit) {
   return redactLog(`${result.stdout ?? ''}${result.stderr ?? ''}`, env).slice(-limit);
 }
@@ -253,7 +270,7 @@ function pytestRun({root, toolRoot, config, component, tests, timeout, env}) {
   };
 }
 
-export function resolveNodeTool(root, name) {
+function resolveNodeToolInfo(root, name) {
   const manifestPath = path.join(root, 'node_modules', name, 'package.json');
   if (!fs.existsSync(manifestPath)) return null;
   let manifest;
@@ -268,7 +285,15 @@ export function resolveNodeTool(root, name) {
     : (manifest.bin?.[name] ?? entries.find((value) => typeof value === 'string'));
   if (!bin) return null;
   const script = path.resolve(path.dirname(manifestPath), bin);
-  return fs.existsSync(script) ? script : null;
+  if (!fs.existsSync(script)) return null;
+  return {
+    script,
+    version: typeof manifest.version === 'string' && manifest.version.trim() !== '' ? manifest.version : null
+  };
+}
+
+export function resolveNodeTool(root, name) {
+  return resolveNodeToolInfo(root, name)?.script ?? null;
 }
 
 function jsonReportRun({root, toolRoot, config, component, tests, timeout, env, name}) {
@@ -794,6 +819,71 @@ function commandRun({root, config, component, tests, timeout, env}) {
   };
 }
 
+const PYTEST_VERSION = /^pytest\s+(\S+)/;
+const CARGO_VERSION = /^cargo\s+(\S+)/;
+
+// Resolve one executable from configuration, an environment override or the
+// host default, and probe its version when the command has no extra arguments.
+function executableTool(name, {configured = null, fromEnv = null, versionArgs, pattern = null}) {
+  const base = configured ?? (fromEnv ? [fromEnv] : [name]);
+  const origin = configured ? 'config' : fromEnv ? 'environment' : 'host';
+  if (base.length !== 1) return {name, version: null, source: origin};
+  const probe = probeVersion(base[0], versionArgs, pattern);
+  return {name, version: probe.version, source: origin === 'host' && !probe.started ? 'missing' : origin};
+}
+
+function componentAdapterTool({root, toolRoot, config, component, env}) {
+  const baseRoot = toolRoot ?? root;
+  switch (component.adapter) {
+    case 'node':
+      return {name: 'node', version: process.version, source: 'runtime'};
+    case 'pytest': {
+      if (component.command) return {name: 'pytest', version: null, source: 'config'};
+      const interpreter = findPython({root: baseRoot, config, env});
+      if (!interpreter) return {name: 'pytest', version: null, source: 'missing'};
+      return {
+        name: 'pytest',
+        version: probeVersion(interpreter.command, [...interpreter.args, '-m', 'pytest', '--version'], PYTEST_VERSION).version,
+        source: interpreter.source
+      };
+    }
+    case 'vitest':
+    case 'jest':
+    case 'playwright': {
+      const moduleName = component.adapter === 'playwright' ? '@playwright/test' : component.adapter;
+      const tool = resolveNodeToolInfo(baseRoot, moduleName);
+      return tool
+        ? {name: component.adapter, version: tool.version, source: 'worktree'}
+        : {name: component.adapter, version: null, source: 'missing'};
+    }
+    case 'dotnet':
+      return executableTool('dotnet', {
+        configured: config.execution.dotnet,
+        fromEnv: env.NIDARIUM_VERIFY_DOTNET,
+        versionArgs: ['--version']
+      });
+    case 'cargo': {
+      if (config.execution.cargo) {
+        return executableTool('cargo', {configured: config.execution.cargo, versionArgs: ['--version'], pattern: CARGO_VERSION});
+      }
+      const cargo = findCargo({env});
+      return cargo
+        ? {name: 'cargo', version: probeVersion(cargo, ['--version'], CARGO_VERSION).version, source: 'host'}
+        : {name: 'cargo', version: null, source: 'missing'};
+    }
+    case 'godot':
+      return executableTool('godot', {
+        configured: config.execution.godot,
+        fromEnv: env.GODOT,
+        versionArgs: ['--version']
+      });
+    case 'command':
+      return {name: 'command', version: null, source: 'config'};
+    default:
+      return {name: component.adapter, version: null, source: 'missing'};
+  }
+}
+
 export function runSelection({root, toolRoot = root, config, selection, env = process.env, timeout = null, staged = false}) {
   const started = performance.now();
   const results = [];
@@ -815,6 +905,7 @@ export function runSelection({root, toolRoot = root, config, selection, env = pr
       env,
       staged
     };
+    const tool = componentAdapterTool({root, toolRoot, config, component, env});
     const result = component.adapter === 'node'
       ? nodeRun(options)
       : component.adapter === 'pytest'
@@ -830,7 +921,7 @@ export function runSelection({root, toolRoot = root, config, selection, env = pr
                 : component.adapter === 'godot'
                   ? godotRun(options)
                   : commandRun(options);
-    results.push({component: component.id, selected_tests: tests.length, ...result});
+    results.push({component: component.id, selected_tests: tests.length, ...result, tool});
   }
   const statuses = results.map((result) => result.status);
   let status;

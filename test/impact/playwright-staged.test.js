@@ -44,7 +44,7 @@ function playwrightRepo(t) {
     'tests/app.test.js': '// value = 1\n'
   });
   repo.write({
-    'node_modules/@playwright/test/package.json': `${JSON.stringify({name: '@playwright/test', bin: {playwright: './cli.js'}})}\n`,
+    'node_modules/@playwright/test/package.json': `${JSON.stringify({name: '@playwright/test', version: '1.2.3', bin: {playwright: './cli.js'}})}\n`,
     'node_modules/@playwright/test/cli.js': fakePlaywright
   });
   return repo;
@@ -81,6 +81,7 @@ test('run --staged runs Playwright on staged content with the worktree tool and 
   assert.equal(evidence.execution.components[0].adapter, 'playwright');
   assert.equal(evidence.execution.components[0].status, 'passed');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'playwright', version: '1.2.3', source: 'worktree'});
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/app.js'), 'utf8'), 'export const value = 1;\n');
   assert.ok(!fs.existsSync(path.join(repo.root, 'tests/app.test.js')));
   assert.equal(worktreeStatus(), statusBefore, 'staged Playwright run leaves the worktree unchanged');

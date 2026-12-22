@@ -73,6 +73,7 @@ test('run --staged runs Godot on staged content with the configured tool and rec
   assert.equal(evidence.workspace.content_digest, evidence.snapshot.digest);
   assert.deepEqual(evidence.selection.selected.map((entry) => entry.path), ['tests/app_test.gd']);
   assert.equal(evidence.execution.components[0].adapter, 'godot');
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'godot', version: null, source: 'config'});
   assert.equal(evidence.execution.components[0].status, 'passed');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/player.gd'), 'utf8'), '# value = 1\nextends Node\n');
