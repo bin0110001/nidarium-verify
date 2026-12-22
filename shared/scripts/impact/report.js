@@ -1,3 +1,15 @@
+export function benchmarkSelection(cases, select, clock = () => performance.now()) {
+  return cases.map((caseItem) => {
+    const before = clock();
+    const result = select(caseItem.input);
+    const after = clock();
+    const selectedPaths = result.tests.map((test) => test.path);
+    const misses = caseItem.failed.filter((path) => !selectedPaths.includes(path));
+    const reduction = result.total_count === 0 ? 0 : 1 - result.tests.length / result.total_count;
+    return { latencyMs: after - before, reduction, misses, fallbacks: result.fallbacks.length };
+  });
+}
+
 export function formatPlan(plan) {
   const lines = [`nidarium-verify plan (${plan.mode})`];
   const scope = plan.scope;
