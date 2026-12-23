@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {contentDigest, indexBlobs, indexEntries} from './git.js';
+import {componentAdapterTool} from './runner.js';
 import {stagedDigest} from './staged-snapshot.js';
 import {normalizeRelative, sha256, writeJsonAtomic} from './util.js';
 
@@ -75,7 +76,29 @@ export function writeEvidence(file, evidence) {
   return writeJsonAtomic(file, evidence);
 }
 
-export function verifyEvidenceFile({file, root, config = null, requireDelivery = false}) {
+export function toolIdentityLabel(tool) {
+  return `${tool.name ?? 'unknown'} ${tool.version ?? 'unknown'} (${tool.source ?? 'unknown'})`;
+}
+
+// Compare resolved worktree tools with the tools recorded in staged evidence.
+// Only components present in both the evidence and the current configuration
+// are compared.
+export function stagedToolDrift(evidence, {root, config, env = process.env}) {
+  if (evidence?.snapshot?.kind !== 'staged-index') return [];
+  const recorded = new Map((evidence.execution?.components ?? []).map((entry) => [entry.component, entry.tool]));
+  const drift = [];
+  for (const component of config.components) {
+    const tool = recorded.get(component.id);
+    if (!tool) continue;
+    const current = componentAdapterTool({root, config, component, env});
+    if (tool.name !== current.name || tool.version !== current.version) {
+      drift.push({component: component.id, recorded: tool, current});
+    }
+  }
+  return drift;
+}
+
+export function verifyEvidenceFile({file, root, config = null, requireDelivery = false, strictTools = false, env = process.env}) {
   const reasons = [];
   let evidence;
   try {
@@ -118,6 +141,15 @@ export function verifyEvidenceFile({file, root, config = null, requireDelivery =
   if (expectedConfigSha && evidence.config?.sha256 !== expectedConfigSha) reasons.push('Evidence was produced with a different selection configuration');
   if (evidence.config?.path && !fs.existsSync(evidence.config.path) && !stagedConfigSha) {
     reasons.push(`Selection configuration is missing: ${evidence.config.path}`);
+  }
+  if (strictTools) {
+    if (!staged) reasons.push('Strict tool check requires staged evidence');
+    else if (!config) reasons.push('Strict tool check needs a selection configuration');
+    else {
+      for (const entry of stagedToolDrift(evidence, {root, config, env})) {
+        reasons.push(`Resolved tool changed for component ${entry.component}: ${toolIdentityLabel(entry.recorded)} -> ${toolIdentityLabel(entry.current)}`);
+      }
+    }
   }
   return {valid: reasons.length === 0, reasons, evidence, current_digest: current.digest};
 }

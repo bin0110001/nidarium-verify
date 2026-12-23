@@ -63,7 +63,11 @@ Use `--evidence .nidarium-verify/evidence-staged.json` to verify staged
 evidence.
 
 Exit code 6 means invalid or stale evidence. Add `--require-delivery` to reject
-working-tree, staged and incremental evidence.
+working-tree, staged and incremental evidence. Add `--strict-tools` to reject
+staged evidence when the resolved tool name or version for a recorded component
+differs from the recorded tool. The strict check needs a selection
+configuration and applies only to staged evidence; the default check does not
+compare tools.
 
 ## Status publication
 
@@ -100,4 +104,9 @@ Never present local evidence as proof that a required check passed.
   `.nidarium-verify/evidence-staged.json` when the recorded content changed
   since it was written. The warning is informational, because the next run
   writes new evidence. `doctor` removes nothing and keeps exit code 0.
+- `doctor` compares resolved worktree tools with the tools recorded in
+  `.nidarium-verify/evidence-staged.json` for components in the current
+  configuration. It reports `tool-drift` as `ok` when name and version match,
+  and warns when they differ. `verify-evidence --strict-tools` fails with exit
+  code 6 on the same drift.
 - Evidence from one workspace or digest must not be reused for another.

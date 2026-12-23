@@ -126,6 +126,27 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged tool drift (0.71.0)
+
+- `doctor` compares the resolved worktree tool name and version for each
+  component recorded in `.nidarium-verify/evidence-staged.json` with the tool
+  recorded in that evidence. It reports `ok` for `tool-drift` when they match
+  and warns when they differ. Components absent from the current configuration
+  are skipped.
+- `verify-evidence --strict-tools` rejects staged evidence with exit code 6
+  when the same comparison finds drift, and rejects non-staged evidence or a
+  missing selection configuration. The default `verify-evidence` check still
+  compares only content and configuration, not tools.
+- The focused test in `test/impact/staged-run.test.js` runs a staged Node test,
+  confirms matching tools pass the strict check and show an `ok` doctor line,
+  then changes the recorded tool version. It confirms `doctor` warns with
+  `tool-drift`, `--strict-tools` rejects the evidence, and default
+  `verify-evidence` stays valid.
+- Local result on 2026-12-23: focused `staged-run` and `cli` tests passed (22
+  tests, 0 failed, 0 skipped). `npm test` ran 251 tests: 239 passed, 0 failed
+  and 12 skipped. The skips were the real-tool tests that need tools absent
+  from the worktree and the Nidarium source handoff check.
+
 ## Staged local selection state (0.70.0)
 
 - Staged planning and runs (`plan --staged`, `run --staged`, `pre-commit`) no

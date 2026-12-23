@@ -33,7 +33,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.70.0';
+export const VERSION = '0.71.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -125,6 +125,7 @@ Static checks:
 
 Evidence:
   --require-delivery           reject non-delivery evidence (working-tree, staged or incremental)
+  --strict-tools               reject staged evidence when resolved tool versions differ from the recorded tools
 
 Exit codes:
   0 success or no tests required   1 internal error
@@ -134,7 +135,7 @@ Exit codes:
 `;
 
 const VALUE_OPTIONS = new Set(['root', 'config', 'base', 'mode', 'format', 'report', 'timeout', 'file', 'evidence', 'test', 'reason', 'days', 'lcov', 'limit', 'graph', 'baseline']);
-const FLAG_OPTIONS = new Set(['working-tree', 'staged', 'incremental', 'no-report', 'require-delivery', 'force', 'help', 'version', 'plan']);
+const FLAG_OPTIONS = new Set(['working-tree', 'staged', 'incremental', 'no-report', 'require-delivery', 'strict-tools', 'force', 'help', 'version', 'plan']);
 const COMMANDS = ['init', 'doctor', 'plan', 'run', 'pre-commit', 'hook', 'syntax', 'static', 'explain', 'regression', 'coverage', 'graphify', 'history', 'providers', 'verify-evidence', 'help', 'version'];
 
 function camel(name) {
@@ -211,6 +212,7 @@ export function parseArgs(argv) {
     throw new UsageError('hook manages the Git hook only; do not combine it with --working-tree, --staged, --base or --incremental');
   }
   if (options.staged && !['plan', 'syntax', 'run', 'static'].includes(command)) throw new UsageError('--staged is only supported for plan, syntax, run and static');
+  if (options.strictTools && command !== 'verify-evidence') throw new UsageError('--strict-tools is only valid for verify-evidence');
   if (options.force && command !== 'init') throw new UsageError('--force is only valid for init');
   if (options.plan && !['syntax', 'static'].includes(command)) throw new UsageError('--plan is only valid for syntax and static');
   if (options.baseline && !['syntax', 'static'].includes(command)) throw new UsageError('--baseline is only valid for syntax and static');
@@ -686,7 +688,8 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
         file: path.resolve(cwd, options.evidence),
         root,
         config,
-        requireDelivery: Boolean(options.requireDelivery)
+        requireDelivery: Boolean(options.requireDelivery),
+        strictTools: Boolean(options.strictTools)
       });
       print(options.format === 'json'
         ? {valid: result.valid, reasons: result.reasons, content_digest: result.current_digest}

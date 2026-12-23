@@ -832,7 +832,7 @@ function executableTool(name, {configured = null, fromEnv = null, versionArgs, p
   return {name, version: probe.version, source: origin === 'host' && !probe.started ? 'missing' : origin};
 }
 
-function componentAdapterTool({root, toolRoot, config, component, env}) {
+export function componentAdapterTool({root, toolRoot, config, component, env}) {
   const baseRoot = toolRoot ?? root;
   switch (component.adapter) {
     case 'node':

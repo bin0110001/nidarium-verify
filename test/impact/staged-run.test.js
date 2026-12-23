@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {config, makeRepo, nodeConfig} from './helpers.js';
+import {changedUtil, config, initialUtil, makeRepo, nodeConfig, passingTest} from './helpers.js';
 
 function stagedRepo(t, files = {}) {
   return makeRepo(t, {
@@ -212,4 +212,46 @@ test('staged runs and pre-commit keep delivery evidence in evidence.json', (t) =
   assert.ok(checks.some((entry) => entry.name === 'evidence' && entry.status === 'ok'));
   assert.ok(checks.some((entry) => entry.name === 'staged-evidence' && entry.status === 'ok'));
   assert.ok(!checks.some((entry) => entry.name === 'stale-evidence' || entry.name === 'stale-staged-evidence'));
+});
+
+test('doctor warns about staged tool drift and verify-evidence --strict-tools rejects it', (t) => {
+  const repo = stagedRepo(t, {
+    'src/util.js': initialUtil,
+    'tests/util.test.js': passingTest()
+  });
+  repo.write({'src/util.js': changedUtil, 'tests/util.test.js': passingTest()});
+  repo.git('add', 'src/util.js', 'tests/util.test.js');
+
+  const run = repo.run(['run', '--staged', '--format', 'json']);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const evidenceFile = path.join(repo.root, '.nidarium-verify', 'evidence-staged.json');
+  const evidence = JSON.parse(fs.readFileSync(evidenceFile, 'utf8'));
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'node', version: process.version, source: 'runtime'});
+
+  let doctor = repo.run(['doctor', '--format', 'json']);
+  assert.equal(doctor.status, 0, doctor.stderr || doctor.stdout);
+  let checks = JSON.parse(doctor.stdout).checks;
+  assert.ok(checks.some((entry) => entry.name === 'tool-drift' && entry.status === 'ok'));
+
+  let verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--strict-tools', '--format', 'json']);
+  assert.equal(verify.status, 0, verify.stdout);
+
+  evidence.execution.components[0].tool.version = 'v0.0.0-drift';
+  fs.writeFileSync(evidenceFile, JSON.stringify(evidence, null, 2));
+  doctor = repo.run(['doctor', '--format', 'json']);
+  assert.equal(doctor.status, 0, doctor.stderr || doctor.stdout);
+  checks = JSON.parse(doctor.stdout).checks;
+  const drift = checks.find((entry) => entry.name === 'tool-drift');
+  assert.equal(drift.status, 'warn');
+  assert.match(drift.detail, /app: node v0\.0\.0-drift \(runtime\) -> node /);
+
+  verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--strict-tools', '--format', 'json']);
+  assert.equal(verify.status, 6, verify.stdout);
+  const output = JSON.parse(verify.stdout);
+  assert.equal(output.valid, false);
+  assert.ok(output.reasons.some((reason) => reason.includes('Resolved tool changed for component app')));
+
+  verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--config', 'nidarium-verify.json', '--format', 'json']);
+  assert.equal(verify.status, 0, verify.stdout);
+  assert.equal(JSON.parse(verify.stdout).valid, true, 'tool drift does not fail the default strictness');
 });
