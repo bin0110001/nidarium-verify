@@ -126,6 +126,37 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged capability contract gaps (0.69.0)
+
+- The staged token vocabulary is closed and exported as `STAGED_INPUT_TOKENS`
+  from the providers module. `snapshot` tokens are `config`, `source`, `tests`,
+  `graph`, `project`, `script` and `changed_files`; `host` tokens are
+  `node_runtime`, `node_modules`, `browsers`, `python`, `pytest`, `dotnet`,
+  `package_cache`, `cargo`, `godot`, `executable`, `baseline`,
+  `regression_cases`, `coverage_map` and `graphify_edges`. Cargo uses `project`
+  (not a separate `manifest` token), consistent with its `project`
+  configuration key. The focused test rejects unknown tokens and checks that
+  the adapter guide lists every token.
+- Every test adapter declares the local selection state host inputs
+  `regression_cases`, `coverage_map` and `graphify_edges`. Those files still
+  come from worktree `.nidarium-verify/` state during staged planning and runs.
+- The provider output schema stays `nidarium-verify-providers/v1`. Added
+  fields, including `staged`, are additive; consumers must ignore unknown
+  fields.
+- `plan --staged` includes `staged: {supported, unsupported_adapters}` and
+  prints a human warning when a selected adapter lacks staged support. `doctor`
+  adds a `staged-adapters` check that warns when a configured adapter lacks
+  staged support. `run --staged` and `pre-commit` still reject selected
+  unsupported adapters with exit 4 before starting a tool.
+- The focused plan and doctor test injects a provider declaration with
+  `supported: false` to exercise the warning path; the helpers accept a
+  provider list for that test.
+- Local result on 2026-12-23: focused provider, CLI, onboarding and
+  staged-source tests passed (40 tests, 0 failed, 0 skipped). `npm test` ran
+  249 tests: 237 passed, 0 failed and 12 skipped. The skips were the real-tool
+  tests that need tools absent from the worktree and the Nidarium source
+  handoff check.
+
 ## Staged adapter capability contract (0.68.0)
 
 - `nidarium-verify providers` now reports a `staged` declaration for every

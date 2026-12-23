@@ -7,7 +7,7 @@ import {buildEvidence, writeEvidence} from './evidence.js';
 import {assertRepositoryRoot, contentDigest} from './git.js';
 import {buildGraph} from './graph.js';
 import {runSelection} from './runner.js';
-import {assertStagedAdapters} from './providers.js';
+import {assertStagedAdapters, unsupportedStagedAdapters} from './providers.js';
 import {acquireRunLock, releaseRunLock} from './lock.js';
 import {loadCoverageMap} from './coverage.js';
 import {appendHistory, historyRecord} from './history.js';
@@ -79,7 +79,14 @@ export function loadStagedConfig(root, snapshotRoot, requested) {
   return config;
 }
 
-function planFromSource({root, configPath = null, options = {}, env = process.env, snapshot = null, config: loadedConfig = null}) {
+function selectedAdapters(config, selection) {
+  const selectedComponents = new Set(selection.tests.map((test) => test.component));
+  return config.components
+    .filter((component) => selectedComponents.has(component.id))
+    .map((component) => component.adapter);
+}
+
+function planFromSource({root, configPath = null, options = {}, env = process.env, snapshot = null, config: loadedConfig = null, providers = null}) {
   const started = performance.now();
   assertRepositoryRoot(root);
   const config = loadedConfig ?? (snapshot ? loadStagedConfig(root, snapshot.root, configPath) : loadConfig(root, configPath));
@@ -97,6 +104,12 @@ function planFromSource({root, configPath = null, options = {}, env = process.en
   const workspaceDigest = snapshot ? snapshot.digest : contentDigest(root).digest;
   const selectionMs = Math.round(performance.now() - started);
   const impact = buildImpactRepresentation({changes: scope.changes, graph, discovery, config});
+  const unsupportedAdapters = snapshot
+    ? unsupportedStagedAdapters(selectedAdapters(config, selection), providers)
+    : [];
+  const staged = snapshot
+    ? {supported: unsupportedAdapters.length === 0, unsupported_adapters: unsupportedAdapters}
+    : null;
   return {
     schema: PLAN_SCHEMA,
     command: 'plan',
@@ -108,6 +121,7 @@ function planFromSource({root, configPath = null, options = {}, env = process.en
     scope: scope.scope,
     changes: impact.changed_paths,
     impact,
+    ...(staged ? {staged} : {}),
     selection: {
       mode: selection.mode,
       full_suite: selection.full_suite,
@@ -207,10 +221,7 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
   return withStagedSnapshot(root, (snapshot) => {
     const config = loadStagedConfig(root, snapshot.root, configPath);
     const plan = planFromSource({root, configPath, options: {...options, staged: true}, env, snapshot, config});
-    const selectedComponents = new Set(plan.selection.tests.map((test) => test.component));
-    assertStagedAdapters(config.components
-      .filter((component) => selectedComponents.has(component.id))
-      .map((component) => component.adapter));
+    assertStagedAdapters(selectedAdapters(config, plan.selection));
     const execution = runSelection({
       root: snapshot.root,
       toolRoot: root,

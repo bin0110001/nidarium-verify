@@ -52,16 +52,28 @@ Every provider declaration has a `staged` object with `supported`,
 `snapshot` and `host`. `supported` states whether the provider runs against a
 snapshot of the Git index. `snapshot` lists the inputs that come from the
 staged index; `host` lists the tools, installed dependencies, caches or local
-state that come from the worktree or host. Every configured test adapter
-declares `supported: true`. Test adapters list `config`, `source`, `tests` and
-`graph`, plus `project` for `dotnet`, `cargo` and `godot`, `manifest` for
-`cargo` or `script` for `command`. Host inputs are `node_runtime`,
-`node_modules`, `browsers`, `python`, `pytest`, `dotnet`, `package_cache`,
-`cargo`, `godot` or `executable`. `node-syntax` and `configured-static` also
-declare staged support: `node-syntax` reads `changed_files` from the snapshot,
-and `configured-static` reads `config` and `changed_files`; both read a
-baseline file from the worktree. A staged run rejects a selected adapter
-without staged support (exit 4) before it starts a tool (0.68.0).
+state that come from the worktree or host. The token vocabulary is closed:
+
+- `snapshot`: `config`, `source`, `tests`, `graph`, `project`, `script`,
+  `changed_files`.
+- `host`: `node_runtime`, `node_modules`, `browsers`, `python`, `pytest`,
+  `dotnet`, `package_cache`, `cargo`, `godot`, `executable`, `baseline`,
+  `regression_cases`, `coverage_map`, `graphify_edges`.
+
+Every configured test adapter declares `supported: true`. Test adapters list
+`config`, `source`, `tests` and `graph`, plus `project` for `dotnet`, `cargo`
+and `godot` or `script` for `command`. Their `host` inputs list the adapter
+tools and the local selection state (`regression_cases`, `coverage_map` and
+`graphify_edges`), which still comes from the worktree `.nidarium-verify/`
+folder. `node-syntax` and `configured-static` also declare staged support:
+`node-syntax` reads `changed_files` from the snapshot, and `configured-static`
+reads `config` and `changed_files`; both read `baseline` from the worktree.
+A staged run rejects a selected adapter without staged support (exit 4) before
+it starts a tool (`0.68.0`). `plan --staged` reports the selected adapters'
+staged support in its `staged` block and human output, and `doctor` reports a
+`staged-adapters` check (`0.69.0`). The provider output schema stays
+`nidarium-verify-providers/v1`; fields added to v1, including `staged`, are
+additive, and consumers must ignore unknown fields.
 
 Each adapter records `failed_tests` for the component where its tool prints
 names. Node TAP titles with the failed file from the TAP `location`, pytest

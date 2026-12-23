@@ -214,6 +214,7 @@ test('Staged scope reports only staged changes and leaves the worktree unchanged
   assert.equal(output.scope.incremental, false);
   assert.deepEqual(output.changes.map((change) => change.path), ['src/util.js']);
   assert.deepEqual(output.changes[0].ranges, [{start: 1, end: 1}]);
+  assert.deepEqual(output.staged, {supported: true, unsupported_adapters: []});
   assert.ok(output.selection.tests.some((entry) => entry.path === 'tests/util.test.js'));
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8'), otherBefore);
   assert.equal(repo.git('status', '--porcelain'), statusBefore);
@@ -222,6 +223,7 @@ test('Staged scope reports only staged changes and leaves the worktree unchanged
   assert.equal(human.status, 0, human.stderr || human.stdout);
   assert.match(human.stdout, /Scope: staged, HEAD [0-9a-f]+/);
   assert.match(human.stdout, /Changed files: 1/);
+  assert.match(human.stdout, /Staged run: supported/);
   assert.equal(fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8'), otherBefore);
 });
 

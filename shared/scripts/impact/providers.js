@@ -24,6 +24,25 @@ const STATIC_FALLBACK = {
   parser_failure: 'parser-failure',
   incomplete_scan: 'incomplete'
 };
+const LOCAL_STATE = ['regression_cases', 'coverage_map', 'graphify_edges'];
+
+export const STAGED_INPUT_TOKENS = {
+  snapshot: ['config', 'source', 'tests', 'graph', 'project', 'script', 'changed_files'],
+  host: [
+    'node_runtime',
+    'node_modules',
+    'browsers',
+    'python',
+    'pytest',
+    'dotnet',
+    'package_cache',
+    'cargo',
+    'godot',
+    'executable',
+    'baseline',
+    ...LOCAL_STATE
+  ]
+};
 
 export const CONFIGURED_STATIC_PROVIDER = {
   id: 'configured-static',
@@ -119,8 +138,8 @@ const PROVIDERS = [
     parser: 'cargo-summary',
     staged: {
       supported: true,
-      snapshot: ['config', 'source', 'tests', 'graph', 'manifest'],
-      host: ['cargo']
+      snapshot: ['config', 'source', 'tests', 'graph', 'project'],
+      host: ['cargo', ...LOCAL_STATE]
     }
   }),
   testProvider({
@@ -133,7 +152,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph', 'script'],
-      host: ['executable']
+      host: ['executable', ...LOCAL_STATE]
     }
   }),
   CONFIGURED_STATIC_PROVIDER,
@@ -149,7 +168,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph', 'project'],
-      host: ['dotnet', 'package_cache']
+      host: ['dotnet', 'package_cache', ...LOCAL_STATE]
     }
   }),
   testProvider({
@@ -165,7 +184,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph', 'project'],
-      host: ['godot']
+      host: ['godot', ...LOCAL_STATE]
     }
   }),
   testProvider({
@@ -179,7 +198,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['node_runtime', 'node_modules']
+      host: ['node_runtime', 'node_modules', ...LOCAL_STATE]
     }
   }),
   testProvider({
@@ -192,7 +211,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['node_runtime']
+      host: ['node_runtime', ...LOCAL_STATE]
     }
   }),
   NODE_SYNTAX_PROVIDER,
@@ -207,7 +226,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['node_runtime', 'node_modules', 'browsers']
+      host: ['node_runtime', 'node_modules', 'browsers', ...LOCAL_STATE]
     }
   }),
   testProvider({
@@ -222,7 +241,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['python', 'pytest']
+      host: ['python', 'pytest', ...LOCAL_STATE]
     }
   }),
   testProvider({
@@ -236,7 +255,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['node_runtime', 'node_modules']
+      host: ['node_runtime', 'node_modules', ...LOCAL_STATE]
     }
   })
 ];
@@ -245,12 +264,17 @@ export function listProviders() {
   return structuredClone(PROVIDERS);
 }
 
+export function unsupportedStagedAdapters(adapters, providers = null) {
+  const declarations = providers ?? PROVIDERS;
+  return [...new Set(adapters)]
+    .filter((adapter) => !declarations.some((provider) => provider.id === adapter && provider.staged?.supported === true))
+    .sort();
+}
+
 // Reject selected adapters that do not declare staged support before a staged
 // run starts a tool.
-export function assertStagedAdapters(adapters) {
-  const unsupported = [...new Set(adapters)]
-    .filter((adapter) => !PROVIDERS.some((provider) => provider.id === adapter && provider.staged.supported))
-    .sort();
+export function assertStagedAdapters(adapters, providers = null) {
+  const unsupported = unsupportedStagedAdapters(adapters, providers);
   if (unsupported.length > 0) {
     throw new ConfigError(`Staged runs do not support adapter(s): ${unsupported.join(', ')}`);
   }

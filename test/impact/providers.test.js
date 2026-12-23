@@ -4,12 +4,17 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {CLI} from './helpers.js';
+import {CLI, config, makeRepo} from './helpers.js';
 import {ADAPTERS} from '../../shared/scripts/impact/config.js';
+import {planVerification} from '../../shared/scripts/impact/engine.js';
+import {diagnose} from '../../shared/scripts/impact/doctor.js';
+import {formatPlan} from '../../shared/scripts/impact/report.js';
 import {
   PROVIDER_SCHEMA,
+  STAGED_INPUT_TOKENS,
   assertStagedAdapters,
-  listProviders
+  listProviders,
+  unsupportedStagedAdapters
 } from '../../shared/scripts/impact/providers.js';
 
 const FIELDS = [
@@ -104,8 +109,9 @@ test('providers declare the contract for every existing adapter', () => {
   });
   assert.deepEqual(byId.command.staged.snapshot, ['config', 'source', 'tests', 'graph', 'script']);
   assert.deepEqual(byId.godot.staged.snapshot, ['config', 'source', 'tests', 'graph', 'project']);
-  assert.deepEqual(byId.cargo.staged.host, ['cargo']);
-  assert.deepEqual(byId.pytest.staged.host, ['python', 'pytest']);
+  assert.deepEqual(byId.cargo.staged.snapshot, ['config', 'source', 'tests', 'graph', 'project']);
+  assert.deepEqual(byId.cargo.staged.host, ['cargo', 'regression_cases', 'coverage_map', 'graphify_edges']);
+  assert.deepEqual(byId.pytest.staged.host, ['python', 'pytest', 'regression_cases', 'coverage_map', 'graphify_edges']);
 });
 
 test('every configured adapter declares staged support', () => {
@@ -116,12 +122,71 @@ test('every configured adapter declares staged support', () => {
     for (const input of ['config', 'source', 'tests', 'graph']) {
       assert.ok(provider.staged.snapshot.includes(input), `${provider.id} staged snapshot should include ${input}`);
     }
+    for (const input of ['regression_cases', 'coverage_map', 'graphify_edges']) {
+      assert.ok(provider.staged.host.includes(input), `${provider.id} staged host should include ${input}`);
+    }
   }
   assert.doesNotThrow(() => assertStagedAdapters(ADAPTERS));
   assert.throws(
     () => assertStagedAdapters(['node', 'unknown', 'unknown']),
     (error) => error.exitCode === 4 && error.message === 'Staged runs do not support adapter(s): unknown'
   );
+  const mixed = [
+    {id: 'node', staged: {supported: true}},
+    {id: 'legacy', staged: {supported: false}}
+  ];
+  assert.deepEqual(unsupportedStagedAdapters(['node', 'legacy', 'legacy'], mixed), ['legacy']);
+  assert.throws(
+    () => assertStagedAdapters(['node', 'legacy', 'legacy'], mixed),
+    (error) => error.exitCode === 4 && error.message === 'Staged runs do not support adapter(s): legacy'
+  );
+});
+
+test('staged inputs use a closed token vocabulary listed in the adapter docs', () => {
+  const providers = listProviders();
+  for (const field of ['snapshot', 'host']) {
+    const allowed = STAGED_INPUT_TOKENS[field];
+    assert.equal(new Set(allowed).size, allowed.length, `${field} tokens should be unique`);
+    for (const provider of providers) {
+      for (const token of provider.staged[field]) {
+        assert.ok(allowed.includes(token), `${provider.id} staged ${field} token ${token} is not in the closed vocabulary`);
+      }
+    }
+  }
+  const used = new Set(providers.flatMap((provider) => [...provider.staged.snapshot, ...provider.staged.host]));
+  assert.deepEqual([...used].sort(), [...STAGED_INPUT_TOKENS.snapshot, ...STAGED_INPUT_TOKENS.host].sort());
+  const docs = fs.readFileSync(new URL('../../docs/test-impact-adapters.md', import.meta.url), 'utf8');
+  const start = docs.indexOf('Every provider declaration has a `staged` object');
+  const section = docs.slice(start, docs.indexOf('Each adapter records', start));
+  assert.ok(start >= 0 && section.length > 0, 'adapter docs should describe the staged contract');
+  for (const token of [...STAGED_INPUT_TOKENS.snapshot, ...STAGED_INPUT_TOKENS.host]) {
+    assert.ok(section.includes(`\`${token}\``), `adapter docs should list staged token ${token}`);
+  }
+});
+
+test('the provider output schema stays additive on v1', () => {
+  assert.equal(PROVIDER_SCHEMA, 'nidarium-verify-providers/v1');
+});
+
+test('plan --staged and doctor report adapters without staged support', (t) => {
+  const repo = makeRepo(t, {
+    'nidarium-verify.json': `${JSON.stringify(config([
+      {id: 'app', adapter: 'node', source: ['src/**'], tests: ['tests/util.test.js']}
+    ]), null, 2)}\n`,
+    'src/util.js': 'export const value = 1;\n',
+    'tests/util.test.js': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport {value} from '../src/util.js';\ntest('util', () => assert.equal(value, 1));\n"
+  });
+  repo.write({'src/util.js': 'export const value = 2;\n'});
+  repo.git('add', 'src/util.js');
+  const providers = listProviders().map((provider) => provider.id === 'node'
+    ? {...provider, staged: {...provider.staged, supported: false}}
+    : provider);
+  const plan = planVerification({root: repo.root, options: {staged: true}, providers});
+  assert.deepEqual(plan.staged, {supported: false, unsupported_adapters: ['node']});
+  assert.match(formatPlan(plan), /Staged run: unsupported adapter\(s\) node; run --staged and pre-commit will fail with exit 4/);
+  const check = diagnose({root: repo.root, providers}).checks.find((entry) => entry.name === 'staged-adapters');
+  assert.equal(check.status, 'warn');
+  assert.match(check.detail, /node do not support staged runs; run --staged and pre-commit will fail with exit code 4/);
 });
 
 test('providers command lists declarations without a repository or configuration', (t) => {

@@ -18,6 +18,11 @@ export function formatPlan(plan, {executed = false} = {}) {
   }
   lines.push(`Selected ${plan.selection.selected_count} of ${plan.selection.total_count} tests (${plan.selection.excluded_count} excluded)`);
   lines.push(`Selection time: ${plan.timing.selection_ms} ms`);
+  if (plan.staged) {
+    lines.push(plan.staged.supported
+      ? 'Staged run: supported'
+      : `Staged run: unsupported adapter(s) ${plan.staged.unsupported_adapters.join(', ')}; run --staged and pre-commit will fail with exit 4`);
+  }
   const shownTests = plan.selection.tests.slice(0, 25);
   for (const test of shownTests) {
     const reasons = test.reasons.map((reason) => reason.rule).join(', ');

@@ -11,6 +11,7 @@ import {historyPath, readHistory} from './history.js';
 import {inspectRunLock} from './lock.js';
 import {findPython} from './python.js';
 import {loadRegressionCases} from './regression.js';
+import {unsupportedStagedAdapters} from './providers.js';
 import {resolveNodeTool} from './runner.js';
 import {stagedDigest} from './staged-snapshot.js';
 import {findCargo} from '../tool-discovery.js';
@@ -27,7 +28,7 @@ function gitIgnored(root, relative) {
   return result.status === 0;
 }
 
-export function diagnose({root, configPath = null, env = process.env}) {
+export function diagnose({root, configPath = null, env = process.env, providers = null}) {
   const checks = [];
   const nodeVersion = process.versions.node;
   const nodeMajor = Number(nodeVersion.split('.')[0]);
@@ -66,6 +67,12 @@ export function diagnose({root, configPath = null, env = process.env}) {
     } catch (error) {
       checks.push(check('error', 'discovery', error.message));
     }
+
+    const configuredAdapters = [...new Set(config.components.map((component) => component.adapter))].sort();
+    const unsupported = unsupportedStagedAdapters(configuredAdapters, providers);
+    checks.push(unsupported.length === 0
+      ? check('ok', 'staged-adapters', `${configuredAdapters.join(', ')} support staged runs`)
+      : check('warn', 'staged-adapters', `${unsupported.join(', ')} do not support staged runs; run --staged and pre-commit will fail with exit code 4`));
 
     // An adapter that writes files the repository does not ignore changes the
     // workspace digest during a run, and the run can then fail as stale.

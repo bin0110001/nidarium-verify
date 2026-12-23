@@ -141,6 +141,7 @@ test('doctor reports a usable setup as ok', (t) => {
   assert.equal(report.status, 'ok');
   assert.equal(report.errors, 0);
   assert.ok(report.checks.some((entry) => entry.name === 'component:app' && entry.status === 'ok'));
+  assert.ok(report.checks.some((entry) => entry.name === 'staged-adapters' && entry.status === 'ok'));
 });
 
 test('doctor warns when adapter output is not ignored', (t) => {

@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.68.0)
+# Test impact analysis and local verification (0.69.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -78,7 +78,12 @@ Playwright tests there, since `0.60.0` they also run staged .NET tests there,
 since `0.61.0` they also run staged Cargo tests there, and since `0.62.0`
 they also run staged Godot/GdUnit tests there. Recorded regression cases, the
 coverage map, Graphify edges and baseline files are local state; they still
-come from the worktree.
+come from the worktree, and provider declarations list the selection state
+inputs among their host inputs. `plan --staged` reports a `staged` block with
+`supported` and `unsupported_adapters`, and a human warning when a selected
+adapter has no staged support; `doctor` reports a `staged-adapters` check. The
+provider schema stays `nidarium-verify-providers/v1` and treats added fields as
+additive.
 
 `syntax --staged` (`0.49.0`) writes the changed staged files from the Git index
 into a disposable directory outside the repository and checks them there.
@@ -188,7 +193,10 @@ the lexical JavaScript scanner, `fallback_reasons` and `graph_provenance`
 entries have `{rule, path, component, detail}` and are computed from the change
 set, graph and project configuration. `selection.fallbacks` remains the test
 selector's own list. The representation does not read selection results or run
-a provider.
+a provider. A staged plan also has a `staged` block with `supported` and the
+sorted `unsupported_adapters` of selected components; a staged run rejects
+these adapters before it starts a tool. Working-tree plans do not include the
+block.
 
 ## Selection rules
 
@@ -383,7 +391,7 @@ nidarium-verify regression list
 | Command | Purpose |
 | --- | --- |
 | `init` | Write a conservative configuration from detected tests and the runner listed in `package.json`; runs no repository command |
-| `doctor` | Read-only diagnostics for tools, configuration, history and local state |
+| `doctor` | Read-only diagnostics for tools, configuration, staged adapter support, history and local state |
 | `plan` | Dry-run selection; no tests execute. `--staged` reads the Git index only |
 | `run` | Select, execute, write evidence and update the incremental snapshot on success. `--staged` runs Node, pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot tests against a staged snapshot |
 | `pre-commit` | Direct staged check: runs the same staged Node, pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot check as `run --staged`. Developer feedback, not a merge gate |
@@ -711,5 +719,8 @@ makes it stale. `doctor` reports `staged-evidence` and warns with
   the Git index, not installed tools or dependencies. Cargo and .NET build
   output is rebuilt in the disposable snapshot. Staged execution covers every
   existing test adapter. Provider declarations state each adapter's staged
-  capability (`staged: {supported, snapshot, host}`), and staged runs reject a
-  selected adapter that does not declare staged support.
+  capability (`staged: {supported, snapshot, host}`) with a closed token
+  vocabulary that includes local selection state host inputs, and staged runs
+  reject a selected adapter that does not declare staged support.
+  `plan --staged` and `doctor` report selected adapters without staged support,
+  and the provider schema treats added fields as additive on v1 (`0.69.0`).
