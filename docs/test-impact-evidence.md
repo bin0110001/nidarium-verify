@@ -49,7 +49,10 @@ Each executed component in `execution.components[]` records a `tool` object with
 staged run, tools and installed dependencies outside the Git index come from
 the worktree or host and are not covered by the staged digest.
 `toolchain.python.source` records the same origin for the selected Python
-interpreter. `version` can be `null` when it cannot be probed safely.
+interpreter. `version` can be `null` when it cannot be probed safely. If the
+configuration declares `tool_versions`, a run checks every declared tool before
+execution and stops with exit code 4 on a mismatch without writing evidence;
+`doctor` reports the same values with a `tool-versions` check.
 
 ## Verifying evidence
 

@@ -16,6 +16,7 @@ import {unsupportedStagedAdapters} from './providers.js';
 import {resolveNodeTool} from './runner.js';
 import {stagedDigest} from './staged-snapshot.js';
 import {findCargo} from '../tool-discovery.js';
+import {toolVersionMismatchDetail, toolVersionMismatches} from './toolchain.js';
 import {normalizeRelative} from './util.js';
 
 const DOCTOR_SCHEMA = 'nidarium-verify-doctor/v1';
@@ -67,6 +68,14 @@ export function diagnose({root, configPath = null, env = process.env, providers 
       }
     } catch (error) {
       checks.push(check('error', 'discovery', error.message));
+    }
+
+    const expectedTools = Object.keys(config.tool_versions);
+    if (expectedTools.length > 0) {
+      const mismatches = toolVersionMismatches({root, config, env});
+      checks.push(mismatches.length === 0
+        ? check('ok', 'tool-versions', `${expectedTools.length} expected tool version(s) match`)
+        : check('warn', 'tool-versions', mismatches.map(toolVersionMismatchDetail).join('; ')));
     }
 
     const configuredAdapters = [...new Set(config.components.map((component) => component.adapter))].sort();

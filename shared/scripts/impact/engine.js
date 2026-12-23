@@ -18,7 +18,7 @@ import {resolveScope} from './scopes.js';
 import {selectTests} from './selector.js';
 import {snapshotPath, writeSnapshot} from './snapshot.js';
 import {stagedDigest, withStagedSnapshot} from './staged-snapshot.js';
-import {toolchainIdentity} from './toolchain.js';
+import {toolchainIdentity, toolVersionMismatchDetail, toolVersionMismatches} from './toolchain.js';
 
 export const PLAN_SCHEMA = 'nidarium-verify-plan/v1';
 const STAGED_LOCAL_STATE_NOTE = 'Staged scope ignores worktree local selection state: regression cases, coverage map and Graphify edges are not read.';
@@ -169,6 +169,13 @@ export function runVerification(args) {
   }
 }
 
+function assertExpectedToolVersions({root, config, env}) {
+  const mismatches = toolVersionMismatches({root, config, env});
+  if (mismatches.length > 0) {
+    throw new ConfigError(`Expected tool versions do not match: ${mismatches.map(toolVersionMismatchDetail).join('; ')}`);
+  }
+}
+
 function executeRun({root, configPath = null, options = {}, env = process.env, report = null, noReport = false, command = 'run'}) {
   const plan = planVerification({root, configPath, options, env});
   const digestBefore = contentDigest(root);
@@ -176,6 +183,7 @@ function executeRun({root, configPath = null, options = {}, env = process.env, r
     throw new ImpactError('The workspace changed while impact analysis was being planned; retry when it is stable', EXIT.STALE);
   }
   const config = loadConfig(root, configPath);
+  assertExpectedToolVersions({root, config, env});
   const execution = runSelection({root, config, selection: plan.selection, env, timeout: options.timeout ?? null});
   const digestAfter = contentDigest(root);
   const evidence = buildEvidence({
@@ -222,6 +230,7 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
   assertRepositoryRoot(root);
   return withStagedSnapshot(root, (snapshot) => {
     const config = loadStagedConfig(root, snapshot.root, configPath);
+    assertExpectedToolVersions({root, config, env});
     const plan = planFromSource({root, configPath, options: {...options, staged: true}, env, snapshot, config});
     assertStagedAdapters(selectedAdapters(config, plan.selection));
     const execution = runSelection({

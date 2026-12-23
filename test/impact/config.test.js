@@ -63,6 +63,10 @@ test('Configuration rejects malformed values instead of skipping tests', () => {
   const base = {version: 1, components: [{id: 'app', adapter: 'node', source: ['src/**'], tests: ['tests/*.js']}]};
   assert.throws(() => validateConfig({...base, version: 2}), /version must be 1/);
   assert.throws(() => validateConfig({...base, unsupported: true}), /unknown key/);
+  assert.deepEqual(validateConfig({...base, tool_versions: {node: ' 22 ', python: '3.12'}}).tool_versions, {node: '22', python: '3.12'});
+  assert.throws(() => validateConfig({...base, tool_versions: []}), /tool_versions must be a mapping/);
+  assert.throws(() => validateConfig({...base, tool_versions: {ruby: '3'}}), /tool_versions has unknown key "ruby"/);
+  assert.throws(() => validateConfig({...base, tool_versions: {node: ''}}), /tool_versions.node must be a non-empty string/);
   assert.throws(() => validateConfig({version: 1, components: []}), /non-empty/);
   assert.throws(() => validateConfig({version: 1, components: [{id: 'a', adapter: 'node', source: [], tests: ['t.js']}]}), /source must not be empty/);
   assert.throws(() => validateConfig({version: 1, components: [{id: 'a', adapter: 'command', source: ['src/**'], tests: ['t.js'], command: ['true']}]}), /success_pattern is required/);

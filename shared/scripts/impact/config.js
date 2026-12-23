@@ -13,6 +13,7 @@ export const DEFAULT_CONFIG_NAMES = [
 ];
 
 const MODES = new Set(['affected', 'smoke', 'full']);
+const TOOL_VERSION_KEYS = new Set(['node', 'python', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'godot']);
 export const ADAPTERS = ['node', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'godot', 'command'];
 const ADAPTER_SET = new Set(ADAPTERS);
 const STATIC_CATEGORIES = new Set(['syntax', 'format', 'lint', 'typecheck', 'complexity', 'custom']);
@@ -109,7 +110,7 @@ export function loadConfig(root, requested) {
 
 export function validateConfig(input, source = '<configuration>') {
   const root = object(input, 'configuration');
-  keys(root, ['version', 'selection', 'components', 'mappings', 'full_suite_triggers', 'fixtures', 'regression', 'execution', 'static_checks'], 'configuration');
+  keys(root, ['version', 'selection', 'components', 'mappings', 'full_suite_triggers', 'fixtures', 'regression', 'execution', 'static_checks', 'tool_versions'], 'configuration');
   if (root.version !== 1) fail(`${source}: version must be 1`);
 
   const selectionInput = root.selection === undefined ? {} : object(root.selection, 'selection');
@@ -131,6 +132,13 @@ export function validateConfig(input, source = '<configuration>') {
     cargo: executionInput.cargo === undefined ? null : stringList(executionInput.cargo, 'execution.cargo', {allowEmpty: false}),
     godot: executionInput.godot === undefined ? null : stringList(executionInput.godot, 'execution.godot', {allowEmpty: false})
   };
+
+  const toolVersionsInput = root.tool_versions === undefined ? {} : object(root.tool_versions, 'tool_versions');
+  const toolVersions = {};
+  for (const [name, expected] of Object.entries(toolVersionsInput)) {
+    if (!TOOL_VERSION_KEYS.has(name)) fail(`tool_versions has unknown key "${name}"`);
+    toolVersions[name] = nonEmptyString(expected, `tool_versions.${name}`).trim();
+  }
 
   if (!Array.isArray(root.components) || root.components.length === 0) fail('components must be a non-empty list');
   const ids = new Set();
@@ -219,5 +227,5 @@ export function validateConfig(input, source = '<configuration>') {
     before_stable_release: regressionInput.before_stable_release === undefined ? null : nonEmptyString(regressionInput.before_stable_release, 'regression.before_stable_release')
   };
 
-  return {version: 1, selection, execution, components, mappings, full_suite_triggers: triggers, fixtures, regression, static_checks: staticChecks};
+  return {version: 1, selection, execution, components, mappings, full_suite_triggers: triggers, fixtures, regression, static_checks: staticChecks, tool_versions: toolVersions};
 }

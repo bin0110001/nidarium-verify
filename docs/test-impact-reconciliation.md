@@ -126,6 +126,29 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Expected tool versions (0.73.0)
+
+- Configuration now accepts an optional `tool_versions` mapping for `node`,
+  `python`, `pytest`, `vitest`, `jest`, `playwright`, `dotnet`, `cargo` and
+  `godot`. Values must be non-empty strings. Version matching ignores a leading
+  `v` and accepts an exact match or a prefix at a dot boundary.
+- `doctor` reports a `tool-versions` check. It is `ok` when all declared tools
+  match and warns with expected and resolved values when a tool differs or is
+  missing.
+- `run`, `run --staged` and `pre-commit` check every declared tool before
+  execution and stop with exit code 4 on a mismatch. They run no tests and
+  write no evidence. `plan` does not check expected versions. Staged runs use
+  the staged configuration.
+- Focused tests in `test/impact/tool-versions.test.js` cover version matching,
+  passing doctor and run checks with fake Python and pytest tools, mismatch
+  warnings and run failure, and staged configuration checks. `config.test.js`
+  covers validation of `tool_versions`.
+- Local result on 2026-12-23: focused `tool-versions` and `config` tests passed
+  (9 tests, 0 failed, 0 skipped). The first `npm test` run reported 1 failure
+  that was not captured; two later `npm test` runs passed with 256 tests, 244
+  passed, 0 failed and 12 skipped. The skips were the real-tool tests that need
+  tools absent from the worktree and the Nidarium source handoff check.
+
 ## Tool drift for all evidence (0.72.0)
 
 - Tool drift checks now cover both `.nidarium-verify/evidence.json` and

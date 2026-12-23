@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.72.0)
+# Test impact analysis and local verification (0.73.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -257,6 +257,11 @@ execution:
   # cargo: [cargo]            # optional Rust tool command override
   # godot: [godot]            # optional Godot command override
 
+tool_versions:
+  node: '22'                  # exact version or prefix at a dot boundary
+  python: '3.12'
+  pytest: '8.3'
+
 static_checks:
   - id: lint-js
     category: lint
@@ -312,6 +317,18 @@ regression:
 Rules:
 
 - `version` must be `1`.
+- `tool_versions` is an optional mapping from `node`, `python`, `pytest`,
+  `vitest`, `jest`, `playwright`, `dotnet`, `cargo` or `godot` to a required
+  version string. A leading `v` is ignored. An expected value matches the
+  resolved version exactly or as a prefix at a dot boundary: `22` matches
+  `22.14.0`, `3.12` matches `3.12.4`, and `1.2.3` does not match `1.2.30`.
+  `doctor` reports `tool-versions` as `ok` when all declared versions match and
+  warns with the expected and resolved values when any differ or the tool is
+  missing. `run`, `run --staged` and `pre-commit` check every declared tool
+  before execution and stop with exit code 4 on a mismatch without running
+  tests or writing evidence. `plan` does not check expected versions. Staged
+  runs use the staged configuration. Each key checks the resolved standard
+  tool for that name; `command` adapter executables are not checked.
 - `components` must be a non-empty list with unique ids and non-empty `source`
   and `tests` globs.
 - A test may belong to one component only. Overlap is a configuration error.
@@ -393,9 +410,9 @@ nidarium-verify regression list
 | Command | Purpose |
 | --- | --- |
 | `init` | Write a conservative configuration from detected tests and the runner listed in `package.json`; runs no repository command |
-| `doctor` | Read-only diagnostics for tools, configuration, staged adapter support, tool drift, history and local state |
+| `doctor` | Read-only diagnostics for tools, expected tool versions, configuration, staged adapter support, tool drift, history and local state |
 | `plan` | Dry-run selection; no tests execute. `--staged` reads the Git index only |
-| `run` | Select, execute, write evidence and update the incremental snapshot on success. `--staged` runs Node, pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot tests against a staged snapshot |
+| `run` | Check expected tool versions, select, execute, write evidence and update the incremental snapshot on success. `--staged` runs Node, pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot tests against a staged snapshot |
 | `pre-commit` | Direct staged check: runs the same staged Node, pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot check as `run --staged`. Developer feedback, not a merge gate |
 | `hook install\|remove\|status` | Manage an optional Git pre-commit hook that calls `pre-commit`. Refuses to change a foreign hook. Developer feedback, not a merge gate |
 | `explain --file FILE` | Show classification, mappings, dependents and selection, including recorded regression cases |
@@ -739,4 +756,6 @@ tools. See [evidence](test-impact-evidence.md).
   last staged evidence, and `verify-evidence --strict-tools` rejects staged
   evidence on tool drift (`0.71.0`). Tool drift checks now cover both evidence
   files, tool source, the Python toolchain, removed components and staged
-  evidence without a worktree configuration (`0.72.0`).
+  evidence without a worktree configuration (`0.72.0`). Projects can declare
+  expected tool versions in `tool_versions`; `doctor` checks them and runs
+  stop with exit code 4 on a mismatch before execution (`0.73.0`).
