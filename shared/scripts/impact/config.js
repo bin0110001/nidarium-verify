@@ -13,7 +13,8 @@ export const DEFAULT_CONFIG_NAMES = [
 ];
 
 const MODES = new Set(['affected', 'smoke', 'full']);
-const ADAPTERS = new Set(['node', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'godot', 'command']);
+export const ADAPTERS = ['node', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'godot', 'command'];
+const ADAPTER_SET = new Set(ADAPTERS);
 const STATIC_CATEGORIES = new Set(['syntax', 'format', 'lint', 'typecheck', 'complexity', 'custom']);
 const STATIC_PARSERS = new Set(['location-lines']);
 
@@ -141,7 +142,7 @@ export function validateConfig(input, source = '<configuration>') {
     if (ids.has(id)) fail(`${where}.id "${id}" is duplicated`);
     ids.add(id);
     const adapter = component.adapter;
-    if (!ADAPTERS.has(adapter)) fail(`${where}.adapter must be node, pytest, vitest, jest, playwright, dotnet, cargo, godot or command`);
+    if (!ADAPTER_SET.has(adapter)) fail(`${where}.adapter must be ${ADAPTERS.slice(0, -1).join(', ')} or ${ADAPTERS.at(-1)}`);
     const result = {
       id,
       source: globList(component.source ?? [], `${where}.source`, {allowEmpty: false}),

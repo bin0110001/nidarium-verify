@@ -33,7 +33,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.67.0';
+export const VERSION = '0.68.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -487,7 +487,7 @@ function formatProviders(result) {
   for (const provider of result.providers) {
     const languages = provider.languages.length > 0 ? provider.languages.join(', ') : 'any language';
     const prerequisites = [...provider.tool_commands, ...provider.tool_modules, ...provider.file_prerequisites];
-    lines.push(`  ${provider.id} (${provider.category}): ${languages}; requires ${prerequisites.join(', ') || 'configured command'}; parser ${provider.result_parser}`);
+    lines.push(`  ${provider.id} (${provider.category}): ${languages}; requires ${prerequisites.join(', ') || 'configured command'}; parser ${provider.result_parser}; staged ${provider.staged.supported ? 'supported' : 'not supported'}`);
   }
   return `${lines.join('\n')}\n`;
 }

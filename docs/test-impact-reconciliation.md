@@ -126,6 +126,26 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged adapter capability contract (0.68.0)
+
+- `nidarium-verify providers` now reports a `staged` declaration for every
+  provider: `{supported, snapshot, host}`. `supported` states staged support;
+  `snapshot` lists inputs that come from the staged Git index snapshot; `host`
+  lists tools, installed dependencies, caches or local state that come from the
+  worktree or host. The contract is described in
+  [impact adapters](test-impact-adapters.md).
+- Every configured test adapter declares staged support. Static providers
+  declare staged support for `syntax --staged` and `static --staged`.
+- A staged run rejects a selected adapter that does not declare staged support
+  with exit 4 before it starts a tool. The focused test in
+  `test/impact/providers.test.js` checks that every configured adapter has a
+  declared staged capability and that the rejection helper reports an
+  undeclared adapter.
+- Local result on 2026-12-22: focused provider and staged adapter tests passed
+  (33 tests, 0 failed, 0 skipped). `npm test` ran 246 tests: 234 passed, 0
+  failed and 12 skipped. The skips were the real-tool tests that need tools
+  absent from the worktree and the Nidarium source handoff check.
+
 ## Staged tool identity (0.67.0)
 
 - `run --staged` and `pre-commit` record each executed component's resolved tool

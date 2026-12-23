@@ -7,6 +7,7 @@ import {buildEvidence, writeEvidence} from './evidence.js';
 import {assertRepositoryRoot, contentDigest} from './git.js';
 import {buildGraph} from './graph.js';
 import {runSelection} from './runner.js';
+import {assertStagedAdapters} from './providers.js';
 import {acquireRunLock, releaseRunLock} from './lock.js';
 import {loadCoverageMap} from './coverage.js';
 import {appendHistory, historyRecord} from './history.js';
@@ -206,6 +207,10 @@ function executeStagedRun({root, configPath = null, options = {}, env = process.
   return withStagedSnapshot(root, (snapshot) => {
     const config = loadStagedConfig(root, snapshot.root, configPath);
     const plan = planFromSource({root, configPath, options: {...options, staged: true}, env, snapshot, config});
+    const selectedComponents = new Set(plan.selection.tests.map((test) => test.component));
+    assertStagedAdapters(config.components
+      .filter((component) => selectedComponents.has(component.id))
+      .map((component) => component.adapter));
     const execution = runSelection({
       root: snapshot.root,
       toolRoot: root,

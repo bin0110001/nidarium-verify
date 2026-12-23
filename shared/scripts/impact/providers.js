@@ -1,3 +1,5 @@
+import {ConfigError} from './errors.js';
+
 export const PROVIDER_SCHEMA = 'nidarium-verify-providers/v1';
 export const STATIC_SCHEMA = 'nidarium-verify-static/v1';
 export const STATIC_PLAN_SCHEMA = 'nidarium-verify-static-plan/v1';
@@ -38,7 +40,12 @@ export const CONFIGURED_STATIC_PROVIDER = {
   fallback: STATIC_FALLBACK,
   timeout: {precedence: ['--timeout'], default_seconds: 30},
   result_parser: 'location-lines',
-  baseline_support: true
+  baseline_support: true,
+  staged: {
+    supported: true,
+    snapshot: ['config', 'changed_files'],
+    host: ['executable', 'baseline']
+  }
 };
 
 export const NODE_SYNTAX_PROVIDER = {
@@ -56,7 +63,12 @@ export const NODE_SYNTAX_PROVIDER = {
   fallback: STATIC_FALLBACK,
   timeout: {precedence: ['--timeout'], default_seconds: 30},
   result_parser: 'node-syntax-error',
-  baseline_support: true
+  baseline_support: true,
+  staged: {
+    supported: true,
+    snapshot: ['changed_files'],
+    host: ['node_runtime', 'baseline']
+  }
 };
 
 function testProvider({
@@ -70,7 +82,8 @@ function testProvider({
   optional = [],
   scope,
   incremental = true,
-  parser
+  parser,
+  staged
 }) {
   return {
     id,
@@ -87,7 +100,8 @@ function testProvider({
     fallback: FALLBACK,
     timeout: TIMEOUT,
     result_parser: parser,
-    baseline_support: false
+    baseline_support: false,
+    staged
   };
 }
 
@@ -102,7 +116,12 @@ const PROVIDERS = [
     required: ['project'],
     scope: 'component',
     incremental: false,
-    parser: 'cargo-summary'
+    parser: 'cargo-summary',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph', 'manifest'],
+      host: ['cargo']
+    }
   }),
   testProvider({
     id: 'command',
@@ -110,7 +129,12 @@ const PROVIDERS = [
     files: [],
     required: ['command', 'success_pattern'],
     scope: 'component',
-    parser: 'success-pattern'
+    parser: 'success-pattern',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph', 'script'],
+      host: ['executable']
+    }
   }),
   CONFIGURED_STATIC_PROVIDER,
   testProvider({
@@ -121,7 +145,12 @@ const PROVIDERS = [
     required: ['project'],
     scope: 'component',
     incremental: false,
-    parser: 'trx'
+    parser: 'trx',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph', 'project'],
+      host: ['dotnet', 'package_cache']
+    }
   }),
   testProvider({
     id: 'godot',
@@ -132,7 +161,12 @@ const PROVIDERS = [
     required: ['project'],
     scope: 'component',
     incremental: false,
-    parser: 'junit'
+    parser: 'junit',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph', 'project'],
+      host: ['godot']
+    }
   }),
   testProvider({
     id: 'jest',
@@ -141,7 +175,12 @@ const PROVIDERS = [
     toolCommands: ['node'],
     filePrerequisites: ['node_modules/jest'],
     scope: 'test-file',
-    parser: 'jest-json'
+    parser: 'jest-json',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph'],
+      host: ['node_runtime', 'node_modules']
+    }
   }),
   testProvider({
     id: 'node',
@@ -149,7 +188,12 @@ const PROVIDERS = [
     files: JS_FILES,
     toolCommands: ['node'],
     scope: 'test-file',
-    parser: 'node-tap-summary'
+    parser: 'node-tap-summary',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph'],
+      host: ['node_runtime']
+    }
   }),
   NODE_SYNTAX_PROVIDER,
   testProvider({
@@ -159,7 +203,12 @@ const PROVIDERS = [
     toolCommands: ['node'],
     filePrerequisites: ['node_modules/@playwright/test'],
     scope: 'test-file',
-    parser: 'playwright-json'
+    parser: 'playwright-json',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph'],
+      host: ['node_runtime', 'node_modules', 'browsers']
+    }
   }),
   testProvider({
     id: 'pytest',
@@ -169,7 +218,12 @@ const PROVIDERS = [
     toolModules: ['pytest'],
     optional: ['python_roots'],
     scope: 'test-file',
-    parser: 'pytest-summary'
+    parser: 'pytest-summary',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph'],
+      host: ['python', 'pytest']
+    }
   }),
   testProvider({
     id: 'vitest',
@@ -178,10 +232,26 @@ const PROVIDERS = [
     toolCommands: ['node'],
     filePrerequisites: ['node_modules/vitest'],
     scope: 'test-file',
-    parser: 'vitest-json'
+    parser: 'vitest-json',
+    staged: {
+      supported: true,
+      snapshot: ['config', 'source', 'tests', 'graph'],
+      host: ['node_runtime', 'node_modules']
+    }
   })
 ];
 
 export function listProviders() {
   return structuredClone(PROVIDERS);
+}
+
+// Reject selected adapters that do not declare staged support before a staged
+// run starts a tool.
+export function assertStagedAdapters(adapters) {
+  const unsupported = [...new Set(adapters)]
+    .filter((adapter) => !PROVIDERS.some((provider) => provider.id === adapter && provider.staged.supported))
+    .sort();
+  if (unsupported.length > 0) {
+    throw new ConfigError(`Staged runs do not support adapter(s): ${unsupported.join(', ')}`);
+  }
 }

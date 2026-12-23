@@ -5,7 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {CLI} from './helpers.js';
-import {PROVIDER_SCHEMA, listProviders} from '../../shared/scripts/impact/providers.js';
+import {ADAPTERS} from '../../shared/scripts/impact/config.js';
+import {
+  PROVIDER_SCHEMA,
+  assertStagedAdapters,
+  listProviders
+} from '../../shared/scripts/impact/providers.js';
 
 const FIELDS = [
   'id',
@@ -22,7 +27,8 @@ const FIELDS = [
   'fallback',
   'timeout',
   'result_parser',
-  'baseline_support'
+  'baseline_support',
+  'staged'
 ];
 
 test('providers declare the contract for every existing adapter', () => {
@@ -59,6 +65,12 @@ test('providers declare the contract for every existing adapter', () => {
     }
     assert.ok(Array.isArray(provider.config.required) && Array.isArray(provider.config.optional));
     assert.ok(provider.result_parser);
+    assert.deepEqual(Object.keys(provider.staged), ['supported', 'snapshot', 'host']);
+    assert.equal(provider.staged.supported, true);
+    for (const input of ['snapshot', 'host']) {
+      assert.ok(Array.isArray(provider.staged[input]) && provider.staged[input].length > 0, `${provider.id} should declare staged ${input} inputs`);
+      assert.ok(provider.staged[input].every((entry) => typeof entry === 'string' && entry.length > 0));
+    }
   }
   assert.equal(JSON.stringify(listProviders()), JSON.stringify(providers));
   const byId = Object.fromEntries(providers.map((provider) => [provider.id, provider]));
@@ -80,6 +92,36 @@ test('providers declare the contract for every existing adapter', () => {
   assert.equal(byId['configured-static'].category, 'static');
   assert.deepEqual(byId['configured-static'].config.required, ['category', 'command', 'files']);
   assert.equal(byId['configured-static'].result_parser, 'location-lines');
+  assert.deepEqual(byId['node-syntax'].staged, {
+    supported: true,
+    snapshot: ['changed_files'],
+    host: ['node_runtime', 'baseline']
+  });
+  assert.deepEqual(byId['configured-static'].staged, {
+    supported: true,
+    snapshot: ['config', 'changed_files'],
+    host: ['executable', 'baseline']
+  });
+  assert.deepEqual(byId.command.staged.snapshot, ['config', 'source', 'tests', 'graph', 'script']);
+  assert.deepEqual(byId.godot.staged.snapshot, ['config', 'source', 'tests', 'graph', 'project']);
+  assert.deepEqual(byId.cargo.staged.host, ['cargo']);
+  assert.deepEqual(byId.pytest.staged.host, ['python', 'pytest']);
+});
+
+test('every configured adapter declares staged support', () => {
+  const providers = listProviders();
+  const adapters = providers.filter((provider) => provider.category === 'test').map((provider) => provider.id);
+  assert.deepEqual([...adapters].sort(), [...ADAPTERS].sort(), 'provider declarations should cover every configured adapter');
+  for (const provider of providers.filter((entry) => entry.category === 'test')) {
+    for (const input of ['config', 'source', 'tests', 'graph']) {
+      assert.ok(provider.staged.snapshot.includes(input), `${provider.id} staged snapshot should include ${input}`);
+    }
+  }
+  assert.doesNotThrow(() => assertStagedAdapters(ADAPTERS));
+  assert.throws(
+    () => assertStagedAdapters(['node', 'unknown', 'unknown']),
+    (error) => error.exitCode === 4 && error.message === 'Staged runs do not support adapter(s): unknown'
+  );
 });
 
 test('providers command lists declarations without a repository or configuration', (t) => {
@@ -92,5 +134,8 @@ test('providers command lists declarations without a repository or configuration
   assert.equal(output.providers.length, 11);
   result = spawnSync(process.execPath, [CLI, 'providers'], {cwd: dir, encoding: 'utf8'});
   assert.equal(result.status, 0, result.stderr);
-  for (const provider of output.providers) assert.match(result.stdout, new RegExp(`  ${provider.id} \\(${provider.category}\\)`));
+  for (const provider of output.providers) {
+    assert.match(result.stdout, new RegExp(`  ${provider.id} \\(${provider.category}\\)`));
+    assert.match(result.stdout, new RegExp(`staged ${provider.staged.supported ? 'supported' : 'not supported'}`));
+  }
 });

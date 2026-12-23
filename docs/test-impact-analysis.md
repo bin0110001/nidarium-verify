@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.67.0)
+# Test impact analysis and local verification (0.68.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -710,4 +710,6 @@ makes it stale. `doctor` reports `staged-evidence` and warns with
   each component's resolved tool identity, but the staged digest covers only
   the Git index, not installed tools or dependencies. Cargo and .NET build
   output is rebuilt in the disposable snapshot. Staged execution covers every
-  existing test adapter.
+  existing test adapter. Provider declarations state each adapter's staged
+  capability (`staged: {supported, snapshot, host}`), and staged runs reject a
+  selected adapter that does not declare staged support.

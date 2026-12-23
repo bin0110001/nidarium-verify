@@ -48,6 +48,21 @@ and `godot` declare the component as the minimum safe scope because they run
 the project. `node-syntax` results also record `analyzer: {id: "node",
 version}`; syntax baselines require the same analyzer identity (0.47.0).
 
+Every provider declaration has a `staged` object with `supported`,
+`snapshot` and `host`. `supported` states whether the provider runs against a
+snapshot of the Git index. `snapshot` lists the inputs that come from the
+staged index; `host` lists the tools, installed dependencies, caches or local
+state that come from the worktree or host. Every configured test adapter
+declares `supported: true`. Test adapters list `config`, `source`, `tests` and
+`graph`, plus `project` for `dotnet`, `cargo` and `godot`, `manifest` for
+`cargo` or `script` for `command`. Host inputs are `node_runtime`,
+`node_modules`, `browsers`, `python`, `pytest`, `dotnet`, `package_cache`,
+`cargo`, `godot` or `executable`. `node-syntax` and `configured-static` also
+declare staged support: `node-syntax` reads `changed_files` from the snapshot,
+and `configured-static` reads `config` and `changed_files`; both read a
+baseline file from the worktree. A staged run rejects a selected adapter
+without staged support (exit 4) before it starts a tool (0.68.0).
+
 Each adapter records `failed_tests` for the component where its tool prints
 names. Node TAP titles with the failed file from the TAP `location`, pytest
 `FAILED` lines, Vitest and Jest JSON assertions, Playwright JSON specs, TRX
