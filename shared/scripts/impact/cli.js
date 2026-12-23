@@ -33,7 +33,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.69.0';
+export const VERSION = '0.70.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -100,8 +100,10 @@ Static syntax:
 Staged execution:
   plan --staged and run --staged read configuration, tests and the dependency
   graph from a disposable copy of the staged index, so unstaged edits cannot
-  change selection. run --staged executes selected Node, pytest, command,
-  Vitest, Jest, Playwright, .NET, Cargo and Godot adapter tests there. Command
+  change selection. They ignore worktree local selection state (regression
+  cases, coverage map and Graphify edges). run --staged executes selected Node,
+  pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot adapter tests
+  there. Command
   executables, the .NET SDK, Cargo and Godot come from PATH or the host, and
   Vitest, Jest and Playwright come from worktree node_modules.
   pre-commit is the direct staged check: it runs the same staged check for

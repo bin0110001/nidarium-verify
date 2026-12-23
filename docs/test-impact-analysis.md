@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.69.0)
+# Test impact analysis and local verification (0.70.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -76,14 +76,16 @@ since `0.57.0` they also run staged Vitest tests there, since `0.58.0` they
 also run staged Jest tests there, since `0.59.0` they also run staged
 Playwright tests there, since `0.60.0` they also run staged .NET tests there,
 since `0.61.0` they also run staged Cargo tests there, and since `0.62.0`
-they also run staged Godot/GdUnit tests there. Recorded regression cases, the
-coverage map, Graphify edges and baseline files are local state; they still
-come from the worktree, and provider declarations list the selection state
-inputs among their host inputs. `plan --staged` reports a `staged` block with
-`supported` and `unsupported_adapters`, and a human warning when a selected
-adapter has no staged support; `doctor` reports a `staged-adapters` check. The
-provider schema stays `nidarium-verify-providers/v1` and treats added fields as
-additive.
+they also run staged Godot/GdUnit tests there. Staged planning and runs do not
+read worktree local selection state: regression cases, the coverage map and
+Graphify edges are ignored, so an edit to `.nidarium-verify/` cannot change
+staged selection. Working-tree, delivery and incremental scopes still use
+them, and baseline files still come from the worktree. A staged plan adds a
+note that says local selection state was ignored. `plan --staged` reports a
+`staged` block with `supported` and `unsupported_adapters`, and a human warning
+when a selected adapter has no staged support; `doctor` reports a
+`staged-adapters` check. The provider schema stays
+`nidarium-verify-providers/v1` and treats added fields as additive.
 
 `syntax --staged` (`0.49.0`) writes the changed staged files from the Git index
 into a disposable directory outside the repository and checks them there.
@@ -711,16 +713,18 @@ makes it stale. `doctor` reports `staged-evidence` and warns with
   checks on staged files for `static`; `pre-commit` runs that staged check
   directly and `hook` manages an optional Git pre-commit hook. Staged
   configuration and graph selection are covered for `plan --staged` and staged
-  runs; local state (regression cases, coverage map, Graphify edges, baseline
-  files), configured command executables, the .NET SDK, Cargo, Godot, worktree
-  `node_modules` tools, and a Python interpreter or `.venv` inside the
-  repository still come from the worktree or the host. Staged evidence records
-  each component's resolved tool identity, but the staged digest covers only
-  the Git index, not installed tools or dependencies. Cargo and .NET build
+  runs; staged scopes ignore worktree local selection state (regression cases,
+  coverage map and Graphify edges). Baseline files, configured command
+  executables, the .NET SDK, Cargo, Godot, worktree `node_modules` tools, and a
+  Python interpreter or `.venv` inside the repository still come from the
+  worktree or the host. Staged evidence records each component's resolved tool
+  identity, but the staged digest covers only the Git index, not installed
+  tools or dependencies. Cargo and .NET build
   output is rebuilt in the disposable snapshot. Staged execution covers every
   existing test adapter. Provider declarations state each adapter's staged
   capability (`staged: {supported, snapshot, host}`) with a closed token
-  vocabulary that includes local selection state host inputs, and staged runs
-  reject a selected adapter that does not declare staged support.
-  `plan --staged` and `doctor` report selected adapters without staged support,
-  and the provider schema treats added fields as additive on v1 (`0.69.0`).
+  vocabulary, and staged runs reject a selected adapter that does not declare
+  staged support. `plan --staged` and `doctor` report selected adapters without
+  staged support, and the provider schema treats added fields as additive on
+  v1 (`0.69.0`). Staged planning and runs also ignore worktree local selection
+  state (`0.70.0`).

@@ -34,7 +34,9 @@ and `doctor` compare staged evidence with the current staged index, so later
 unstaged edits do not make it stale, but a staged change does. A staged run
 loads configuration from the staged index; `verify-evidence` compares staged
 evidence with the staged configuration content, so unstaged configuration edits
-do not invalidate it. `pre-commit` writes the same staged evidence with
+do not invalidate it. Staged planning and runs ignore worktree local selection
+state (regression cases, coverage map and Graphify edges); evidence selection
+notes record this. `pre-commit` writes the same staged evidence with
 `command: "pre-commit"`. Staged runs and `pre-commit` write
 `.nidarium-verify/evidence-staged.json` by default, so they do not replace
 delivery or working-tree evidence in `.nidarium-verify/evidence.json`.

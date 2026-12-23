@@ -24,8 +24,6 @@ const STATIC_FALLBACK = {
   parser_failure: 'parser-failure',
   incomplete_scan: 'incomplete'
 };
-const LOCAL_STATE = ['regression_cases', 'coverage_map', 'graphify_edges'];
-
 export const STAGED_INPUT_TOKENS = {
   snapshot: ['config', 'source', 'tests', 'graph', 'project', 'script', 'changed_files'],
   host: [
@@ -39,8 +37,7 @@ export const STAGED_INPUT_TOKENS = {
     'cargo',
     'godot',
     'executable',
-    'baseline',
-    ...LOCAL_STATE
+    'baseline'
   ]
 };
 
@@ -139,7 +136,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph', 'project'],
-      host: ['cargo', ...LOCAL_STATE]
+      host: ['cargo']
     }
   }),
   testProvider({
@@ -152,7 +149,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph', 'script'],
-      host: ['executable', ...LOCAL_STATE]
+      host: ['executable']
     }
   }),
   CONFIGURED_STATIC_PROVIDER,
@@ -168,7 +165,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph', 'project'],
-      host: ['dotnet', 'package_cache', ...LOCAL_STATE]
+      host: ['dotnet', 'package_cache']
     }
   }),
   testProvider({
@@ -184,7 +181,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph', 'project'],
-      host: ['godot', ...LOCAL_STATE]
+      host: ['godot']
     }
   }),
   testProvider({
@@ -198,7 +195,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['node_runtime', 'node_modules', ...LOCAL_STATE]
+      host: ['node_runtime', 'node_modules']
     }
   }),
   testProvider({
@@ -211,7 +208,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['node_runtime', ...LOCAL_STATE]
+      host: ['node_runtime']
     }
   }),
   NODE_SYNTAX_PROVIDER,
@@ -226,7 +223,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['node_runtime', 'node_modules', 'browsers', ...LOCAL_STATE]
+      host: ['node_runtime', 'node_modules', 'browsers']
     }
   }),
   testProvider({
@@ -241,7 +238,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['python', 'pytest', ...LOCAL_STATE]
+      host: ['python', 'pytest']
     }
   }),
   testProvider({
@@ -255,7 +252,7 @@ const PROVIDERS = [
     staged: {
       supported: true,
       snapshot: ['config', 'source', 'tests', 'graph'],
-      host: ['node_runtime', 'node_modules', ...LOCAL_STATE]
+      host: ['node_runtime', 'node_modules']
     }
   })
 ];

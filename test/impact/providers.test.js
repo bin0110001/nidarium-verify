@@ -110,8 +110,8 @@ test('providers declare the contract for every existing adapter', () => {
   assert.deepEqual(byId.command.staged.snapshot, ['config', 'source', 'tests', 'graph', 'script']);
   assert.deepEqual(byId.godot.staged.snapshot, ['config', 'source', 'tests', 'graph', 'project']);
   assert.deepEqual(byId.cargo.staged.snapshot, ['config', 'source', 'tests', 'graph', 'project']);
-  assert.deepEqual(byId.cargo.staged.host, ['cargo', 'regression_cases', 'coverage_map', 'graphify_edges']);
-  assert.deepEqual(byId.pytest.staged.host, ['python', 'pytest', 'regression_cases', 'coverage_map', 'graphify_edges']);
+  assert.deepEqual(byId.cargo.staged.host, ['cargo']);
+  assert.deepEqual(byId.pytest.staged.host, ['python', 'pytest']);
 });
 
 test('every configured adapter declares staged support', () => {
@@ -123,7 +123,7 @@ test('every configured adapter declares staged support', () => {
       assert.ok(provider.staged.snapshot.includes(input), `${provider.id} staged snapshot should include ${input}`);
     }
     for (const input of ['regression_cases', 'coverage_map', 'graphify_edges']) {
-      assert.ok(provider.staged.host.includes(input), `${provider.id} staged host should include ${input}`);
+      assert.ok(!provider.staged.host.includes(input), `${provider.id} staged host should not include local state ${input}`);
     }
   }
   assert.doesNotThrow(() => assertStagedAdapters(ADAPTERS));

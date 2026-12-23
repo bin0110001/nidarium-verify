@@ -57,17 +57,18 @@ state that come from the worktree or host. The token vocabulary is closed:
 - `snapshot`: `config`, `source`, `tests`, `graph`, `project`, `script`,
   `changed_files`.
 - `host`: `node_runtime`, `node_modules`, `browsers`, `python`, `pytest`,
-  `dotnet`, `package_cache`, `cargo`, `godot`, `executable`, `baseline`,
-  `regression_cases`, `coverage_map`, `graphify_edges`.
+  `dotnet`, `package_cache`, `cargo`, `godot`, `executable`, `baseline`.
 
 Every configured test adapter declares `supported: true`. Test adapters list
 `config`, `source`, `tests` and `graph`, plus `project` for `dotnet`, `cargo`
-and `godot` or `script` for `command`. Their `host` inputs list the adapter
-tools and the local selection state (`regression_cases`, `coverage_map` and
-`graphify_edges`), which still comes from the worktree `.nidarium-verify/`
-folder. `node-syntax` and `configured-static` also declare staged support:
-`node-syntax` reads `changed_files` from the snapshot, and `configured-static`
-reads `config` and `changed_files`; both read `baseline` from the worktree.
+and `godot` or `script` for `command`. Their `host` inputs list only adapter
+tools, installed dependencies and caches. Staged planning and runs do not read
+worktree local selection state: regression cases, coverage map and Graphify
+edges are local files in `.nidarium-verify/` and are not part of the staged
+snapshot (`0.70.0`). `node-syntax` and `configured-static` also declare staged
+support: `node-syntax` reads `changed_files` from the snapshot, and
+`configured-static` reads `config` and `changed_files`; both read `baseline`
+from the worktree.
 A staged run rejects a selected adapter without staged support (exit 4) before
 it starts a tool (`0.68.0`). `plan --staged` reports the selected adapters'
 staged support in its `staged` block and human output, and `doctor` reports a

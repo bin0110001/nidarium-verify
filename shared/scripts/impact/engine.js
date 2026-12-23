@@ -21,6 +21,7 @@ import {stagedDigest, withStagedSnapshot} from './staged-snapshot.js';
 import {toolchainIdentity} from './toolchain.js';
 
 export const PLAN_SCHEMA = 'nidarium-verify-plan/v1';
+const STAGED_LOCAL_STATE_NOTE = 'Staged scope ignores worktree local selection state: regression cases, coverage map and Graphify edges are not read.';
 
 export const EXIT = {
   OK: 0,
@@ -97,10 +98,11 @@ function planFromSource({root, configPath = null, options = {}, env = process.en
   addChangedPathsToDiscovery(discovery, scope.changes);
   const graph = buildGraph({root: snapshot ? snapshot.root : root, toolRoot: root, discovery, config, env});
   const mode = options.mode ?? config.selection.default_mode;
-  const regressionCases = loadRegressionCases(root).cases;
-  const coverageMap = loadCoverageMap(root);
-  const graphifyEdges = loadGraphifyEdges(root);
+  const regressionCases = snapshot ? [] : loadRegressionCases(root).cases;
+  const coverageMap = snapshot ? null : loadCoverageMap(root);
+  const graphifyEdges = snapshot ? null : loadGraphifyEdges(root);
   const selection = selectTests({config, discovery, graph, changes: scope.changes, mode, regressionCases, coverageMap, graphifyEdges});
+  const selectionNotes = snapshot ? [...selection.notes, STAGED_LOCAL_STATE_NOTE] : selection.notes;
   const workspaceDigest = snapshot ? snapshot.digest : contentDigest(root).digest;
   const selectionMs = Math.round(performance.now() - started);
   const impact = buildImpactRepresentation({changes: scope.changes, graph, discovery, config});
@@ -130,7 +132,7 @@ function planFromSource({root, configPath = null, options = {}, env = process.en
       total_count: selection.total_count,
       excluded_count: selection.excluded_count,
       fallbacks: selection.fallbacks,
-      notes: selection.notes,
+      notes: selectionNotes,
       triggers: selection.triggers ?? []
     },
     config: {

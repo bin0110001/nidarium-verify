@@ -126,6 +126,28 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Staged local selection state (0.70.0)
+
+- Staged planning and runs (`plan --staged`, `run --staged`, `pre-commit`) no
+  longer read worktree local selection state: regression cases, coverage map
+  and Graphify edges are ignored. Working-tree, delivery and incremental scopes
+  still read them.
+- A staged plan and its evidence add a selection note that says local selection
+  state was ignored. Plan `coverage_map` and `graphify` are `null` for staged
+  scope.
+- Provider staged declarations now list only tools, dependencies and caches as
+  host inputs; the local state tokens are removed from the closed vocabulary.
+  Static baseline files still come from the worktree.
+- The focused test in `test/impact/staged-source.test.js` writes all three local
+  state files that select another test, confirms the working-tree plan selects
+  that test, and confirms staged plan and run select only the staged change and
+  note the ignored state.
+- Local result on 2026-12-23: focused provider, CLI, staged-source and
+  staged-run tests passed (32 tests, 0 failed, 0 skipped). `npm test` ran 250
+  tests: 238 passed, 0 failed and 12 skipped. The skips were the real-tool tests
+  that need tools absent from the worktree and the Nidarium source handoff
+  check.
+
 ## Staged capability contract gaps (0.69.0)
 
 - The staged token vocabulary is closed and exported as `STAGED_INPUT_TOKENS`
