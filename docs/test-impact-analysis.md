@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.71.0)
+# Test impact analysis and local verification (0.72.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -135,7 +135,7 @@ command, or `<tool> --version` for a single-executable .NET, Cargo or Godot
 command. It is `null` when the version cannot be probed safely, such as a
 configured command array. A change to a worktree tool changes its recorded
 identity in later evidence, while the staged digest stays bound to the index;
-`verify-evidence` checks the staged digest and configuration by default, not tools. Add `--strict-tools` to reject staged evidence when resolved tool versions differ from the recorded tools; `doctor` warns about the same drift.
+`verify-evidence` checks the digest and configuration by default, not tools. Add `--strict-tools` to reject evidence when a resolved tool name, version or source, or the Python toolchain, differs from the recorded identity; `doctor` warns about the same drift for both evidence files.
 Cargo target and `Cargo.lock` and .NET `bin/` and `obj/` stay in the disposable
 snapshot and are rebuilt on each staged run. Package caches such as the NuGet
 global packages folder still come from the host.
@@ -393,7 +393,7 @@ nidarium-verify regression list
 | Command | Purpose |
 | --- | --- |
 | `init` | Write a conservative configuration from detected tests and the runner listed in `package.json`; runs no repository command |
-| `doctor` | Read-only diagnostics for tools, configuration, staged adapter support, staged tool drift, history and local state |
+| `doctor` | Read-only diagnostics for tools, configuration, staged adapter support, tool drift, history and local state |
 | `plan` | Dry-run selection; no tests execute. `--staged` reads the Git index only |
 | `run` | Select, execute, write evidence and update the incremental snapshot on success. `--staged` runs Node, pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot tests against a staged snapshot |
 | `pre-commit` | Direct staged check: runs the same staged Node, pytest, command, Vitest, Jest, Playwright, .NET, Cargo and Godot check as `run --staged`. Developer feedback, not a merge gate |
@@ -406,7 +406,7 @@ nidarium-verify regression list
 | `syntax [scope]` | Check changed `.js`, `.mjs` and `.cjs` files with `node --check`; no configuration needed. `--plan` lists the work without running commands. `--staged` checks a snapshot of the Git index |
 | `static [scope]` | Run configured `static_checks` commands on matching changed files. `--plan` lists the work without running commands. `--staged` reads configuration and changed files from a snapshot of the Git index |
 | `providers` | List the built-in provider declarations; runs no command |
-| `verify-evidence --evidence FILE` | Recheck evidence against current content; staged evidence is checked against the current staged index; `--strict-tools` also compares resolved tool versions with the recorded tools |
+| `verify-evidence --evidence FILE` | Recheck evidence against current content; staged evidence is checked against the current staged index; `--strict-tools` also compares resolved tools and the Python toolchain with the recorded identity |
 
 | Exit code | Meaning |
 | --- | --- |
@@ -681,11 +681,14 @@ snapshot is written. `verify-evidence` checks staged evidence against the
 current staged index, so later unstaged edits keep it valid and a staged change
 makes it stale. `doctor` reports `staged-evidence` and warns with
 `stale-staged-evidence` in the same way. `doctor` also compares the resolved
-tool name and version for each recorded component with the last staged
-evidence and warns with `tool-drift` when they differ; it reports an `ok`
-`tool-drift` line when they match. `verify-evidence --strict-tools` rejects
-staged evidence when the same comparison finds drift. The default check does
-not compare tools. See [evidence](test-impact-evidence.md).
+tool name, version and source for each recorded component, and the Python
+toolchain, with both evidence files. It warns with `tool-drift` when they
+differ, when a recorded component is no longer in the configuration, or when
+the Python toolchain differs. It reports an `ok` `tool-drift` line when they
+match. `verify-evidence --strict-tools` rejects any evidence when the same
+comparison finds drift; for staged evidence it uses the staged configuration
+when the worktree configuration is absent. The default check does not compare
+tools. See [evidence](test-impact-evidence.md).
 
 ## Limits
 
@@ -734,4 +737,6 @@ not compare tools. See [evidence](test-impact-evidence.md).
   v1 (`0.69.0`). Staged planning and runs also ignore worktree local selection
   state (`0.70.0`). `doctor` warns when resolved worktree tools differ from the
   last staged evidence, and `verify-evidence --strict-tools` rejects staged
-  evidence on tool drift (`0.71.0`).
+  evidence on tool drift (`0.71.0`). Tool drift checks now cover both evidence
+  files, tool source, the Python toolchain, removed components and staged
+  evidence without a worktree configuration (`0.72.0`).

@@ -126,6 +126,30 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Tool drift for all evidence (0.72.0)
+
+- Tool drift checks now cover both `.nidarium-verify/evidence.json` and
+  `.nidarium-verify/evidence-staged.json`. `doctor` reports one combined
+  `tool-drift` line and warns when any recorded tool or the Python toolchain
+  differs. `verify-evidence --strict-tools` accepts any evidence and fails with
+  exit code 6 on the same drift. Default `verify-evidence` still does not
+  compare tools.
+- Component tool identity compares `name`, `version` and `source`. The Python
+  toolchain compares availability, version and source. A recorded component
+  that is absent from the current configuration is reported as drift.
+- For staged evidence, tool drift resolves the configuration from the staged
+  snapshot when the worktree configuration is absent. The staged configuration
+  is preferred for staged evidence, so an unstaged configuration edit does not
+  change the tool comparison.
+- Focused tests in `test/impact/staged-run.test.js` cover working-tree evidence,
+  source drift, Python toolchain drift and a removed component. A focused
+  assertion in `test/impact/staged-source.test.js` covers `--strict-tools` with
+  no worktree configuration.
+- Local result on 2026-12-23: focused `staged-run`, `staged-source` and `cli`
+  tests passed (28 tests, 0 failed, 0 skipped). `npm test` ran 252 tests: 240
+  passed, 0 failed and 12 skipped. The skips were the real-tool tests that need
+  tools absent from the worktree and the Nidarium source handoff check.
+
 ## Staged tool drift (0.71.0)
 
 - `doctor` compares the resolved worktree tool name and version for each

@@ -64,10 +64,12 @@ evidence.
 
 Exit code 6 means invalid or stale evidence. Add `--require-delivery` to reject
 working-tree, staged and incremental evidence. Add `--strict-tools` to reject
-staged evidence when the resolved tool name or version for a recorded component
-differs from the recorded tool. The strict check needs a selection
-configuration and applies only to staged evidence; the default check does not
-compare tools.
+any evidence when a resolved tool name, version or source for a recorded
+component differs from the recorded tool, when a recorded component is absent
+from the current configuration, or when the Python toolchain differs. The
+strict check needs a selection configuration. For staged evidence it reads the
+staged configuration when the worktree configuration is absent. The default
+check does not compare tools.
 
 ## Status publication
 
@@ -104,9 +106,12 @@ Never present local evidence as proof that a required check passed.
   `.nidarium-verify/evidence-staged.json` when the recorded content changed
   since it was written. The warning is informational, because the next run
   writes new evidence. `doctor` removes nothing and keeps exit code 0.
-- `doctor` compares resolved worktree tools with the tools recorded in
-  `.nidarium-verify/evidence-staged.json` for components in the current
-  configuration. It reports `tool-drift` as `ok` when name and version match,
-  and warns when they differ. `verify-evidence --strict-tools` fails with exit
-  code 6 on the same drift.
+- `doctor` compares resolved worktree tools and the Python toolchain with the
+  identities recorded in `.nidarium-verify/evidence.json` and
+  `.nidarium-verify/evidence-staged.json`. It reports `tool-drift` as `ok` when
+  they match, and warns when name, version or source differs, when a recorded
+  component is absent from the current configuration, or when the Python
+  toolchain differs. For staged evidence it uses the staged configuration when
+  available. `verify-evidence --strict-tools` fails with exit code 6 on the
+  same drift.
 - Evidence from one workspace or digest must not be reused for another.

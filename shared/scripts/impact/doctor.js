@@ -5,7 +5,7 @@ import {loadConfig} from './config.js';
 import {loadCoverageMap} from './coverage.js';
 import {discoverProject} from './discovery.js';
 import {EXIT} from './engine.js';
-import {stagedToolDrift, toolIdentityLabel} from './evidence.js';
+import {evidenceConfigFor, evidenceToolDrift, toolDriftDetail} from './evidence.js';
 import {assertRepositoryRoot, contentDigest, gitVersion, headCommit} from './git.js';
 import {loadGraphifyEdges} from './graphify.js';
 import {historyPath, readHistory} from './history.js';
@@ -187,6 +187,8 @@ export function diagnose({root, configPath = null, env = process.env, providers 
     }
   }
 
+  const toolDriftDetails = [];
+  let toolDriftChecked = false;
   for (const [name, file] of [['evidence', 'evidence.json'], ['staged-evidence', 'evidence-staged.json'], ['snapshot', 'snapshot.json']]) {
     const relative = `.nidarium-verify/${file}`;
     const filePath = path.join(root, '.nidarium-verify', file);
@@ -210,16 +212,22 @@ export function diagnose({root, configPath = null, env = process.env, providers 
             ? `${relative} is stale: the staged index changed since it was written`
             : `${relative} is stale: the workspace changed since it was written`));
         }
-        if (name === 'staged-evidence' && staged && config) {
-          const drift = stagedToolDrift(data, {root, config, env});
-          checks.push(drift.length === 0
-            ? check('ok', 'tool-drift', 'resolved tools match the last staged evidence')
-            : check('warn', 'tool-drift', drift.map((entry) => `${entry.component}: ${toolIdentityLabel(entry.recorded)} -> ${toolIdentityLabel(entry.current)}`).join('; ')));
+        const driftConfig = evidenceConfigFor(data, {root, config});
+        if (driftConfig) {
+          toolDriftChecked = true;
+          for (const entry of evidenceToolDrift(data, {root, config: driftConfig, env})) {
+            toolDriftDetails.push(`${relative}: ${toolDriftDetail(entry)}`);
+          }
         }
       }
     } catch {
       checks.push(check('warn', name, `${relative} is not valid JSON`));
     }
+  }
+  if (toolDriftChecked) {
+    checks.push(toolDriftDetails.length === 0
+      ? check('ok', 'tool-drift', 'resolved tools match recorded evidence')
+      : check('warn', 'tool-drift', toolDriftDetails.join('; ')));
   }
 
   const errors = checks.filter((entry) => entry.status === 'error').length;

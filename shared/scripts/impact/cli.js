@@ -33,7 +33,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.71.0';
+export const VERSION = '0.72.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -125,7 +125,7 @@ Static checks:
 
 Evidence:
   --require-delivery           reject non-delivery evidence (working-tree, staged or incremental)
-  --strict-tools               reject staged evidence when resolved tool versions differ from the recorded tools
+  --strict-tools               reject evidence when resolved tools or toolchain Python differ from the recorded tools
 
 Exit codes:
   0 success or no tests required   1 internal error

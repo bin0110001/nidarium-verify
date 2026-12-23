@@ -255,3 +255,48 @@ test('doctor warns about staged tool drift and verify-evidence --strict-tools re
   assert.equal(verify.status, 0, verify.stdout);
   assert.equal(JSON.parse(verify.stdout).valid, true, 'tool drift does not fail the default strictness');
 });
+
+test('tool drift checks cover all evidence, source, toolchain Python and removed components', (t) => {
+  const repo = stagedRepo(t, {
+    'src/util.js': initialUtil,
+    'tests/util.test.js': passingTest()
+  });
+  repo.write({'src/util.js': changedUtil});
+  const run = repo.run(['run', '--format', 'json']);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+
+  const evidenceFile = path.join(repo.root, '.nidarium-verify', 'evidence.json');
+  const evidence = JSON.parse(fs.readFileSync(evidenceFile, 'utf8'));
+  assert.equal(evidence.snapshot?.kind, undefined);
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'node', version: process.version, source: 'runtime'});
+
+  let verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--strict-tools', '--format', 'json']);
+  assert.equal(verify.status, 0, verify.stdout);
+  let doctor = repo.run(['doctor', '--format', 'json']);
+  assert.equal(doctor.status, 0, doctor.stderr || doctor.stdout);
+  assert.ok(JSON.parse(doctor.stdout).checks.some((entry) => entry.name === 'tool-drift' && entry.status === 'ok'));
+
+  evidence.execution.components[0].tool.source = 'worktree';
+  evidence.toolchain.python = {available: true, command: 'python', args: [], version: '0.0.0-drift', source: 'host'};
+  evidence.execution.components.push({component: 'removed', tool: {name: 'cargo', version: '1.0.0', source: 'host'}});
+  fs.writeFileSync(evidenceFile, JSON.stringify(evidence, null, 2));
+
+  doctor = repo.run(['doctor', '--format', 'json']);
+  assert.equal(doctor.status, 0, doctor.stderr || doctor.stdout);
+  const drift = JSON.parse(doctor.stdout).checks.find((entry) => entry.name === 'tool-drift');
+  assert.equal(drift.status, 'warn');
+  assert.match(drift.detail, /evidence\.json: app: node .* \(worktree\) -> node .* \(runtime\)/);
+  assert.match(drift.detail, /evidence\.json: toolchain python: python 0\.0\.0-drift \(host\) -> /);
+  assert.ok(drift.detail.includes('removed: recorded cargo 1.0.0 (host) is not in the current configuration'));
+
+  verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--strict-tools', '--format', 'json']);
+  assert.equal(verify.status, 6, verify.stdout);
+  const reasons = JSON.parse(verify.stdout).reasons;
+  assert.ok(reasons.some((reason) => reason.includes('Resolved tool changed for component app')));
+  assert.ok(reasons.some((reason) => reason.includes('Resolved toolchain changed for python')));
+  assert.ok(reasons.some((reason) => reason.includes('Recorded component removed is not in the current configuration')));
+
+  verify = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence.json', '--config', 'nidarium-verify.json', '--format', 'json']);
+  assert.equal(verify.status, 0, verify.stdout);
+  assert.equal(JSON.parse(verify.stdout).valid, true, 'tool drift does not fail the default check');
+});

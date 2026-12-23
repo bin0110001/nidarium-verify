@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {loadConfig} from './config.js';
 import {contentDigest, indexBlobs, indexEntries} from './git.js';
+import {findPython} from './python.js';
 import {componentAdapterTool} from './runner.js';
-import {stagedDigest} from './staged-snapshot.js';
+import {stagedDigest, withStagedSnapshot} from './staged-snapshot.js';
 import {normalizeRelative, sha256, writeJsonAtomic} from './util.js';
 
 export const EVIDENCE_SCHEMA = 'nidarium-verify-evidence/v1';
@@ -80,19 +82,62 @@ export function toolIdentityLabel(tool) {
   return `${tool.name ?? 'unknown'} ${tool.version ?? 'unknown'} (${tool.source ?? 'unknown'})`;
 }
 
-// Compare resolved worktree tools with the tools recorded in staged evidence.
-// Only components present in both the evidence and the current configuration
-// are compared.
-export function stagedToolDrift(evidence, {root, config, env = process.env}) {
-  if (evidence?.snapshot?.kind !== 'staged-index') return [];
-  const recorded = new Map((evidence.execution?.components ?? []).map((entry) => [entry.component, entry.tool]));
+export function pythonIdentityLabel(python) {
+  return python?.available
+    ? toolIdentityLabel({name: 'python', version: python.version, source: python.source})
+    : 'python unavailable';
+}
+
+export function toolDriftDetail(entry) {
+  if (entry.toolchain) return `toolchain ${entry.toolchain}: ${pythonIdentityLabel(entry.recorded)} -> ${pythonIdentityLabel(entry.current)}`;
+  if (!entry.current) return `${entry.component}: recorded ${toolIdentityLabel(entry.recorded)} is not in the current configuration`;
+  return `${entry.component}: ${toolIdentityLabel(entry.recorded)} -> ${toolIdentityLabel(entry.current)}`;
+}
+
+// Use the staged configuration for staged evidence so tool drift does not
+// depend on the worktree configuration. Fall back to the provided config.
+export function evidenceConfigFor(evidence, {root, config = null}) {
+  if (evidence?.snapshot?.kind !== 'staged-index' || !evidence.config?.path) return config;
+  const relative = normalizeRelative(path.relative(root, evidence.config.path));
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return config;
+  try {
+    return withStagedSnapshot(root, ({root: snapshotRoot}) => loadConfig(snapshotRoot, relative), {paths: [relative]});
+  } catch {
+    return config;
+  }
+}
+
+// Compare resolved tools with every recorded component and the Python
+// toolchain. Missing current components are reported as drift.
+export function evidenceToolDrift(evidence, {root, config = null, env = process.env}) {
+  if (!config) return [];
+  const components = new Map(config.components.map((component) => [component.id, component]));
   const drift = [];
-  for (const component of config.components) {
-    const tool = recorded.get(component.id);
+  for (const entry of evidence.execution?.components ?? []) {
+    const tool = entry.tool;
     if (!tool) continue;
+    const component = components.get(entry.component);
+    if (!component) {
+      drift.push({component: entry.component, recorded: tool, current: null});
+      continue;
+    }
     const current = componentAdapterTool({root, config, component, env});
-    if (tool.name !== current.name || tool.version !== current.version) {
-      drift.push({component: component.id, recorded: tool, current});
+    if (tool.name !== current.name || tool.version !== current.version || tool.source !== current.source) {
+      drift.push({component: entry.component, recorded: tool, current});
+    }
+  }
+  const recordedPython = evidence.toolchain?.python;
+  if (recordedPython) {
+    const foundPython = findPython({root, config, env});
+    const currentPython = {
+      available: Boolean(foundPython),
+      version: foundPython?.version ?? null,
+      source: foundPython?.source ?? null
+    };
+    if (Boolean(recordedPython.available) !== currentPython.available
+      || recordedPython.version !== currentPython.version
+      || recordedPython.source !== currentPython.source) {
+      drift.push({toolchain: 'python', recorded: recordedPython, current: currentPython});
     }
   }
   return drift;
@@ -143,11 +188,13 @@ export function verifyEvidenceFile({file, root, config = null, requireDelivery =
     reasons.push(`Selection configuration is missing: ${evidence.config.path}`);
   }
   if (strictTools) {
-    if (!staged) reasons.push('Strict tool check requires staged evidence');
-    else if (!config) reasons.push('Strict tool check needs a selection configuration');
+    const driftConfig = evidenceConfigFor(evidence, {root, config});
+    if (!driftConfig) reasons.push('Strict tool check needs a selection configuration');
     else {
-      for (const entry of stagedToolDrift(evidence, {root, config, env})) {
-        reasons.push(`Resolved tool changed for component ${entry.component}: ${toolIdentityLabel(entry.recorded)} -> ${toolIdentityLabel(entry.current)}`);
+      for (const entry of evidenceToolDrift(evidence, {root, config: driftConfig, env})) {
+        if (entry.toolchain) reasons.push(`Resolved toolchain changed for ${entry.toolchain}: ${pythonIdentityLabel(entry.recorded)} -> ${pythonIdentityLabel(entry.current)}`);
+        else if (!entry.current) reasons.push(`Recorded component ${entry.component} is not in the current configuration`);
+        else reasons.push(`Resolved tool changed for component ${entry.component}: ${toolIdentityLabel(entry.recorded)} -> ${toolIdentityLabel(entry.current)}`);
       }
     }
   }

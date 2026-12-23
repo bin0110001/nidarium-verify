@@ -108,6 +108,9 @@ test('staged evidence stays valid when the worktree configuration differs from t
   const noWorktreeConfig = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--format', 'json']);
   assert.equal(noWorktreeConfig.status, 0, noWorktreeConfig.stdout);
   assert.equal(JSON.parse(noWorktreeConfig.stdout).valid, true, 'staged evidence is checked against the staged configuration');
+  const strict = repo.run(['verify-evidence', '--evidence', '.nidarium-verify/evidence-staged.json', '--strict-tools', '--format', 'json']);
+  assert.equal(strict.status, 0, strict.stdout);
+  assert.equal(JSON.parse(strict.stdout).valid, true, 'strict tool check uses the staged configuration when the worktree configuration is absent');
 });
 
 test('plan --staged reports a missing staged configuration with the repository path', (t) => {
