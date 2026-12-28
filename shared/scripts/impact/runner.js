@@ -821,6 +821,18 @@ function commandRun({root, config, component, tests, timeout, env}) {
 
 const PYTEST_VERSION = /^pytest\s+(\S+)/;
 const CARGO_VERSION = /^cargo\s+(\S+)/;
+const COMMAND_VERSION = /(\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?)/;
+
+// Probe a configured command executable. A component or static check can give
+// an explicit version_command when the executable does not print its version
+// with --version.
+export function configuredCommandTool(command, {name = 'command', versionCommand = null} = {}) {
+  const probe = Array.isArray(versionCommand) && versionCommand.length > 0
+    ? versionCommand
+    : Array.isArray(command) && command.length > 0 ? [command[0], '--version'] : null;
+  const version = probe ? probeVersion(probe[0], probe.slice(1), COMMAND_VERSION).version : null;
+  return {name, version, source: 'config'};
+}
 
 // Resolve one executable from configuration, an environment override or the
 // host default, and probe its version when the command has no extra arguments.
@@ -834,6 +846,9 @@ function executableTool(name, {configured = null, fromEnv = null, versionArgs, p
 
 export function componentAdapterTool({root, toolRoot, config, component, env}) {
   const baseRoot = toolRoot ?? root;
+  if (component.version_command) {
+    return configuredCommandTool(component.command, {name: component.adapter, versionCommand: component.version_command});
+  }
   switch (component.adapter) {
     case 'node':
       return {name: 'node', version: process.version, source: 'runtime'};
@@ -878,7 +893,7 @@ export function componentAdapterTool({root, toolRoot, config, component, env}) {
         versionArgs: ['--version']
       });
     case 'command':
-      return {name: 'command', version: null, source: 'config'};
+      return configuredCommandTool(component.command);
     default:
       return {name: component.adapter, version: null, source: 'missing'};
   }

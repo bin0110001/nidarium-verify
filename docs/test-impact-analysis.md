@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.73.0)
+# Test impact analysis and local verification (0.74.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -132,8 +132,11 @@ command or `execution.*` array, `host` for PATH or default discovery, and
 `missing` when no tool was found. The version comes from the installed
 manifest for Node tools, `python -m pytest --version` for the default pytest
 command, or `<tool> --version` for a single-executable .NET, Cargo or Godot
-command. It is `null` when the version cannot be probed safely, such as a
-configured command array. A change to a worktree tool changes its recorded
+command. A `command` component probes its executable with `--version`, or with
+its `version_command` when configured, and takes the first version-like token.
+A component with `version_command` uses that probe. It is `null` when the
+version cannot be probed safely, such as a `pytest` command override without
+`version_command`. A change to a worktree tool changes its recorded
 identity in later evidence, while the staged digest stays bound to the index;
 `verify-evidence` checks the digest and configuration by default, not tools. Add `--strict-tools` to reject evidence when a resolved tool name, version or source, or the Python toolchain, differs from the recorded identity; `doctor` warns about the same drift for both evidence files.
 Cargo target and `Cargo.lock` and .NET `bin/` and `obj/` stay in the disposable
@@ -261,11 +264,14 @@ tool_versions:
   node: '22'                  # exact version or prefix at a dot boundary
   python: '3.12'
   pytest: '8.3'
+  'component:backend': '8.3'
+  'static:lint-js': '1.0'
 
 static_checks:
   - id: lint-js
     category: lint
     command: [node, scripts/lint.js, '{files}']
+    # version_command: [eslint, --version]
     files:
       - webapp/static/**/*.js
     parser: location-lines
@@ -289,6 +295,7 @@ components:
       - tests/*-ui-test.js
     adapter: command
     command: [node, scripts/run-ui-tests.js, '{tests}']
+    # version_command: [node, --version]
     success_pattern: 'UI tests passed'
     smoke:
       - tests/ui-smoke-test.js
@@ -317,18 +324,29 @@ regression:
 Rules:
 
 - `version` must be `1`.
-- `tool_versions` is an optional mapping from `node`, `python`, `pytest`,
-  `vitest`, `jest`, `playwright`, `dotnet`, `cargo` or `godot` to a required
-  version string. A leading `v` is ignored. An expected value matches the
-  resolved version exactly or as a prefix at a dot boundary: `22` matches
-  `22.14.0`, `3.12` matches `3.12.4`, and `1.2.3` does not match `1.2.30`.
+- `tool_versions` is an optional mapping to a required version string. Keys
+  are standard tool names (`node`, `python`, `pytest`, `vitest`, `jest`,
+  `playwright`, `dotnet`, `cargo`, `godot`), `component:<id>` for a configured
+  component, or `static:<id>` for a configured static check. Referenced ids
+  must exist. A leading `v` is ignored. An expected value matches the resolved
+  version exactly or as a prefix at a dot boundary: `22` matches `22.14.0`,
+  `3.12` matches `3.12.4`, and `1.2.3` does not match `1.2.30`.
   `doctor` reports `tool-versions` as `ok` when all declared versions match and
   warns with the expected and resolved values when any differ or the tool is
-  missing. `run`, `run --staged` and `pre-commit` check every declared tool
-  before execution and stop with exit code 4 on a mismatch without running
-  tests or writing evidence. `plan` does not check expected versions. Staged
-  runs use the staged configuration. Each key checks the resolved standard
-  tool for that name; `command` adapter executables are not checked.
+  missing. `run`, `run --staged`, `pre-commit` and `static` (not `--plan`)
+  check every declared tool before execution and stop with exit code 4 on a
+  mismatch without running tests or checks or writing evidence. `plan`,
+  `static --plan` and `syntax` do not check expected versions. Staged runs and
+  `static --staged` use the staged configuration.
+- A `command` component and a configured static check probe their executable
+  with `<command[0]> --version` by default and take the first version-like
+  token. Add an optional `version_command` list to a component or static check
+  to probe a different command, such as `[python, -m, pytest, --version]` for a
+  `pytest` command override. The probe result is recorded as the tool version
+  with source `config`; a probe failure or missing version token leaves
+  `version` as `null`. Static run output includes a `tools` mapping from check
+  id to `{name, version, source}` for checks that run. `static --plan` has no
+  `tools` mapping and runs no version probes.
 - `components` must be a non-empty list with unique ids and non-empty `source`
   and `tests` globs.
 - A test may belong to one component only. Overlap is a configuration error.
@@ -339,7 +357,8 @@ Rules:
   `project` (its `project.godot`). These commands run the project; selection
   only decides whether the component runs.
 - A `command` component needs both `command` and `success_pattern`. A zero exit
-  without the pattern is incomplete, not a pass.
+  without the pattern is incomplete, not a pass. Components and static checks
+  accept an optional non-empty `version_command` list for tool version probes.
 - `static_checks` is optional. Each entry needs a unique `id`, a `category`, a
   non-empty `command` and non-empty `files` globs. `category` is `syntax`,
   `format`, `lint`, `typecheck`, `complexity` or `custom`. `parser` defaults to
@@ -572,8 +591,8 @@ A clean run reports `passed` (exit 0) and no changed files reports `no-files`
 the changed paths are listed in `unsupported` and the status is `unsupported`
 (exit 5). A command that cannot start is `missing-tool`; a nonzero exit without
 parseable findings is `parser-failure`; a timeout or missing file is
-`incomplete`. These exit 5. The JSON output lists `checked`, `unsupported`,
-`findings`, `incomplete` and `scope_expansions`. An incomplete entry has
+`incomplete`. These exit 5. The JSON output lists `checked`, `tools`,
+`unsupported`, `findings`, `incomplete` and `scope_expansions`. An incomplete entry has
 `path`, `check`, `outcome` and `detail` (or `path: null` for a command-level
 outcome).
 
@@ -593,7 +612,8 @@ running `node --check` or configured commands. `--plan` is valid only for
 `static --plan` needs a valid configuration. It returns the same schema with
 `status`, `checks` (each has `id`, `category`, `command`, `files` and `missing`),
 `unsupported` and `scope_expansions`. It records the same scope expansion as a
-run when a command has no `{files}` token.
+run when a command has no `{files}` token. It runs no version probes and has no
+`tools` mapping; that mapping is in static run output only.
 
 A plan runs no command, writes no evidence and exits 0 unless the configuration
 or usage is invalid. A plan is not verification. Missing files stay in
@@ -758,4 +778,7 @@ tools. See [evidence](test-impact-evidence.md).
   files, tool source, the Python toolchain, removed components and staged
   evidence without a worktree configuration (`0.72.0`). Projects can declare
   expected tool versions in `tool_versions`; `doctor` checks them and runs
-  stop with exit code 4 on a mismatch before execution (`0.73.0`).
+  stop with exit code 4 on a mismatch before execution (`0.73.0`). Expected
+  versions and recorded tool identity cover `component:<id>` tools and
+  `static:<id>` checks, including custom command executables and optional
+  `version_command` probes (`0.74.0`).

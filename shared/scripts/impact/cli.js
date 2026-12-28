@@ -26,6 +26,7 @@ import {readHistory} from './history.js';
 import {PROVIDER_SCHEMA, listProviders} from './providers.js';
 import {planNodeSyntax, runNodeSyntax} from './node-syntax.js';
 import {planConfiguredStatic, runConfiguredStatic} from './static-checks.js';
+import {assertToolVersions} from './toolchain.js';
 import {compareStaticBaseline, loadStaticBaseline} from './baseline.js';
 import {resolveScope} from './scopes.js';
 import {withStagedSnapshot} from './staged-snapshot.js';
@@ -33,7 +34,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.73.0';
+export const VERSION = '0.74.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
@@ -593,6 +594,7 @@ export async function runCli(argv, {cwd = process.cwd(), env = process.env} = {}
           print(options.format === 'json' ? result : formatStaticPlan(result), options.format);
           return EXIT.OK;
         }
+        assertToolVersions({root, config, env});
         let result = runConfiguredStatic({
           root: checkRoot,
           changes: scope.changes,

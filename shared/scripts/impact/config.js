@@ -133,19 +133,12 @@ export function validateConfig(input, source = '<configuration>') {
     godot: executionInput.godot === undefined ? null : stringList(executionInput.godot, 'execution.godot', {allowEmpty: false})
   };
 
-  const toolVersionsInput = root.tool_versions === undefined ? {} : object(root.tool_versions, 'tool_versions');
-  const toolVersions = {};
-  for (const [name, expected] of Object.entries(toolVersionsInput)) {
-    if (!TOOL_VERSION_KEYS.has(name)) fail(`tool_versions has unknown key "${name}"`);
-    toolVersions[name] = nonEmptyString(expected, `tool_versions.${name}`).trim();
-  }
-
   if (!Array.isArray(root.components) || root.components.length === 0) fail('components must be a non-empty list');
   const ids = new Set();
   const components = root.components.map((entry, index) => {
     const where = `components[${index}]`;
     const component = object(entry, where);
-    keys(component, ['id', 'source', 'tests', 'adapter', 'command', 'success_pattern', 'timeout_seconds', 'smoke', 'triggers', 'fixtures', 'python_roots', 'project'], where);
+    keys(component, ['id', 'source', 'tests', 'adapter', 'command', 'version_command', 'success_pattern', 'timeout_seconds', 'smoke', 'triggers', 'fixtures', 'python_roots', 'project'], where);
     const id = nonEmptyString(component.id, `${where}.id`);
     if (ids.has(id)) fail(`${where}.id "${id}" is duplicated`);
     ids.add(id);
@@ -157,6 +150,7 @@ export function validateConfig(input, source = '<configuration>') {
       tests: globList(component.tests ?? [], `${where}.tests`, {allowEmpty: false}),
       adapter,
       command: component.command === undefined ? null : stringList(component.command, `${where}.command`, {allowEmpty: false}),
+      version_command: component.version_command === undefined ? null : stringList(component.version_command, `${where}.version_command`, {allowEmpty: false}),
       success_pattern: component.success_pattern === undefined ? null : nonEmptyString(component.success_pattern, `${where}.success_pattern`),
       timeout_seconds: component.timeout_seconds === undefined ? null : positiveInteger(component.timeout_seconds, `${where}.timeout_seconds`),
       smoke: globList(component.smoke ?? [], `${where}.smoke`),
@@ -190,7 +184,7 @@ export function validateConfig(input, source = '<configuration>') {
   const staticChecks = (root.static_checks ?? []).map((entry, index) => {
     const where = `static_checks[${index}]`;
     const check = object(entry, where);
-    keys(check, ['id', 'category', 'command', 'files', 'parser'], where);
+    keys(check, ['id', 'category', 'command', 'version_command', 'files', 'parser'], where);
     const id = nonEmptyString(check.id, `${where}.id`);
     if (staticIds.has(id)) fail(`${where}.id "${id}" is duplicated`);
     staticIds.add(id);
@@ -203,10 +197,26 @@ export function validateConfig(input, source = '<configuration>') {
       id,
       category: check.category,
       command: stringList(check.command, `${where}.command`, {allowEmpty: false}),
+      version_command: check.version_command === undefined ? null : stringList(check.version_command, `${where}.version_command`, {allowEmpty: false}),
       files: globList(check.files, `${where}.files`, {allowEmpty: false}),
       parser
     };
   });
+
+  const toolVersionsInput = root.tool_versions === undefined ? {} : object(root.tool_versions, 'tool_versions');
+  const toolVersions = {};
+  for (const [name, expected] of Object.entries(toolVersionsInput)) {
+    const componentId = name.startsWith('component:') ? name.slice('component:'.length) : null;
+    const staticId = name.startsWith('static:') ? name.slice('static:'.length) : null;
+    if (!TOOL_VERSION_KEYS.has(name)
+      && !(componentId !== null && ids.has(componentId))
+      && !(staticId !== null && staticIds.has(staticId))) {
+      if (componentId !== null) fail(`tool_versions has unknown component "${componentId}"`);
+      if (staticId !== null) fail(`tool_versions has unknown static check "${staticId}"`);
+      fail(`tool_versions has unknown key "${name}"`);
+    }
+    toolVersions[name] = nonEmptyString(expected, `tool_versions.${name}`).trim();
+  }
 
   if (root.mappings !== undefined && !Array.isArray(root.mappings)) fail('mappings must be a list');
   const mappings = (root.mappings ?? []).map((entry, index) => {

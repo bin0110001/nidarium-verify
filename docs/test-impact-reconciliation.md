@@ -126,6 +126,34 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Tool version expectations for custom scope (0.74.0)
+
+- `tool_versions` now accepts `component:<id>` and `static:<id>` keys for
+  configured components and static checks, in addition to standard tool names.
+  Unknown referenced ids are a configuration error.
+- Components and static checks accept an optional non-empty `version_command`
+  list. Command components and static checks probe `<command[0]> --version` by
+  default; a component or check with `version_command` probes that command
+  instead. The first version-like token is recorded; failure leaves `version`
+  as `null`.
+- `command` component evidence records the probed executable version. Static
+  run output includes a `tools` map from check id to `{name, version, source}`
+  for checks that run. `static --plan` has no `tools` map and runs no version
+  probes.
+- `doctor`, `run`, `run --staged`, `pre-commit` and `static` check all declared
+  tool versions before execution and stop with exit code 4 on a mismatch.
+  `plan`, `static --plan` and `syntax` do not check expected versions.
+- Focused tests cover validation of qualified keys and `version_command`,
+  custom command evidence, static run `tools` output, matching and mismatched
+  expectations, `static` stopping before a check runs, a `pytest` command
+  override with `version_command`, and `static --plan` running no version
+  probes with no `tools` mapping.
+- Local result on 2026-12-23: focused `tool-versions`, `static-checks` and
+  `static-plan` tests passed (12 tests, 0 failed, 0 skipped). `npm test` ran
+  258 tests: 246 passed, 0 failed and 12 skipped. The skips were the real-tool
+  tests that need tools absent from the worktree and the Nidarium source
+  handoff check.
+
 ## Expected tool versions (0.73.0)
 
 - Configuration now accepts an optional `tool_versions` mapping for `node`,

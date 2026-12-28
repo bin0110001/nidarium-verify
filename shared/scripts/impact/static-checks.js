@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {findingFingerprint} from './finding-identity.js';
 import {matchesAny} from './glob.js';
 import {CONFIGURED_STATIC_PROVIDER, STATIC_PLAN_SCHEMA, STATIC_SCHEMA} from './providers.js';
+import {configuredCommandTool} from './runner.js';
 import {isSafeRelative, normalizeRelative} from './util.js';
 
 const LOCATION_LINE = /^((?:[A-Za-z]:)?[^:\n]+):(\d+)(?::(\d+))?:\s+(.+)$/;
@@ -116,6 +117,7 @@ export function planConfiguredStatic({root, changes, checks}) {
 export function runConfiguredStatic({root, changes, checks, timeoutSeconds = 30, spawn = spawnSync}) {
   const {planned, unsupported, scopeExpansions} = selectChecks({root, changes, checks});
   const checked = new Set();
+  const tools = {};
   const findings = [];
   const incomplete = [];
   let missingTool = null;
@@ -125,6 +127,7 @@ export function runConfiguredStatic({root, changes, checks, timeoutSeconds = 30,
       incomplete.push({path: file, check: check.id, outcome: 'incomplete', detail: 'file is missing'});
     }
     if (existing.length === 0) continue;
+    tools[check.id] = configuredCommandTool(check.command, {versionCommand: check.version_command});
     const command = check.command[0];
     const args = check.command.slice(1).flatMap((token) => token === '{files}' ? existing : [token]);
     const result = spawn(command, args, {
@@ -208,6 +211,7 @@ export function runConfiguredStatic({root, changes, checks, timeoutSeconds = 30,
     status,
     reason,
     checked: checkedList,
+    tools,
     unsupported,
     findings,
     incomplete,
