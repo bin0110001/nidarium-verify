@@ -6,8 +6,13 @@ import {registryAdmission} from './registry.mjs';
 
 const roles = ['candidate','integration'];
 const people = ['author','reviewer','verifier'];
+const barrierTypes = ['start','failure','conflict','incomplete','revocation'];
 const text = value => typeof value === 'string' && value.trim() === value && value.length > 0;
 const hold = Object.freeze({status:'hold'});
+const latestBarrier = history => {
+  for (let i = history.length - 1; i >= 0; i--)
+    if (barrierTypes.includes(history[i]?.type)) return history[i];
+};
 
 // Check data descriptors before any conversion, including on failed runs.
 function portable(value, seen = new Set()) {
@@ -127,7 +132,9 @@ export function createOfflineHost({transaction, identity, credential, resolve, i
         proofs[phase] = structuredClone(raw);
         await transaction(async tx=>{
           await live(tx,start);
+          const after = latestBarrier(tx.history)?.digest ?? null;
           await tx.append({type:verdict.valid?'pass':'failure',attempt,phase,pins,
+            ...(verdict.valid?{after}:{}),
             principal:principals.verifier,proof:proofs[phase],verdict});
         });
         check(verdict.valid);
@@ -160,8 +167,9 @@ export function createOfflineHost({transaction, identity, credential, resolve, i
           row.approvalVersion === pins.generation && row.repo === pins.repositoryId &&
           row.revision === pins.revision && row.base === pins.base);
         await live(tx,start);
+        const after = latestBarrier(tx.history)?.digest ?? null;
         await tx.append({type:'approval',attempt,pins,reviewer:principals.reviewer,
-          receipts:receipts.map(e=>e.digest),row,advice,bundle});
+          after,receipts:receipts.map(e=>e.digest),row,advice,bundle});
         return {status:'recorded',attempt};
       });
     } catch {
