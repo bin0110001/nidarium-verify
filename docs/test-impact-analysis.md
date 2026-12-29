@@ -1,4 +1,4 @@
-# Test impact analysis and local verification (0.74.0)
+# Test impact analysis and local verification (0.75.0)
 
 This page describes the standalone impact MVP in `@nidarium/verify`. It selects
 the tests affected by a Git change, runs them locally and writes evidence bound
@@ -625,10 +625,14 @@ or usage is invalid. A plan is not verification. Missing files stay in
 result, and `syntax --baseline FILE` compares findings with a saved `syntax
 --format json` result (`0.46.0`). A compatible baseline has schema
 `nidarium-verify-static/v1` and the same provider identity. A configured static
-baseline must also have the same `config_sha256`; a syntax baseline has no
-configuration digest (`config_sha256: null`) and must match the `analyzer`
-identity (`{id: "node", version}`) recorded by `syntax` (0.47.0). A syntax
-baseline without an analyzer identity is incompatible. The tool only reads
+baseline must also have the same `config_sha256` and a recorded `tools` map.
+Each baseline finding must name a check with a recorded tool identity. A
+check that ran in both the baseline and the current run must have the same
+tool identity (`name`, `version` and `source`); a missing map, invalid entry
+or different shared-check identity is incompatible (0.75.0). A syntax
+baseline has no configuration digest (`config_sha256: null`) and must match
+the `analyzer` identity (`{id: "node", version}`) recorded by `syntax`
+(0.47.0). A syntax baseline without an analyzer identity is incompatible. The tool only reads
 the baseline file; it does not write or replace one. Keep the trusted copy
 under owner control.
 
@@ -642,7 +646,8 @@ A compatible baseline classifies each finding as:
   check, or an incomplete scan.
 
 Git rename information maps the old path to the new path. A changed
-configuration digest or provider version is incompatible. Missing or
+configuration digest, provider version or configured-check tool identity is
+incompatible (0.75.0). Missing or
 incompatible baselines make current findings `indeterminate` and exit 5.
 The JSON result adds `baseline` (`nidarium-verify-baseline-comparison/v1`) with
 `path`, `status`, `reason`, `sha256`, `config_sha256` and `classifications`.
@@ -650,9 +655,10 @@ Blocking policy remains with project configuration; classifications do not
 change the exit code for a compatible baseline.
 
 This is a partial step for `REQ-VIMP-016`. Node analyzer version matching is
-covered for syntax baselines. A protected baseline capture workflow,
-tool-version identity for configured external tools and consumer blocking
-policy remain open.
+covered for syntax baselines, and configured static baselines compare the
+recorded tool identity for each check (0.75.0). A protected baseline capture
+workflow and consumer blocking policy remain open. See
+[ADR 0002](adr-0002-baseline-tool-identity.md).
 
 ## Evidence and local state
 
@@ -781,4 +787,6 @@ tools. See [evidence](test-impact-evidence.md).
   stop with exit code 4 on a mismatch before execution (`0.73.0`). Expected
   versions and recorded tool identity cover `component:<id>` tools and
   `static:<id>` checks, including custom command executables and optional
-  `version_command` probes (`0.74.0`).
+  `version_command` probes (`0.74.0`). Configured static baselines also compare
+recorded per-check tool identity and report findings as indeterminate on a
+mismatch (`0.75.0`).

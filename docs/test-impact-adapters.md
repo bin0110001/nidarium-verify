@@ -47,6 +47,8 @@ or tool commands because the configuration selects them; `cargo`, `dotnet`
 and `godot` declare the component as the minimum safe scope because they run
 the project. `node-syntax` results also record `analyzer: {id: "node",
 version}`; syntax baselines require the same analyzer identity (0.47.0).
+`configured-static` baselines also require the same recorded per-check tool
+identity (0.75.0).
 
 Every provider declaration has a `staged` object with `supported`,
 `snapshot` and `host`. `supported` states whether the provider runs against a

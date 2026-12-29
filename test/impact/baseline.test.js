@@ -263,6 +263,70 @@ test('syntax --baseline classifies findings without a configuration digest', (t)
   assert.equal(output.baseline.classifications[0].classification, 'resolved');
 });
 
+test('static --baseline reports indeterminate findings when recorded tool identity changes', (t) => {
+  const versionedConfig = () => config({
+    static_checks: [{
+      ...config().static_checks[0],
+      version_command: [process.execPath, 'tools/version.mjs']
+    }]
+  });
+  const repo = makeRepo(t, {
+    ...baseFiles,
+    'tools/version.mjs': "import fs from 'node:fs';\nconsole.log('linter ' + fs.readFileSync('tools/version.txt', 'utf8').trim());\n",
+    'tools/version.txt': '1.0.0\n',
+    'nidarium-verify.json': `${JSON.stringify(versionedConfig(), null, 2)}\n`
+  });
+  repo.write({'src/app.js': '// BAD\nexport const value = 2;\n'});
+  let result = repo.run(['static', '--format', 'json']);
+  assert.equal(result.status, 3, result.stderr || result.stdout);
+  const baseline = JSON.parse(result.stdout);
+  assert.deepEqual(baseline.tools['lint-js'], {name: 'command', version: '1.0.0', source: 'config'});
+  repo.write({'baseline.json': result.stdout});
+
+  repo.write({'tools/version.txt': '2.0.0\n'});
+  result = repo.run(['static', '--baseline', 'baseline.json', '--format', 'json']);
+  assert.equal(result.status, 5, result.stderr || result.stdout);
+  let output = JSON.parse(result.stdout);
+  assert.equal(output.baseline.status, 'incompatible');
+  assert.match(output.baseline.reason, /baseline tool identity for lint-js does not match/);
+  assert.match(output.baseline.reason, /saved command 1\.0\.0/);
+  assert.match(output.baseline.reason, /current command 2\.0\.0/);
+  assert.equal(output.baseline.classifications.length, 1);
+  assert.equal(output.baseline.classifications[0].classification, 'indeterminate');
+
+  let human = repo.run(['static', '--baseline', 'baseline.json']);
+  assert.equal(human.status, 5, human.stderr || human.stdout);
+  assert.match(human.stdout, /Baseline: incompatible/);
+  assert.match(human.stdout, /indeterminate lint-js src\/app\.js/);
+
+  repo.write({'tools/version.txt': '1.0.0\n'});
+  result = repo.run(['static', '--baseline', 'baseline.json', '--format', 'json']);
+  assert.equal(result.status, 3, result.stderr || result.stdout);
+  output = JSON.parse(result.stdout);
+  assert.equal(output.baseline.status, 'compatible');
+  assert.equal(output.baseline.classifications[0].classification, 'unchanged');
+
+  const oldBaseline = structuredClone(baseline);
+  delete oldBaseline.tools;
+  repo.write({'old-baseline.json': `${JSON.stringify(oldBaseline, null, 2)}\n`});
+  result = repo.run(['static', '--baseline', 'old-baseline.json', '--format', 'json']);
+  assert.equal(result.status, 5, result.stderr || result.stdout);
+  output = JSON.parse(result.stdout);
+  assert.equal(output.baseline.status, 'incompatible');
+  assert.match(output.baseline.reason, /no recorded tool identity/);
+  assert.equal(output.baseline.classifications[0].classification, 'indeterminate');
+
+  const movedTool = structuredClone(baseline);
+  movedTool.tools['lint-js'].source = 'host';
+  repo.write({'moved-baseline.json': `${JSON.stringify(movedTool, null, 2)}\n`});
+  result = repo.run(['static', '--baseline', 'moved-baseline.json', '--format', 'json']);
+  assert.equal(result.status, 5, result.stderr || result.stdout);
+  output = JSON.parse(result.stdout);
+  assert.equal(output.baseline.status, 'incompatible');
+  assert.match(output.baseline.reason, /does not match/);
+  assert.equal(output.baseline.classifications[0].classification, 'indeterminate');
+});
+
 test('static --baseline keeps baseline findings indeterminate after a parser failure', (t) => {
   const repo = makeRepo(t, baseFiles);
   repo.write({'src/app.js': '// BAD\nexport const value = 2;\n'});

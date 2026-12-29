@@ -126,6 +126,24 @@ fallback. Version 0.23.0 adds the scanner.
   check a direct preload, a `class_name` reference, a transitive edge, a
   project in a subfolder and two projects that declare the same class name.
 
+## Baseline tool identity for configured static checks (0.75.0)
+
+- `static --baseline FILE` now requires a configured static baseline to have a
+  valid `tools` map. Each baseline finding must name a check with a recorded
+  tool identity. For every check that ran in both the baseline and the current
+  run, `name`, `version` and `source` must match. A missing map, invalid entry,
+  missing identity or different shared-check identity is incompatible.
+- An incompatible baseline reports every current finding as `indeterminate`
+  and exits 5. A baseline without `tools`, such as one saved before 0.74.0, is
+  incompatible until it is captured again. Syntax baselines keep their
+  analyzer identity check and do not require `tools`.
+- The focused test in `test/impact/baseline.test.js` saves a baseline with a
+  `version_command`, changes the reported version, checks the incompatible
+  result and indeterminate finding, restores the version, and checks an old
+  baseline without `tools` and a changed source identity.
+- Local result on 2026-12-29: focused `test/impact/baseline.test.js` passed (5 tests, 0 failed, 0 skipped). `npm test` ran 259 tests: 247 passed, 0 failed and 12 skipped. The skips were the real-tool tests that need tools absent from the worktree and the Nidarium source handoff check.
+- The decision is recorded in [ADR 0002](adr-0002-baseline-tool-identity.md).
+
 ## Tool version expectations for custom scope (0.74.0)
 
 - `tool_versions` now accepts `component:<id>` and `static:<id>` keys for

@@ -53,7 +53,9 @@ interpreter. `version` can be `null` when it cannot be probed safely. A
 `command` component probes its executable with `--version` or its
 `version_command`; configured static checks use the same probe and report
 `tools` in static run output for checks that run. `static --plan` runs no
-version probes. If the configuration declares `tool_versions`, a run
+version probes. A configured static baseline comparison uses that `tools`
+map; a missing or different recorded tool identity makes findings
+indeterminate. If the configuration declares `tool_versions`, a run
 checks every declared tool before execution and stops with exit code 4 on a
 mismatch without writing evidence; `static` does the same before running
 checks, and `doctor` reports the same values with a `tool-versions` check.

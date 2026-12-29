@@ -38,6 +38,39 @@ export function loadStaticBaseline(file) {
   return {status: 'loaded', reason: null, baseline, sha256: sha256Text(raw)};
 }
 
+function isToolIdentity(tool) {
+  return Boolean(tool) && typeof tool === 'object' && !Array.isArray(tool) &&
+    typeof tool.name === 'string' && tool.name !== '' &&
+    typeof tool.source === 'string' && tool.source !== '' &&
+    (tool.version === null || (typeof tool.version === 'string' && tool.version !== ''));
+}
+
+function baselineToolIssue(baseline, result) {
+  if (result.tools === undefined) return null;
+  const saved = baseline.tools;
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    return 'baseline has no recorded tool identity';
+  }
+  for (const [check, tool] of Object.entries(saved)) {
+    if (!isToolIdentity(tool)) {
+      return `baseline tool identity for ${check} is invalid`;
+    }
+  }
+  for (const [index, finding] of baseline.findings.entries()) {
+    if (!Object.hasOwn(saved, finding.rule)) {
+      return `baseline finding ${index} has no recorded tool identity for ${finding.rule}`;
+    }
+  }
+  for (const [check, current] of Object.entries(result.tools)) {
+    if (!Object.hasOwn(saved, check)) continue;
+    const tool = saved[check];
+    if (tool.name !== current.name || tool.version !== current.version || tool.source !== current.source) {
+      return `baseline tool identity for ${check} does not match the current tool (saved ${tool.name} ${tool.version ?? 'unknown'} from ${tool.source}, current ${current.name} ${current.version ?? 'unknown'} from ${current.source})`;
+    }
+  }
+  return null;
+}
+
 function baselineIssue(baseline, result, configSha256) {
   if (!baseline || typeof baseline !== 'object' || Array.isArray(baseline)) return 'baseline must be a JSON object';
   if (baseline.schema !== STATIC_SCHEMA) {
@@ -74,6 +107,8 @@ function baselineIssue(baseline, result, configSha256) {
       return `${where}.path must be a normalized repository-relative path`;
     }
   }
+  const toolIssue = baselineToolIssue(baseline, result);
+  if (toolIssue) return toolIssue;
   return null;
 }
 

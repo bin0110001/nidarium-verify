@@ -34,7 +34,7 @@ import {hookStatus, installHook, removeHook} from './hook.js';
 import {explainFile} from './selector.js';
 import {isSafeRelative, normalizeRelative, sha256Text} from './util.js';
 
-export const VERSION = '0.74.0';
+export const VERSION = '0.75.0';
 
 const HELP = `nidarium-verify ${VERSION}
 
