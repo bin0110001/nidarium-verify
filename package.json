@@ -19,7 +19,10 @@
     "./impact/selector/v1": "./shared/scripts/impact/selector.js",
     "./gate-evidence/v1": "./shared/scripts/gate-evidence.js",
     "./impact/providers/v1": "./shared/scripts/impact/providers.js",
-    "./impact/representation/v1": "./shared/scripts/impact/representation.js"
+    "./impact/representation/v1": "./shared/scripts/impact/representation.js",
+    "./in-flight/v1": "./shared/scripts/in-flight.js",
+    "./outcomes/v1": "./shared/scripts/outcomes.js",
+    "./gate-pair/v1": "./shared/scripts/gate-pair.js"
   },
   "files": [
     "shared/scripts/",

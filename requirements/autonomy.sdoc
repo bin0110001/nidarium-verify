@@ -6,3 +6,33 @@ UID: REQ-AUTO-PROFILE-001
 TITLE: Select trusted local checks from repository evidence
 STATEMENT: Verify shall map repository evidence to an approved verification profile and require fresh results for the exact candidate and integration tree.
 COMMENT: Proposed for the unattended delivery program. Does not grant execution authority.
+
+[REQUIREMENT]
+UID: REQ-AUTO-PROFILE-002
+TITLE: Share active checks across equivalent verification requests
+STATEMENT: >>>
+AC-01. Verify may share one active execution of a mandatory gate across concurrent requests only when all sharing conditions below hold.
+
+AC-02. Verify shall require identical repository identity, base revision, candidate tree, integration tree and approved profile. A difference in any of these shall require fresh execution of every mandatory gate for the distinct request.
+
+AC-03. Verify shall require identical trusted command definitions, arguments, toolchain identity, execution environment and verification policy.
+
+AC-04. Verify shall check freshness for each request both when it joins and when it receives a result. A request may join only a running gate. Completed, expired or previously recorded results shall not satisfy a new request. Joining shall not reset the age of an execution.
+
+AC-05. Verify shall independently resolve and validate each request against trusted definitions. Untrusted repository content shall neither authorize commands nor make requests eligible to share.
+
+AC-06. Verify shall report success only after every mandatory gate for that request has a valid passing result. A missing, unavailable, skipped or incomplete gate shall prevent success.
+
+AC-07. Verify shall invalidate an execution if any bound input, trusted definition, policy, toolchain or environment changes during execution.
+
+AC-08. A failed, interrupted or timed-out execution shall not provide a passing result to any dependent request.
+
+AC-09. Verify shall provide separately attributable evidence for each request identifying its bound inputs, each mandatory gate, execution identity, outcome and freshness at decision time.
+
+AC-10. Cancelling one request shall not interrupt or invalidate an otherwise valid execution still required by another request.
+
+AC-11. If equivalence or freshness cannot be established, Verify shall run independently under the applicable authority or report incomplete verification. It shall never infer a pass from uncertainty.
+
+AC-12. Sharing shall preserve verification authority, required checks and consumer release policy. Sharing alone shall grant no execution or release permission.
+<<<
+COMMENT: Proposed for Verify issue #3 as a refinement of REQ-AUTO-PROFILE-001. See docs/in-flight.md for the host contract and verification scenarios. No execution authority is granted.

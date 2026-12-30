@@ -63,3 +63,57 @@ test('REQ-AW-VERIFY rejects unrecognized failure indicators and malformed plans'
     assert.deepEqual(validateGateEvidence(plan, evidence).reasons, ['invalid-policy']);
   }
 });
+
+test('REQ-AW-VERIFY malformed required cases cannot silently drop a mandatory verdict', () => {
+  for (const requiredCases of [
+    new Map([['smoke', ['absent']]]),
+    Object.create({smoke: ['absent']}),
+    Object.defineProperty({}, 'smoke', {value: ['absent']}),
+    {smoke: Array(1)},
+    {smoke: Object.assign([], {extra: 'absent'})}
+  ]) {
+    const expected = {...fixture.expected, requiredCases};
+    const observation = {...fixture.evidence, binding: expected};
+    assert.deepEqual(validateGateEvidence(expected, observation).reasons, ['invalid-policy']);
+  }
+});
+
+test('REQ-AW-VERIFY mandatory execution evidence must survive serialization', () => {
+  for (const change of [
+    e => e.binding = Object.create(e.binding),
+    e => e.runs[1] = Object.create(e.runs[1]),
+    e => e.runs[1].counts = Object.create(e.runs[1].counts),
+    e => e.runs[1].cases[0] = Object.create(e.runs[1].cases[0]),
+    e => Object.defineProperty(e.runs[1], 'complete', {enumerable:false}),
+    e => Object.defineProperty(e.runs[1].cases[0], 'status', {enumerable:false}),
+    e => Object.defineProperty(e.runs[1].counts, 'errors', {value:1}),
+    e => e.runs[1].cases.failure = true,
+    e => e.runs[1].counts = new Proxy(e.runs[1].counts, {}),
+    e => e.runs.extra = 'failed'
+  ]) {
+    const {expected, evidence} = structuredClone(fixture);
+    change(evidence);
+    assert.equal(validateGateEvidence(expected, evidence).valid, false);
+  }
+});
+
+test('REQ-AW-VERIFY reject computed evidence without invoking getters', () => {
+  for (const [select, key] of [
+    [e => e, 'runs'], [e => e.binding, 'policy'], [e => e.binding.requiredCases, 'unit'],
+    [e => e.runs, '1'], [e => e.runs[1], 'suite'], [e => e.runs[1].counts, 'fail'],
+    [e => e.runs[1].cases, '0'], [e => e.runs[1].cases[0], 'status']
+  ]) {
+    const {expected, evidence} = structuredClone(fixture);
+    Object.defineProperty(select(evidence), key, {get() { throw new Error('unexpected read: ' + key); }});
+    assert.equal(validateGateEvidence(expected, evidence).valid, false, key);
+  }
+});
+
+test('REQ-AW-VERIFY explicit null-prototype result records remain portable', () => {
+  const {expected, evidence} = structuredClone(fixture);
+  const run = evidence.runs[1];
+  for (const value of [evidence, run, run.counts, run.cases[0]]) Object.setPrototypeOf(value, null);
+  const result = validateGateEvidence(expected, evidence);
+  assert.equal(result.valid, true);
+  assert.deepEqual(validateGateEvidence(expected, JSON.parse(JSON.stringify(evidence))), result);
+});
