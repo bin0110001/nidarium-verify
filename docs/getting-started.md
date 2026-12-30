@@ -8,6 +8,12 @@ node shared/scripts/nidarium-verify.js init
 node shared/scripts/nidarium-verify.js doctor
 node shared/scripts/nidarium-verify.js plan --working-tree --config path/to/nidarium-verify.yaml
 node shared/scripts/nidarium-verify.js run --working-tree --format json
+node shared/scripts/nidarium-verify.js syntax --working-tree --format json
+node shared/scripts/nidarium-verify.js static --working-tree --format json
+node shared/scripts/nidarium-verify.js static --plan --working-tree --format json
+node shared/scripts/nidarium-verify.js syntax --baseline baseline.json --working-tree --format json
+node shared/scripts/nidarium-verify.js static --baseline baseline.json --working-tree --format json
+node shared/scripts/nidarium-verify.js providers --format json
 ```
 
 It needs a Git repository with at least one commit and a version 1 configuration. See [test impact analysis](test-impact-analysis.md). The existing TAP, scanning, SBOM and fixture helpers remain available.
@@ -21,6 +27,10 @@ npm ci --offline --ignore-scripts
 npm test
 ```
 
+Real-tool tests skip when their tools are missing. `npm run test:real-tools`
+installs pinned tools and runs them; see
+[real-tool test setup](test-impact-adapters.md#real-tool-test-setup-0660).
+
 The improvement-handoff comparison skips when the sibling Nidarium checkout is absent and NIDARIUM_SOURCE_DIR is unset; this is not source comparison evidence. For the complete source handoff, supply a Nidarium checkout containing the pinned Git objects and run:
 
 ```sh
@@ -31,6 +41,8 @@ node shared/scripts/check-repository-scan-provenance.js ../Nidarium
 ```
 
 Set NIDARIUM_SOURCE_DIR for the source-dependent test when Nidarium is not a sibling. A configured but invalid source is a failure. Fixture tests create isolated temporary data; inspect failures before cleaning any retained fixture. CI configuration is local preparation and is not evidence that hosted CI ran.
+
+`node --test test/packed-install.test.js` checks a clean packed install. It packs this checkout, installs the tarball offline into a temporary directory, and runs the installed command. It publishes nothing.
 
 The local standalone command is `nidarium-verify-tap --log ./check.tap -- node --test test/example.test.js`. It creates a new log and exit record; use a protected location and see [standalone TAP usage](standalone-tap.md) for required-case matching, error semantics and limitations.
 

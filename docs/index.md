@@ -19,6 +19,7 @@ Entry points. Each fact has one home; follow the link rather than copying it.
 ## Requirements
 
 - [Requirement continuity index](requirements-index.md), [status](requirements-status.md), [UID ownership review](uid-ownership-review.md), [ownership records](requirement-ownership.json).
+- [Standalone-expansion reconciliation](standalone-expansion-reconciliation.md) and [archived proposal](archive/standalone-expansion/index.md).
 - [Improvement requirement handoff](improvement-requirement-handoff.md).
 - Source records: [test-impact.sdoc](../requirements/test-impact.sdoc), [quality.sdoc](../requirements/quality.sdoc).
 

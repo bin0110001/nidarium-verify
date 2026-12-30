@@ -72,7 +72,13 @@ function dotnetSources(root, component, files) {
 }
 
 export function discoverProject(root, config) {
-  const files = listRepositoryFiles(root);
+  return discoverProjectFromFiles(root, config, listRepositoryFiles(root));
+}
+
+export function discoverProjectFromFiles(root, config, inputFiles) {
+  const files = sortedUnique(inputFiles
+    .map(normalizeRelative)
+    .filter((file) => !file.startsWith('.nidarium-verify/')));
   const fileSet = new Set(files);
   const testById = new Map();
   const components = [];

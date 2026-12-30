@@ -25,7 +25,7 @@ function pythonRoots(components) {
   ]).filter(Boolean))].sort((left, right) => left.localeCompare(right, 'en'));
 }
 
-function parseFile({root, file, pythonResult, fileSet, edges, dynamic, unresolved, roots}) {
+function parseFile({root, file, pythonResult, fileSet, edges, dynamic, unresolved, unresolvedEdges, roots}) {
   let text;
   try {
     if (fs.statSync(path.join(root, file)).size > MAX_FILE_BYTES) {
@@ -41,7 +41,10 @@ function parseFile({root, file, pythonResult, fileSet, edges, dynamic, unresolve
     if (scanned.dynamic) dynamic.add(file);
     for (const specifier of scanned.specifiers) {
       const resolved = resolveJavaScriptSpecifier(file, specifier, fileSet);
-      if (resolved.unresolved) unresolved.add(file);
+      if (resolved.unresolved) {
+        unresolved.add(file);
+        unresolvedEdges.push({from: file, specifier});
+      }
       addEdge(edges.dependencies, edges.dependents, file, resolved.target);
     }
     return;
@@ -65,7 +68,7 @@ function parseFile({root, file, pythonResult, fileSet, edges, dynamic, unresolve
   }
 }
 
-export function buildGraph({root, discovery, config, env = process.env}) {
+export function buildGraph({root, toolRoot = root, discovery, config, env = process.env}) {
   const nodes = new Set([
     ...discovery.components.flatMap((component) => component.sourceFiles),
     ...discovery.tests.map((test) => test.path),
@@ -73,13 +76,14 @@ export function buildGraph({root, discovery, config, env = process.env}) {
   ]);
   const fileSet = new Set([...discovery.fileSet, ...nodes]);
   const pythonFiles = [...nodes].filter((file) => isPythonFile(file) && fs.existsSync(path.join(root, file)));
-  const pythonResult = parsePythonSources({root, files: pythonFiles, config, env});
+  const pythonResult = parsePythonSources({root, toolRoot, files: pythonFiles, config, env});
   const edges = {dependencies: new Map(), dependents: new Map()};
   const dynamic = new Set();
   const unresolved = new Set();
+  const unresolvedEdges = [];
   const roots = pythonRoots(discovery.components);
   for (const file of [...nodes].sort((left, right) => left.localeCompare(right, 'en'))) {
-    parseFile({root, file, pythonResult, fileSet, edges, dynamic, unresolved, roots});
+    parseFile({root, file, pythonResult, fileSet, edges, dynamic, unresolved, unresolvedEdges, roots});
   }
   const csharpEntries = [];
   for (const file of nodes) {
@@ -148,6 +152,7 @@ export function buildGraph({root, discovery, config, env = process.env}) {
     dependents: edges.dependents,
     dynamic,
     unresolved,
+    unresolvedEdges,
     python: {
       available: pythonResult.available,
       reason: pythonResult.reason,

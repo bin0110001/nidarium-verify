@@ -13,7 +13,11 @@ export const DEFAULT_CONFIG_NAMES = [
 ];
 
 const MODES = new Set(['affected', 'smoke', 'full']);
-const ADAPTERS = new Set(['node', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'godot', 'command']);
+const TOOL_VERSION_KEYS = new Set(['node', 'python', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'godot']);
+export const ADAPTERS = ['node', 'pytest', 'vitest', 'jest', 'playwright', 'dotnet', 'cargo', 'godot', 'command'];
+const ADAPTER_SET = new Set(ADAPTERS);
+const STATIC_CATEGORIES = new Set(['syntax', 'format', 'lint', 'typecheck', 'complexity', 'custom']);
+const STATIC_PARSERS = new Set(['location-lines']);
 
 function fail(message) {
   throw new ConfigError(message);
@@ -106,7 +110,7 @@ export function loadConfig(root, requested) {
 
 export function validateConfig(input, source = '<configuration>') {
   const root = object(input, 'configuration');
-  keys(root, ['version', 'selection', 'components', 'mappings', 'full_suite_triggers', 'fixtures', 'regression', 'execution'], 'configuration');
+  keys(root, ['version', 'selection', 'components', 'mappings', 'full_suite_triggers', 'fixtures', 'regression', 'execution', 'static_checks', 'tool_versions'], 'configuration');
   if (root.version !== 1) fail(`${source}: version must be 1`);
 
   const selectionInput = root.selection === undefined ? {} : object(root.selection, 'selection');
@@ -134,18 +138,19 @@ export function validateConfig(input, source = '<configuration>') {
   const components = root.components.map((entry, index) => {
     const where = `components[${index}]`;
     const component = object(entry, where);
-    keys(component, ['id', 'source', 'tests', 'adapter', 'command', 'success_pattern', 'timeout_seconds', 'smoke', 'triggers', 'fixtures', 'python_roots', 'project'], where);
+    keys(component, ['id', 'source', 'tests', 'adapter', 'command', 'version_command', 'success_pattern', 'timeout_seconds', 'smoke', 'triggers', 'fixtures', 'python_roots', 'project'], where);
     const id = nonEmptyString(component.id, `${where}.id`);
     if (ids.has(id)) fail(`${where}.id "${id}" is duplicated`);
     ids.add(id);
     const adapter = component.adapter;
-    if (!ADAPTERS.has(adapter)) fail(`${where}.adapter must be node, pytest, vitest, jest, playwright, dotnet, cargo, godot or command`);
+    if (!ADAPTER_SET.has(adapter)) fail(`${where}.adapter must be ${ADAPTERS.slice(0, -1).join(', ')} or ${ADAPTERS.at(-1)}`);
     const result = {
       id,
       source: globList(component.source ?? [], `${where}.source`, {allowEmpty: false}),
       tests: globList(component.tests ?? [], `${where}.tests`, {allowEmpty: false}),
       adapter,
       command: component.command === undefined ? null : stringList(component.command, `${where}.command`, {allowEmpty: false}),
+      version_command: component.version_command === undefined ? null : stringList(component.version_command, `${where}.version_command`, {allowEmpty: false}),
       success_pattern: component.success_pattern === undefined ? null : nonEmptyString(component.success_pattern, `${where}.success_pattern`),
       timeout_seconds: component.timeout_seconds === undefined ? null : positiveInteger(component.timeout_seconds, `${where}.timeout_seconds`),
       smoke: globList(component.smoke ?? [], `${where}.smoke`),
@@ -172,6 +177,47 @@ export function validateConfig(input, source = '<configuration>') {
   const fixtures = globList(root.fixtures ?? [], 'fixtures');
   const triggers = globList(root.full_suite_triggers ?? [], 'full_suite_triggers');
 
+  if (root.static_checks !== undefined && (!Array.isArray(root.static_checks) || root.static_checks.length === 0)) {
+    fail('static_checks must be a non-empty list');
+  }
+  const staticIds = new Set();
+  const staticChecks = (root.static_checks ?? []).map((entry, index) => {
+    const where = `static_checks[${index}]`;
+    const check = object(entry, where);
+    keys(check, ['id', 'category', 'command', 'version_command', 'files', 'parser'], where);
+    const id = nonEmptyString(check.id, `${where}.id`);
+    if (staticIds.has(id)) fail(`${where}.id "${id}" is duplicated`);
+    staticIds.add(id);
+    if (!STATIC_CATEGORIES.has(check.category)) {
+      fail(`${where}.category must be one of syntax, format, lint, typecheck, complexity or custom`);
+    }
+    const parser = check.parser ?? 'location-lines';
+    if (!STATIC_PARSERS.has(parser)) fail(`${where}.parser must be location-lines`);
+    return {
+      id,
+      category: check.category,
+      command: stringList(check.command, `${where}.command`, {allowEmpty: false}),
+      version_command: check.version_command === undefined ? null : stringList(check.version_command, `${where}.version_command`, {allowEmpty: false}),
+      files: globList(check.files, `${where}.files`, {allowEmpty: false}),
+      parser
+    };
+  });
+
+  const toolVersionsInput = root.tool_versions === undefined ? {} : object(root.tool_versions, 'tool_versions');
+  const toolVersions = {};
+  for (const [name, expected] of Object.entries(toolVersionsInput)) {
+    const componentId = name.startsWith('component:') ? name.slice('component:'.length) : null;
+    const staticId = name.startsWith('static:') ? name.slice('static:'.length) : null;
+    if (!TOOL_VERSION_KEYS.has(name)
+      && !(componentId !== null && ids.has(componentId))
+      && !(staticId !== null && staticIds.has(staticId))) {
+      if (componentId !== null) fail(`tool_versions has unknown component "${componentId}"`);
+      if (staticId !== null) fail(`tool_versions has unknown static check "${staticId}"`);
+      fail(`tool_versions has unknown key "${name}"`);
+    }
+    toolVersions[name] = nonEmptyString(expected, `tool_versions.${name}`).trim();
+  }
+
   if (root.mappings !== undefined && !Array.isArray(root.mappings)) fail('mappings must be a list');
   const mappings = (root.mappings ?? []).map((entry, index) => {
     const where = `mappings[${index}]`;
@@ -191,5 +237,5 @@ export function validateConfig(input, source = '<configuration>') {
     before_stable_release: regressionInput.before_stable_release === undefined ? null : nonEmptyString(regressionInput.before_stable_release, 'regression.before_stable_release')
   };
 
-  return {version: 1, selection, execution, components, mappings, full_suite_triggers: triggers, fixtures, regression};
+  return {version: 1, selection, execution, components, mappings, full_suite_triggers: triggers, fixtures, regression, static_checks: staticChecks, tool_versions: toolVersions};
 }

@@ -14,3 +14,22 @@ jobs:
           node-version: 22
       - run: npm ci --offline --ignore-scripts
       - run: npm test
+  real-tools:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1 libxcursor1 libxinerama1 libxrandr2 libxi6 libgl1 libasound2t64
+      - name: Run real-tool staged tests with pinned tools
+        shell: bash
+        run: node scripts/setup-real-tools.js --dest "${{ runner.temp }}/nidarium-verify-tools" -- node --test test/impact/real-tools-staged.test.js test/impact/pytest-real.test.js test/impact/godot.test.js

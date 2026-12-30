@@ -1,6 +1,6 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.30.0",
+  "version": "0.74.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -17,7 +17,9 @@
     "./impact/v1": "./shared/scripts/impact/engine.js",
     "./impact/config/v1": "./shared/scripts/impact/config.js",
     "./impact/selector/v1": "./shared/scripts/impact/selector.js",
-    "./gate-evidence/v1": "./shared/scripts/gate-evidence.js"
+    "./gate-evidence/v1": "./shared/scripts/gate-evidence.js",
+    "./impact/providers/v1": "./shared/scripts/impact/providers.js",
+    "./impact/representation/v1": "./shared/scripts/impact/representation.js"
   },
   "files": [
     "shared/scripts/",
@@ -28,6 +30,7 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:real-tools": "node scripts/setup-real-tools.js -- node --test test/impact/real-tools-staged.test.js test/impact/pytest-real.test.js test/impact/godot.test.js",
     "verify:affected": "node shared/scripts/nidarium-verify.js run --working-tree",
     "command-provenance:check": "node shared/scripts/check-command-provenance.js"
   },

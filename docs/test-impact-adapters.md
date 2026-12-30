@@ -3,7 +3,78 @@
 The selector is language-neutral at the file level. A component chooses an
 adapter for test execution and the dependency scanner is chosen from the file
 extension. Adapters are replaceable; adding a runner does not change the
-selection rules or the evidence schema.
+selection rules or the evidence schema. Each executed component records its
+resolved tool identity as `tool: {name, version, source}` in evidence. During a
+staged run, project files come from the staged snapshot, but tools and
+installed dependencies outside the Git index come from the worktree or host;
+see [staged tools](test-impact-analysis.md#comparison-scopes).
+
+## Provider declarations (0.39.0)
+
+`nidarium-verify providers [--format json]` lists one declaration for each
+built-in test adapter and the `node-syntax` and `configured-static` static
+providers. A declaration
+gives its identifier, version, category, languages, files, tool commands, tool
+modules, file prerequisites, configuration schema (`required` and optional
+adapter keys), minimum safe scope, incremental capability, fallback, timeout,
+result parser and baseline support. The command reads built-in data only: it
+needs no repository or configuration and runs no command. `syntax --plan` and
+`static --plan` list the work for those providers without running commands.
+
+`tool_commands` lists the executable commands. `tool_modules` lists modules
+that a command must load; the Python adapter runs `python -m pytest`.
+`file_prerequisites` lists repository paths that the adapter resolves under
+the repository root or the project directory. For test adapters, `fallback`
+lists the selector's conservative expansions: an unknown dependency, a missing
+dependent or a deleted file expands to the owning component; a shared fixture
+without a dependent expands to its owning components, or the full suite when no
+component owns it; build or configuration changes, unmapped files and
+full-suite triggers expand to the full suite. Test adapters use the precedence
+`--timeout`, `component.timeout_seconds`, `execution.timeout_seconds` with a
+default of 900 seconds. The `node-syntax` and `configured-static` static
+providers declare `missing-tool`, `unsupported`, `parser-failure` and
+`incomplete` outcomes, a `file` minimum safe scope and a 30 second `--timeout`
+default. `node-syntax` uses the `node-syntax-error` parser and `configured-static`
+uses `location-lines`.
+
+These declarations cover the existing test adapters and the two static
+providers. Provider-backed planning, the remaining static providers and full
+baseline-aware findings are not implemented (`REQ-VIMP-014` to
+`REQ-VIMP-016`). `baseline_support` is `true` for `configured-static` (`static --baseline`,
+0.45.0) and `node-syntax` (`syntax --baseline`, 0.46.0), and `false` for every
+other provider. `command` and `configured-static` declare no fixed languages
+or tool commands because the configuration selects them; `cargo`, `dotnet`
+and `godot` declare the component as the minimum safe scope because they run
+the project. `node-syntax` results also record `analyzer: {id: "node",
+version}`; syntax baselines require the same analyzer identity (0.47.0).
+
+Every provider declaration has a `staged` object with `supported`,
+`snapshot` and `host`. `supported` states whether the provider runs against a
+snapshot of the Git index. `snapshot` lists the inputs that come from the
+staged index; `host` lists the tools, installed dependencies, caches or local
+state that come from the worktree or host. The token vocabulary is closed:
+
+- `snapshot`: `config`, `source`, `tests`, `graph`, `project`, `script`,
+  `changed_files`.
+- `host`: `node_runtime`, `node_modules`, `browsers`, `python`, `pytest`,
+  `dotnet`, `package_cache`, `cargo`, `godot`, `executable`, `baseline`.
+
+Every configured test adapter declares `supported: true`. Test adapters list
+`config`, `source`, `tests` and `graph`, plus `project` for `dotnet`, `cargo`
+and `godot` or `script` for `command`. Their `host` inputs list only adapter
+tools, installed dependencies and caches. Staged planning and runs do not read
+worktree local selection state: regression cases, coverage map and Graphify
+edges are local files in `.nidarium-verify/` and are not part of the staged
+snapshot (`0.70.0`). `node-syntax` and `configured-static` also declare staged
+support: `node-syntax` reads `changed_files` from the snapshot, and
+`configured-static` reads `config` and `changed_files`; both read `baseline`
+from the worktree.
+A staged run rejects a selected adapter without staged support (exit 4) before
+it starts a tool (`0.68.0`). `plan --staged` reports the selected adapters'
+staged support in its `staged` block and human output, and `doctor` reports a
+`staged-adapters` check (`0.69.0`). The provider output schema stays
+`nidarium-verify-providers/v1`; fields added to v1, including `staged`, are
+additive, and consumers must ignore unknown fields.
 
 Each adapter records `failed_tests` for the component where its tool prints
 names. Node TAP titles with the failed file from the TAP `location`, pytest
@@ -52,11 +123,13 @@ exit codes still decide it.
 - Execution: `python -m pytest <files>` with `-p no:cacheprovider`, no color
   and quiet output, or the component's configured command. The adapter needs a
   pytest result summary, not only an exit code. Exit code 5 is reported as no
-  tests collected.
+  tests collected. With `--staged`, pytest runs in the staged snapshot and
+  reads the interpreter and pytest module from the worktree or host.
 - The destination suite tests the adapter command and summary path with a
   synthetic interpreter command. A focused test runs the adapter against a
-  real pytest for a passing and a failing test when the host has one, and
-  skips with the reason when no candidate interpreter has pytest. A local pilot on 2026-12-11 used Python
+  real pytest for a passing and a failing test when the host has one. A
+  real-tool staged test runs pytest on staged content when available. Both
+  skip with the reason when no candidate interpreter has pytest. A local pilot on 2026-12-11 used Python
   3.15.2 and pytest 9.2.0 in a repository `.venv`. It covered a `src/`
   layout with `python_roots: [src]` and a flat layout with root modules.
   Selection found direct and transitive tests, a deleted source expanded to
@@ -72,9 +145,12 @@ exit codes still decide it.
 - Extensions: the same JavaScript and TypeScript set as the Node adapter.
 - Dependency extraction and selection use the Node scanner.
 - Vitest runs the installed `node_modules/vitest` binary with
-  `--reporter=json --outputFile` and reads the report file.
+  `--reporter=json --outputFile` and reads the report file. With `--staged`,
+  Vitest runs on staged content and resolves the binary from worktree
+  `node_modules`.
 - Jest runs the installed `node_modules/jest` binary with `--json
-  --outputFile --runTestsByPath --ci`.
+  --outputFile --runTestsByPath --ci`. With `--staged`, Jest runs on staged
+  content and resolves the binary from worktree `node_modules`.
 - Counts come from the JSON report. A missing tool, missing report or parse
   failure is `incomplete`, not a skip.
 - The adapter does not accept a configured `command`; use the command adapter
@@ -89,7 +165,9 @@ exit codes still decide it.
 - Dependency extraction and selection use the Node scanner.
 - Playwright runs the installed `node_modules/@playwright/test` binary with
   `test --reporter=json` and reads the report file named by
-  `PLAYWRIGHT_JSON_OUTPUT_NAME`.
+  `PLAYWRIGHT_JSON_OUTPUT_NAME`. With `--staged`, Playwright runs on staged
+  content, resolves the binary from worktree `node_modules` and sets
+  `NODE_PATH` to that folder so a staged test file can import `@playwright/test`.
 - Counts come from the report `stats`: `expected` and `flaky` are passed,
   `unexpected` is failed and `skipped` is skipped.
 - A missing tool, missing report or parse failure is `incomplete`, not a skip.
@@ -119,6 +197,9 @@ exit codes still decide it.
 - The adapter runs `dotnet test <project> --results-directory ... --logger
   "trx;LogFileName=report.trx"`. The SDK command is `dotnet` from
   `NIDARIUM_VERIFY_DOTNET` or PATH, or the `execution.dotnet` array.
+- With `--staged`, .NET runs on staged content, with the project path and
+  working directory from the snapshot and the SDK command from
+  `execution.dotnet`, `NIDARIUM_VERIFY_DOTNET` or PATH.
 - Counts come from TRX `<UnitTestResult>` outcomes: `Passed` is passed,
   `NotExecuted` and `Inconclusive` are skipped, and any other outcome is
   failed.
@@ -147,6 +228,10 @@ exit codes still decide it.
 - The adapter runs `cargo test --manifest-path <Cargo.toml> --no-fail-fast`.
   It finds cargo through `CARGO`, PATH or `CARGO_HOME/bin`, or uses the
   `execution.cargo` array.
+- With `--staged`, Cargo runs on staged content, with the manifest path and
+  working directory from the snapshot and the command from `execution.cargo`,
+  `CARGO`, PATH or `CARGO_HOME/bin`. Cargo writes `Cargo.lock` and `target/`
+  inside the disposable snapshot, so the worktree is not changed.
 - Counts come from each `test result:` summary line: passed, failed and
   ignored (skipped) are summed. Cargo writes `Cargo.lock` and `target/`; add
   both to `.gitignore` so the run does not change the workspace digest.
@@ -182,15 +267,28 @@ exit codes still decide it.
 - Exit codes with failing results mark the run failed. Exit 101 (orphan nodes,
   tests passed) is passed. 103 (headless refused), 104 (unsupported Godot
   version) and 105 (script parse error) are `incomplete`. A missing Godot,
-  missing report or timeout is also `incomplete`.
+  missing report, failed staged project import or timeout is also `incomplete`.
+- With `--staged`, Godot first runs `godot --headless --path <project dir>
+  --import` in the disposable snapshot, then runs GdUnit4 on staged content.
+  The project path and working directory come from the snapshot, and the
+  command comes from `execution.godot`, `GODOT` or PATH. The import writes the
+  `.godot/` cache inside the snapshot, so a project that ignores `.godot/`
+  works without staging a generated class cache. The temporary report
+  directory is also inside the snapshot, so the worktree is not changed.
 - Godot 4 creates a `.godot/` cache. Add it to `.gitignore`, or the run can
   change the workspace digest. `doctor` warns when it is not ignored. The
   temporary report directory is removed after the run.
 - The project must contain the GdUnit4 addon at
   `addons/gdUnit4/bin/GdUnitCmdTool.gd`; `doctor` checks this path.
-- The real-tool test runs Godot with a stub command script in a disposable
-  project. It checks the headless launch, arguments and JUnit parsing, not the
-  GdUnit4 addon itself. It skips with the reason when Godot is not found.
+- The real-tool tests run Godot with a stub command script and with the real
+  GdUnit4 addon. The stub test checks the headless launch, arguments and JUnit
+  parsing without the addon. The real-addon staged test reads `GDUNIT4_ADDON`,
+  which points to a GdUnit4 checkout or its `addons/gdUnit4` directory. Its
+  fixture ignores `.godot/` and stages no generated class cache. Both skip
+  with the reason when Godot is not found. The real-addon test also skips when
+  `GDUNIT4_ADDON` is missing or invalid. Run `npm run test:real-tools` to
+  install the pinned tools and run these tests (see
+  [real-tool test setup](#real-tool-test-setup-0660)).
 
 ### Generic command groups
 
@@ -211,6 +309,10 @@ adapter.
 - `success_pattern` is mandatory. A zero exit without a matching line is
   `incomplete`.
 - The command is executed without a shell. Use an executable plus arguments.
+- With `--staged`, the command runs in the staged snapshot with staged `{tests}`
+  paths. Executables come from `PATH` or an absolute host path; a relative
+  script path resolves in the snapshot, so the script must be staged. The
+  snapshot has no untracked files or `node_modules`.
 
 ### Explicit mappings
 
@@ -227,10 +329,49 @@ mappings:
 A mapping that matches no discovered test is a configuration error. A mapped
 change does not also need a graph fallback.
 
+## Real-tool test setup (0.66.0)
+
+The real-tool tests in `test/impact/real-tools-staged.test.js`,
+`test/impact/pytest-real.test.js` and `test/impact/godot.test.js` skip with a
+reason when a tool is missing. `npm run test:real-tools` installs pinned tools
+and runs these three files:
+
+```sh
+npm run test:real-tools
+node scripts/setup-real-tools.js --dest path/to/tools -- node --test test/impact/real-tools-staged.test.js
+```
+
+The setup script installs these pinned tools:
+
+| Tool | Pin |
+| --- | --- |
+| Godot | `4.8-stable` (Windows and Linux x86-64 zips) |
+| GdUnit4 | `6.2.3` (tag archive) |
+| pytest | `9.2.0` (in a virtual environment) |
+| Vitest | `5.1.2` (in `node_modules`) |
+| Jest | `30.5.2` (in `node_modules`) |
+| `@playwright/test` | `1.66.0` (in `node_modules`) |
+
+The script needs Python 3, npm and network access. It checks each archive
+against a pinned SHA-512 value from the Godot release checksum file and the
+GdUnit4 archive. It reuses a verified tool on later runs. The default folder is
+`.nidarium-verify/real-tools`, which Git ignores; use `--dest DIR` for another
+folder. The Node test tools are installed with `npm install --no-save
+--package-lock=false --ignore-scripts`, so `package.json` and `package-lock.json`
+do not change. The script sets `GODOT`, `GDUNIT4_ADDON` and
+`NIDARIUM_VERIFY_PYTHON` for the command after `--`. Without a command, the
+script prints a JSON summary that includes their paths.
+
+The `real-tools` job in `.github/workflows/ci.yml` runs the same script and
+tests on Windows and Ubuntu. CI configuration is local preparation, not
+evidence that hosted CI ran. A skipped test stays a skip and is not a pass.
+
 ## Not implemented
 
-Graphify-backed dependency providers and runtime coverage mapping remain
-subsequent work. Until then:
+Graphify support is a recommendation-only edge import and runtime coverage
+mapping is a consumer-supplied map of tests to files; both are described in the
+analysis guide and neither replaces the deterministic graph. For suites they do
+not cover:
 
 - configure those suites with the command adapter;
 - add explicit mappings for cross-language or asset dependencies;

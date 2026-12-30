@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {runVerification} from '../../shared/scripts/impact/engine.js';
 import {
   config,
   makeRepo,
@@ -57,11 +58,17 @@ test('Incremental scope starts from the last successful snapshot and never claim
   assert.equal(incremental.scope.kind, 'incremental');
   assert.equal(incremental.scope.delivery, false);
   assert.deepEqual(incremental.changes.map((change) => change.path), ['src/other.js']);
+  assert.deepEqual(incremental.changes[0].ranges, [{start: 1, end: 1}]);
   run = repo.run(['run', '--incremental', '--format', 'json']);
   assert.equal(run.status, 0, run.stderr);
   const settled = plan(repo, ['--incremental']);
   assert.equal(settled.changes.length, 0);
   assert.equal(settled.selection.selected_count, 0);
+  repo.write({'src/util.js': 'export const value = 3;\n'});
+  const dirtyAgain = plan(repo, ['--incremental']);
+  const util = dirtyAgain.changes.find((change) => change.path === 'src/util.js');
+  assert.ok(util);
+  assert.ok(!('ranges' in util), 'a file already dirty at snapshot time has no ranges');
 });
 
 test('Delivery scope includes multiple commits and uncommitted work', (t) => {
@@ -78,6 +85,7 @@ test('Delivery scope includes multiple commits and uncommitted work', (t) => {
   assert.ok(delivery.changes.some((change) => change.path === 'src/util.js'));
   assert.ok(delivery.changes.some((change) => change.path === 'src/other.js'));
   assert.ok(delivery.changes.some((change) => change.path === 'tests/other.test.js'));
+  assert.deepEqual(delivery.changes.find((change) => change.path === 'src/other.js').ranges, [{start: 1, end: 1}]);
   assert.ok(delivery.selection.tests.some((entry) => entry.path === 'tests/util.test.js'));
   assert.ok(delivery.selection.tests.some((entry) => entry.path === 'tests/other.test.js'));
 });
@@ -185,6 +193,58 @@ test('Stacked staged and unstaged changes are reported together', (t) => {
   repo.write({'src/other.js': 'export const other = 2;\n'});
   const result = plan(repo);
   assert.deepEqual(result.changes.map((change) => change.path).sort(), ['src/other.js', 'src/util.js']);
+});
+
+test('Staged scope reports only staged changes and leaves the worktree unchanged', (t) => {
+  const repo = makeRepo(t, files());
+  repo.write({'src/util.js': 'export const value = 2;\n'});
+  repo.git('add', 'src/util.js');
+  repo.write({
+    'src/other.js': 'export const other = 2;\n',
+    'src/untracked.js': 'export const untracked = 1;\n'
+  });
+  const otherBefore = fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8');
+  const statusBefore = repo.git('status', '--porcelain');
+
+  const result = repo.run(['plan', '--staged', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.scope.kind, 'staged');
+  assert.equal(output.scope.delivery, false);
+  assert.equal(output.scope.incremental, false);
+  assert.deepEqual(output.changes.map((change) => change.path), ['src/util.js']);
+  assert.deepEqual(output.changes[0].ranges, [{start: 1, end: 1}]);
+  assert.deepEqual(output.staged, {supported: true, unsupported_adapters: []});
+  assert.ok(output.selection.tests.some((entry) => entry.path === 'tests/util.test.js'));
+  assert.equal(fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8'), otherBefore);
+  assert.equal(repo.git('status', '--porcelain'), statusBefore);
+
+  const human = repo.run(['plan', '--staged']);
+  assert.equal(human.status, 0, human.stderr || human.stdout);
+  assert.match(human.stdout, /Scope: staged, HEAD [0-9a-f]+/);
+  assert.match(human.stdout, /Changed files: 1/);
+  assert.match(human.stdout, /Staged run: supported/);
+  assert.equal(fs.readFileSync(path.join(repo.root, 'src/other.js'), 'utf8'), otherBefore);
+});
+
+test('Staged scope is limited to plan, syntax, run and static and rejects other scopes', (t) => {
+  const repo = makeRepo(t, files());
+  repo.write({'src/util.js': 'export const value = 2;\n'});
+  repo.git('add', 'src/util.js');
+  for (const args of [
+    ['explain', '--staged', '--file', 'src/util.js'],
+    ['plan', '--staged', '--working-tree'],
+    ['plan', '--staged', '--base', 'main'],
+    ['syntax', '--staged', '--base', 'main'],
+    ['run', '--staged', '--base', 'main']
+  ]) {
+    const result = repo.run(args);
+    assert.equal(result.status, 4, result.stderr || result.stdout);
+  }
+  let result = repo.run(['explain', '--staged', '--file', 'src/util.js']);
+  assert.match(result.stderr, /--staged is only supported for plan, syntax, run and static/);
+  result = repo.run(['plan', '--staged', '--base', 'main']);
+  assert.match(result.stderr, /--staged cannot be combined with another scope/);
 });
 
 test('Missing history is an explicit configuration-scope failure', (t) => {

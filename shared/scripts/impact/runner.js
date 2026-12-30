@@ -22,6 +22,23 @@ function timeoutMs(config, component, override) {
   return seconds * 1000;
 }
 
+const versionProbes = new Map();
+
+function probeVersion(command, args, pattern = null) {
+  const key = JSON.stringify([command, ...args]);
+  if (versionProbes.has(key)) return versionProbes.get(key);
+  const probe = spawnSync(command, args, {encoding: 'utf8', timeout: 15000, windowsHide: true});
+  let version = null;
+  if (!probe.error && probe.status === 0) {
+    const lines = String(probe.stdout ?? '').split(/\r?\n/).map((entry) => entry.trim()).filter(Boolean);
+    const line = pattern ? lines.find((entry) => pattern.test(entry)) : lines[0];
+    if (line) version = pattern ? pattern.exec(line)?.[1] ?? null : line;
+  }
+  const result = {version, started: !probe.error};
+  versionProbes.set(key, result);
+  return result;
+}
+
 function output(result, env, limit) {
   return redactLog(`${result.stdout ?? ''}${result.stderr ?? ''}`, env).slice(-limit);
 }
@@ -196,8 +213,8 @@ function nodeRun({root, config, component, tests, timeout, env}) {
   };
 }
 
-function pytestRun({root, config, component, tests, timeout, env}) {
-  const interpreter = findPython({root, config, env});
+function pytestRun({root, toolRoot, config, component, tests, timeout, env}) {
+  const interpreter = findPython({root: toolRoot ?? root, config, env});
   if (!interpreter) {
     return {adapter: 'pytest', status: 'incomplete', reason: 'Python interpreter was not found', runs: [], counts: {}, duration_ms: 0};
   }
@@ -253,7 +270,7 @@ function pytestRun({root, config, component, tests, timeout, env}) {
   };
 }
 
-export function resolveNodeTool(root, name) {
+function resolveNodeToolInfo(root, name) {
   const manifestPath = path.join(root, 'node_modules', name, 'package.json');
   if (!fs.existsSync(manifestPath)) return null;
   let manifest;
@@ -268,11 +285,19 @@ export function resolveNodeTool(root, name) {
     : (manifest.bin?.[name] ?? entries.find((value) => typeof value === 'string'));
   if (!bin) return null;
   const script = path.resolve(path.dirname(manifestPath), bin);
-  return fs.existsSync(script) ? script : null;
+  if (!fs.existsSync(script)) return null;
+  return {
+    script,
+    version: typeof manifest.version === 'string' && manifest.version.trim() !== '' ? manifest.version : null
+  };
 }
 
-function jsonReportRun({root, config, component, tests, timeout, env, name}) {
-  const script = resolveNodeTool(root, name);
+export function resolveNodeTool(root, name) {
+  return resolveNodeToolInfo(root, name)?.script ?? null;
+}
+
+function jsonReportRun({root, toolRoot, config, component, tests, timeout, env, name}) {
+  const script = resolveNodeTool(toolRoot ?? root, name);
   if (!script) {
     return {adapter: name, status: 'incomplete', reason: `${name} is not installed in node_modules`, runs: [], counts: {}, duration_ms: 0};
   }
@@ -340,8 +365,8 @@ function jsonReportRun({root, config, component, tests, timeout, env, name}) {
   };
 }
 
-function playwrightRun({root, config, component, tests, timeout, env}) {
-  const script = resolveNodeTool(root, '@playwright/test');
+function playwrightRun({root, toolRoot, config, component, tests, timeout, env}) {
+  const script = resolveNodeTool(toolRoot ?? root, '@playwright/test');
   if (!script) {
     return {adapter: 'playwright', status: 'incomplete', reason: '@playwright/test is not installed in node_modules', runs: [], counts: {}, duration_ms: 0};
   }
@@ -354,9 +379,11 @@ function playwrightRun({root, config, component, tests, timeout, env}) {
   for (const chunk of chunks(tests, CHUNK_SIZE)) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'nidarium-verify-playwright-'));
     const reportPath = path.join(directory, 'report.json');
+    const modules = path.join(toolRoot ?? root, 'node_modules');
+    const nodePath = [modules, env.NODE_PATH].filter(Boolean).join(path.delimiter);
     const execution = spawn(root, process.execPath, [script, 'test', '--reporter=json', ...chunk], {
       timeout,
-      env: {...env, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath},
+      env: {...env, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath, NODE_PATH: nodePath},
       maxOutput: config.execution.max_output_bytes
     });
     let report = null;
@@ -634,7 +661,7 @@ function junitReport(directory) {
   return null;
 }
 
-function godotRun({root, config, component, tests, timeout, env}) {
+function godotRun({root, config, component, tests, timeout, env, staged = false}) {
   const base = config.execution.godot ?? (env.GODOT ? [env.GODOT] : ['godot']);
   const projectFile = path.join(root, component.project);
   if (!fs.existsSync(projectFile)) {
@@ -654,9 +681,40 @@ function godotRun({root, config, component, tests, timeout, env}) {
     }
     suiteArgs.push('-a', suite);
   }
+  const projectArgument = path.relative(root, projectDirectory) || '.';
+  if (staged) {
+    const importCommand = [...base, '--headless', '--path', projectArgument, '--import'];
+    const imported = spawn(root, importCommand[0], importCommand.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
+    if (imported.result.error || imported.timed_out) {
+      return {
+        adapter: 'godot',
+        command: importCommand,
+        status: 'incomplete',
+        reason: imported.timed_out
+          ? 'Godot project import timed out'
+          : imported.result.error?.code === 'ENOENT'
+            ? `godot command was not found (${base[0]}); install Godot 4 or set GODOT or execution.godot`
+            : `Godot project import failed to start: ${imported.result.error?.message ?? 'unknown error'}`,
+        runs: [{tests: tests.length, status: 'incomplete', duration_ms: imported.duration_ms, output: imported.output}],
+        counts: {},
+        duration_ms: imported.duration_ms
+      };
+    }
+    if (imported.result.status !== 0) {
+      return {
+        adapter: 'godot',
+        command: importCommand,
+        status: 'incomplete',
+        reason: `Godot project import failed (exit code ${imported.result.status})`,
+        runs: [{tests: tests.length, status: 'incomplete', exit_code: imported.result.status, duration_ms: imported.duration_ms, output: imported.output}],
+        counts: {},
+        duration_ms: imported.duration_ms
+      };
+    }
+  }
   const reportDirectory = fs.mkdtempSync(path.join(projectDirectory, '.nidarium-verify-gdunit-'));
   const reportRes = `res://${path.relative(projectDirectory, reportDirectory).split(path.sep).join('/')}`;
-  const command = [...base, '--headless', '--path', projectDirectory, '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '--ignoreHeadlessMode', ...suiteArgs, '-rd', reportRes, '-c'];
+  const command = [...base, '--headless', '--path', projectArgument, '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '--ignoreHeadlessMode', ...suiteArgs, '-rd', reportRes, '-c'];
   const execution = spawn(root, command[0], command.slice(1), {timeout, env, maxOutput: config.execution.max_output_bytes});
   let report = null;
   try {
@@ -761,7 +819,87 @@ function commandRun({root, config, component, tests, timeout, env}) {
   };
 }
 
-export function runSelection({root, config, selection, env = process.env, timeout = null}) {
+const PYTEST_VERSION = /^pytest\s+(\S+)/;
+const CARGO_VERSION = /^cargo\s+(\S+)/;
+const COMMAND_VERSION = /(\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?)/;
+
+// Probe a configured command executable. A component or static check can give
+// an explicit version_command when the executable does not print its version
+// with --version.
+export function configuredCommandTool(command, {name = 'command', versionCommand = null} = {}) {
+  const probe = Array.isArray(versionCommand) && versionCommand.length > 0
+    ? versionCommand
+    : Array.isArray(command) && command.length > 0 ? [command[0], '--version'] : null;
+  const version = probe ? probeVersion(probe[0], probe.slice(1), COMMAND_VERSION).version : null;
+  return {name, version, source: 'config'};
+}
+
+// Resolve one executable from configuration, an environment override or the
+// host default, and probe its version when the command has no extra arguments.
+function executableTool(name, {configured = null, fromEnv = null, versionArgs, pattern = null}) {
+  const base = configured ?? (fromEnv ? [fromEnv] : [name]);
+  const origin = configured ? 'config' : fromEnv ? 'environment' : 'host';
+  if (base.length !== 1) return {name, version: null, source: origin};
+  const probe = probeVersion(base[0], versionArgs, pattern);
+  return {name, version: probe.version, source: origin === 'host' && !probe.started ? 'missing' : origin};
+}
+
+export function componentAdapterTool({root, toolRoot, config, component, env}) {
+  const baseRoot = toolRoot ?? root;
+  if (component.version_command) {
+    return configuredCommandTool(component.command, {name: component.adapter, versionCommand: component.version_command});
+  }
+  switch (component.adapter) {
+    case 'node':
+      return {name: 'node', version: process.version, source: 'runtime'};
+    case 'pytest': {
+      if (component.command) return {name: 'pytest', version: null, source: 'config'};
+      const interpreter = findPython({root: baseRoot, config, env});
+      if (!interpreter) return {name: 'pytest', version: null, source: 'missing'};
+      return {
+        name: 'pytest',
+        version: probeVersion(interpreter.command, [...interpreter.args, '-m', 'pytest', '--version'], PYTEST_VERSION).version,
+        source: interpreter.source
+      };
+    }
+    case 'vitest':
+    case 'jest':
+    case 'playwright': {
+      const moduleName = component.adapter === 'playwright' ? '@playwright/test' : component.adapter;
+      const tool = resolveNodeToolInfo(baseRoot, moduleName);
+      return tool
+        ? {name: component.adapter, version: tool.version, source: 'worktree'}
+        : {name: component.adapter, version: null, source: 'missing'};
+    }
+    case 'dotnet':
+      return executableTool('dotnet', {
+        configured: config.execution.dotnet,
+        fromEnv: env.NIDARIUM_VERIFY_DOTNET,
+        versionArgs: ['--version']
+      });
+    case 'cargo': {
+      if (config.execution.cargo) {
+        return executableTool('cargo', {configured: config.execution.cargo, versionArgs: ['--version'], pattern: CARGO_VERSION});
+      }
+      const cargo = findCargo({env});
+      return cargo
+        ? {name: 'cargo', version: probeVersion(cargo, ['--version'], CARGO_VERSION).version, source: 'host'}
+        : {name: 'cargo', version: null, source: 'missing'};
+    }
+    case 'godot':
+      return executableTool('godot', {
+        configured: config.execution.godot,
+        fromEnv: env.GODOT,
+        versionArgs: ['--version']
+      });
+    case 'command':
+      return configuredCommandTool(component.command);
+    default:
+      return {name: component.adapter, version: null, source: 'missing'};
+  }
+}
+
+export function runSelection({root, toolRoot = root, config, selection, env = process.env, timeout = null, staged = false}) {
   const started = performance.now();
   const results = [];
   const byComponent = new Map();
@@ -774,12 +912,15 @@ export function runSelection({root, config, selection, env = process.env, timeou
     if (!tests || tests.length === 0) continue;
     const options = {
       root,
+      toolRoot,
       config,
       component,
       tests: [...tests].sort((left, right) => left.localeCompare(right, 'en')),
       timeout: timeoutMs(config, component, timeout),
-      env
+      env,
+      staged
     };
+    const tool = componentAdapterTool({root, toolRoot, config, component, env});
     const result = component.adapter === 'node'
       ? nodeRun(options)
       : component.adapter === 'pytest'
@@ -795,7 +936,7 @@ export function runSelection({root, config, selection, env = process.env, timeou
                 : component.adapter === 'godot'
                   ? godotRun(options)
                   : commandRun(options);
-    results.push({component: component.id, selected_tests: tests.length, ...result});
+    results.push({component: component.id, selected_tests: tests.length, ...result, tool});
   }
   const statuses = results.map((result) => result.status);
   let status;

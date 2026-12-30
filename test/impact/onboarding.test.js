@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {makeRepo, nodeConfig, passingTest} from './helpers.js';
+import {changedUtil, makeRepo, nodeConfig, passingTest} from './helpers.js';
 
 function nodeFiles(extra = {}) {
   return {
@@ -141,6 +141,7 @@ test('doctor reports a usable setup as ok', (t) => {
   assert.equal(report.status, 'ok');
   assert.equal(report.errors, 0);
   assert.ok(report.checks.some((entry) => entry.name === 'component:app' && entry.status === 'ok'));
+  assert.ok(report.checks.some((entry) => entry.name === 'staged-adapters' && entry.status === 'ok'));
 });
 
 test('doctor warns when adapter output is not ignored', (t) => {
@@ -233,4 +234,90 @@ test('doctor reports a stale or held run lock and still exits 0', (t) => {
   assert.match(entry.detail, new RegExp(`pid ${process.pid}`));
   assert.match(entry.detail, /exit code 6/);
   assert.ok(fs.existsSync(path.join(repo.root, lock)));
+});
+
+test('doctor reports local state counts and warns on invalid files', (t) => {
+  const repo = makeRepo(t, nodeFiles({
+    'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,
+    'src/util.js': changedUtil
+  }));
+  const dir = path.join(repo.root, '.nidarium-verify');
+  fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(path.join(dir, 'coverage-map.json'), JSON.stringify({version: 1, tests: {'tests/util.test.js': ['src/util.js']}}));
+  fs.writeFileSync(path.join(dir, 'graphify-edges.json'), JSON.stringify({version: 1, edges: [{from: 'tests/util.test.js', to: 'src/util.js'}]}));
+  fs.writeFileSync(path.join(dir, 'regression-cases.json'), JSON.stringify({version: 1, cases: [{test: 'tests/util.test.js'}]}));
+
+  const stateChecks = [
+    ['coverage-map', /1 test\(s\)/],
+    ['graphify', /1 edge\(s\)/],
+    ['regression', /1 case\(s\)/]
+  ];
+  let result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  let report = JSON.parse(result.stdout);
+  for (const [name, pattern] of stateChecks) {
+    const entry = report.checks.find((item) => item.name === name);
+    assert.equal(entry.status, 'ok');
+    assert.match(entry.detail, pattern);
+  }
+
+  for (const [file] of [['coverage-map.json'], ['graphify-edges.json'], ['regression-cases.json']]) {
+    fs.writeFileSync(path.join(dir, file), 'not json\n');
+  }
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  report = JSON.parse(result.stdout);
+  assert.equal(report.errors, 0);
+  for (const [name] of stateChecks) {
+    const entry = report.checks.find((item) => item.name === name);
+    assert.equal(entry.status, 'warn');
+    assert.match(entry.detail, /not valid JSON/);
+  }
+});
+
+test('doctor reports history state and warns on unreadable lines', (t) => {
+  const repo = makeRepo(t, nodeFiles({
+    'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,
+    'src/util.js': changedUtil
+  }));
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  let entry = JSON.parse(result.stdout).checks.find((item) => item.name === 'history');
+  assert.equal(entry.status, 'ok');
+  assert.match(entry.detail, /1 run\(s\)/);
+
+  fs.appendFileSync(path.join(repo.root, '.nidarium-verify', 'history.jsonl'), 'not json\n');
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.errors, 0);
+  entry = report.checks.find((item) => item.name === 'history');
+  assert.equal(entry.status, 'warn');
+  assert.match(entry.detail, /unreadable line\(s\) skipped/);
+});
+
+test('doctor reports stale evidence and still exits 0', (t) => {
+  const repo = makeRepo(t, nodeFiles({
+    'nidarium-verify.json': `${JSON.stringify(nodeConfig(), null, 2)}\n`,
+    'src/util.js': changedUtil
+  }));
+  let result = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  assert.ok(!JSON.parse(result.stdout).checks.some((item) => item.name === 'stale-evidence'));
+
+  repo.write({'src/util.js': 'export const value = 3;\n'});
+  result = repo.run(['doctor', '--format', 'json']);
+  assert.equal(result.status, 0, result.stdout || result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.errors, 0);
+  const entry = report.checks.find((item) => item.name === 'stale-evidence');
+  assert.equal(entry.status, 'warn');
+  assert.match(entry.detail, /is stale/);
+  assert.match(entry.detail, /workspace changed/);
 });
