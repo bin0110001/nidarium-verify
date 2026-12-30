@@ -15,9 +15,10 @@ for (const file of files) {
   const expected = /value = (\\d+)/.exec(fs.readFileSync(file, 'utf8'))?.[1];
   if (expected !== undefined && source.includes(\`value = \${expected}\`)) {
     passed += 1;
+    suites.push({file, specs: [{title: 'value', ok: true, tests: [{status: 'expected'}]}]});
   } else {
     failed += 1;
-    suites.push({file, specs: [{title: 'value', ok: false}]});
+    suites.push({file, specs: [{title: 'value', ok: false, tests: [{status: 'unexpected'}]}]});
   }
 }
 fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.stringify({

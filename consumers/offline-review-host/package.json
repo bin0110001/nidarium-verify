@@ -1,0 +1,11 @@
+{
+  "name": "nidarium-offline-review-host",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 integration-check.mjs identity-check.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

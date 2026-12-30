@@ -1,6 +1,6 @@
 # Verify agent instructions
 
-Read README.md, docs/capabilities.md, docs/architecture.md, docs/migration.md, docs/backlog.md and the requirement ownership records before editing. For documentation work, follow the external [documentation skills](docs/documentation-skills.md) in `../nidarium-documentation/skills`; do not copy or edit them here. The current scoped task is docs/agent-next-task.md. Inspect code and Git state first; preserve other work.
+Read README.md, docs/capabilities.md, docs/architecture.md, docs/migration.md, docs/backlog.md and the requirement ownership records before editing. For documentation work, follow the external [documentation skills](docs/documentation-skills.md) in `../nidarium-documentation/skills`; do not copy or edit them here. At the start of each task read docs/m1-queue.md and take the first eligible open item in priority order. Preserve docs/backlog.md and the tool-discovery scope in docs/agent-next-task.md. Inspect code and Git state first; preserve other work.
 
 Verify is a private Node library. Keep release policy, evidence registration, orchestration and destination credentials with the consumer. Do not publish, create remotes, touch live databases or alter requirement wording or acceptance. Keep logs and command output protected; tests use disposable fixtures. Document missing prerequisites and do not report skips as passes.
 

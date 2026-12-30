@@ -18,14 +18,15 @@ for (let index = 0; index < args.length; index += 1) {
 const source = fs.readFileSync('src/app.js', 'utf8');
 let passed = 0;
 let failed = 0;
-const failures = [];
+const results = [];
 for (const file of files) {
   const expected = /value = (\\d+)/.exec(fs.readFileSync(file, 'utf8'))?.[1];
   if (expected !== undefined && source.includes(\`value = \${expected}\`)) {
     passed += 1;
+    results.push({name: path.resolve(file), assertionResults: [{status: 'passed', title: 'value', fullName: 'value'}]});
   } else {
     failed += 1;
-    failures.push({name: path.resolve(file), assertionResults: [{status: 'failed', title: 'value', fullName: 'value'}]});
+    results.push({name: path.resolve(file), assertionResults: [{status: 'failed', title: 'value', fullName: 'value'}]});
   }
 }
 fs.writeFileSync(output, JSON.stringify({
@@ -34,7 +35,7 @@ fs.writeFileSync(output, JSON.stringify({
   numFailedTests: failed,
   numPendingTests: 0,
   success: failed === 0,
-  testResults: failures
+  testResults: results
 }));
 process.exit(failed ? 1 : 0);
 `;
