@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {config, makeRepo} from './helpers.js';
+import {runSelection} from '../../shared/scripts/impact/runner.js';
 import {findCargo} from '../../shared/scripts/tool-discovery.js';
 
 const fakeCargo = `const passed = process.env.FAKE_CARGO_PASSED || '1';
@@ -86,4 +87,62 @@ test('The cargo adapter passes against a real installed cargo', (t) => {
   assert.equal(evidence.execution.components[0].adapter, 'cargo');
   assert.equal(evidence.execution.components[0].counts.passed, 1);
   assert.equal(evidence.execution.components[0].runs[0].exit_code, 0);
+
+  // A failed unit target must survive a later passing integration target and empty doctests.
+  repo.write({'src/lib.rs': files['src/lib.rs'] + '\n#[test]\nfn broken() { panic!("deliberate"); }\n#[test]\n#[ignore]\nfn deferred() {}\n'});
+  const mixed = repo.run(['run', '--mode', 'full', '--format', 'json']);
+  assert.equal(mixed.status, 3, mixed.stdout || mixed.stderr);
+  const [run] = JSON.parse(mixed.stdout).execution.components;
+  assert.equal(run.status, 'failed');
+  assert.deepEqual(run.counts, {tests: 3, passed: 1, failed: 1, skipped: 1});
+  assert.deepEqual(run.failed_tests, ['broken']);
+});
+
+const success = 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out';
+const failure = 'test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out';
+const empty = success.replace('1 passed', '0 passed');
+
+function runCargo(stdout, stderr = '', maxOutput = 512) {
+  const component = {id: 'app', adapter: 'cargo', project: 'Cargo.toml'};
+  const program = 'process.stdout.write(process.env.CASE_OUT); process.stderr.write(process.env.CASE_ERR);';
+  const execution = {cargo: [process.execPath, '-e', program, '--'], timeout_seconds: 30, max_output_bytes: maxOutput};
+  return runSelection({root: process.cwd(), config: {components: [component], execution},
+    selection: {tests: [{component: 'app', path: 'tests/app.rs'}], fallbacks: []},
+    env: {...process.env, CASE_OUT: stdout, CASE_ERR: stderr, CASE_TOKEN: 'private_case'}});
+}
+
+for (const [name, stdout, expected] of [
+  ['explicit failure', success.replace('ok.', 'FAILED.'), 'failed'],
+  ['failed case despite clean summary', 'test broken ... FAILED\n' + success, 'failed'],
+  ['counted failure despite ok label', failure.replace('FAILED.', 'ok.'), 'failed'],
+  ['missing final summary', success + '\nrunning 1 test\ntest next ... ok\n', 'incomplete'],
+  ['ignored case counted as passing', 'test later ... ignored\n' + success, 'incomplete'],
+  ['duplicate case lines', 'test first ... ok\ntest next ... ok\n' + success, 'incomplete'],
+  ['wrong target count', 'running 2 tests\n' + success, 'incomplete'],
+  ['partial later summary', success + '\ntest result: ok. 2 passed;', 'incomplete'],
+  ['embedded diagnostic', 'example: ' + success, 'incomplete'],
+  ['unsafe total', success.replace('1 passed', Number.MAX_SAFE_INTEGER + ' passed') + '\n' + success, 'incomplete'],
+  ['empty target', empty, 'no-tests-discovered'],
+  ['valid empty doctests', 'running 1 test\r\n' + success + '\r\nrunning 0 tests\r\n' + empty, 'passed']
+]) {
+  test('REQ-QA-008: Cargo exit zero with ' + name, () => {
+    const result = runCargo(stdout);
+    assert.equal(result.status, expected);
+    assert.equal(result.components[0].runs[0].status, expected);
+  });
+}
+
+test('REQ-QA-008: Cargo checks every target before redaction and display truncation', () => {
+  const result = runCargo('test private_case ... FAILED\n' + failure + '\n' + 'x'.repeat(1024) + '\n' + success, '', 100);
+  const [component] = result.components;
+  assert.equal(result.status, 'failed');
+  assert.deepEqual(component.counts, {tests: 2, passed: 1, failed: 1, skipped: 0});
+  assert.deepEqual(component.failed_tests, ['[REDACTED]']);
+  assert.ok(!JSON.stringify(result).includes('private_case'));
+  assert.equal(component.runs[0].output.length, 100);
+});
+
+test('REQ-QA-008: Cargo diagnostics cannot substitute for stdout verdicts', () => {
+  assert.equal(runCargo('', success).status, 'incomplete');
+  assert.equal(runCargo(success, 'error: test failed, to rerun pass --lib').status, 'failed');
 });
