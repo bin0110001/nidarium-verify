@@ -1,3 +1,23 @@
 node_modules/
 .nidarium-verify/
 docs/incoming/
+# ScryQuill generated files
+/.skillshare/*.before-sync
+/.agents/skills/.skillshare-manifest.json
+/.agents/skills/affected-verification
+/.agents/skills/documentation-adoption
+/.agents/skills/documentation-maintenance
+/.agents/skills/documentation-reconciliation
+/.agents/skills/readme-maintenance
+/.agents/skills/nidarium-dispatch
+/.agents/skills/nidarium-model-gateway
+/.claude/skills/.skillshare-manifest.json
+/.claude/skills/affected-verification
+/.claude/skills/documentation-adoption
+/.claude/skills/documentation-maintenance
+/.claude/skills/documentation-reconciliation
+/.claude/skills/readme-maintenance
+/.claude/skills/nidarium-dispatch
+/.claude/skills/nidarium-model-gateway
+.env.work-scheduler
+.nidarium-lease.json
