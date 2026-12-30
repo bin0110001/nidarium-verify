@@ -2,13 +2,21 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {loadConfig} from './config.js';
+import {loadCoverageMap} from './coverage.js';
 import {discoverProject} from './discovery.js';
 import {EXIT} from './engine.js';
-import {assertRepositoryRoot, gitVersion, headCommit} from './git.js';
+import {evidenceConfigFor, evidenceToolDrift, toolDriftDetail} from './evidence.js';
+import {assertRepositoryRoot, contentDigest, gitVersion, headCommit} from './git.js';
+import {loadGraphifyEdges} from './graphify.js';
+import {historyPath, readHistory} from './history.js';
 import {inspectRunLock} from './lock.js';
 import {findPython} from './python.js';
+import {loadRegressionCases} from './regression.js';
+import {unsupportedStagedAdapters} from './providers.js';
 import {resolveNodeTool} from './runner.js';
+import {stagedDigest} from './staged-snapshot.js';
 import {findCargo} from '../tool-discovery.js';
+import {toolVersionMismatchDetail, toolVersionMismatches} from './toolchain.js';
 import {normalizeRelative} from './util.js';
 
 const DOCTOR_SCHEMA = 'nidarium-verify-doctor/v1';
@@ -22,7 +30,7 @@ function gitIgnored(root, relative) {
   return result.status === 0;
 }
 
-export function diagnose({root, configPath = null, env = process.env}) {
+export function diagnose({root, configPath = null, env = process.env, providers = null}) {
   const checks = [];
   const nodeVersion = process.versions.node;
   const nodeMajor = Number(nodeVersion.split('.')[0]);
@@ -61,6 +69,20 @@ export function diagnose({root, configPath = null, env = process.env}) {
     } catch (error) {
       checks.push(check('error', 'discovery', error.message));
     }
+
+    const expectedTools = Object.keys(config.tool_versions);
+    if (expectedTools.length > 0) {
+      const mismatches = toolVersionMismatches({root, config, env});
+      checks.push(mismatches.length === 0
+        ? check('ok', 'tool-versions', `${expectedTools.length} expected tool version(s) match`)
+        : check('warn', 'tool-versions', mismatches.map(toolVersionMismatchDetail).join('; ')));
+    }
+
+    const configuredAdapters = [...new Set(config.components.map((component) => component.adapter))].sort();
+    const unsupported = unsupportedStagedAdapters(configuredAdapters, providers);
+    checks.push(unsupported.length === 0
+      ? check('ok', 'staged-adapters', `${configuredAdapters.join(', ')} support staged runs`)
+      : check('warn', 'staged-adapters', `${unsupported.join(', ')} do not support staged runs; run --staged and pre-commit will fail with exit code 4`));
 
     // An adapter that writes files the repository does not ignore changes the
     // workspace digest during a run, and the run can then fail as stale.
@@ -149,19 +171,72 @@ export function diagnose({root, configPath = null, env = process.env}) {
       : check('warn', 'run-lock', `${relative} is stale (${lock.holder}); the next run reclaims it`));
   }
 
-  for (const [name, file] of [['evidence', 'evidence.json'], ['snapshot', 'snapshot.json']]) {
+  if (fs.existsSync(historyPath(root))) {
+    const history = readHistory(root);
+    checks.push(history.skipped > 0
+      ? check('warn', 'history', `${history.path} (${history.total} run(s), ${history.skipped} unreadable line(s) skipped)`)
+      : check('ok', 'history', `${history.path} (${history.total} run(s))`));
+  }
+
+  for (const [name, file, count] of [
+    ['coverage-map', 'coverage-map.json', (data) => `${data.tests.size} test(s)`],
+    ['graphify', 'graphify-edges.json', (data) => `${data.edges} edge(s)`],
+    ['regression', 'regression-cases.json', (data) => `${data.cases.length} case(s)`]
+  ]) {
+    const relative = `.nidarium-verify/${file}`;
+    const filePath = path.join(root, '.nidarium-verify', file);
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      const data = name === 'coverage-map' ? loadCoverageMap(root)
+        : name === 'graphify' ? loadGraphifyEdges(root)
+          : loadRegressionCases(root);
+      checks.push(check('ok', name, `${relative} (${count(data)})`));
+    } catch (error) {
+      checks.push(check('warn', name, `${relative}: ${error.message}`));
+    }
+  }
+
+  const toolDriftDetails = [];
+  let toolDriftChecked = false;
+  for (const [name, file] of [['evidence', 'evidence.json'], ['staged-evidence', 'evidence-staged.json'], ['snapshot', 'snapshot.json']]) {
     const relative = `.nidarium-verify/${file}`;
     const filePath = path.join(root, '.nidarium-verify', file);
     if (!fs.existsSync(filePath)) continue;
     try {
       const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      const detail = name === 'evidence'
+      const isEvidence = name === 'evidence' || name === 'staged-evidence';
+      const detail = isEvidence
         ? `status ${data.verification_status ?? 'unknown'}`
         : `HEAD ${String(data.head ?? 'unknown').slice(0, 12)}`;
       checks.push(check('ok', name, `${relative} (${detail})`));
+      if (isEvidence) {
+        // A Git failure is already reported by the repository check.
+        const staged = data.snapshot?.kind === 'staged-index';
+        let current = null;
+        try {
+          current = staged ? stagedDigest(root) : contentDigest(root).digest;
+        } catch {}
+        if (current && data.workspace?.content_digest !== current) {
+          checks.push(check('warn', name === 'evidence' ? 'stale-evidence' : 'stale-staged-evidence', staged
+            ? `${relative} is stale: the staged index changed since it was written`
+            : `${relative} is stale: the workspace changed since it was written`));
+        }
+        const driftConfig = evidenceConfigFor(data, {root, config});
+        if (driftConfig) {
+          toolDriftChecked = true;
+          for (const entry of evidenceToolDrift(data, {root, config: driftConfig, env})) {
+            toolDriftDetails.push(`${relative}: ${toolDriftDetail(entry)}`);
+          }
+        }
+      }
     } catch {
       checks.push(check('warn', name, `${relative} is not valid JSON`));
     }
+  }
+  if (toolDriftChecked) {
+    checks.push(toolDriftDetails.length === 0
+      ? check('ok', 'tool-drift', 'resolved tools match recorded evidence')
+      : check('warn', 'tool-drift', toolDriftDetails.join('; ')));
   }
 
   const errors = checks.filter((entry) => entry.status === 'error').length;

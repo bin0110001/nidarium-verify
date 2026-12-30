@@ -1,10 +1,25 @@
 #!/bin/sh
 # Installed by "scm hooks install". Runs the shared source-control policy checks.
-# Resolution: $SCM_CLI, then a nidarium-scm checkout next to the main clone (also from linked worktrees). A missing tool is reported, not silent.
+# Resolution: $SCM_CLI, then scm.cliPath from this clone's config, then a
+# nidarium-scm checkout next to the main clone (also from linked worktrees), then
+# scm on PATH. A commit whose message is never checked is a commit that broke the
+# policy unseen, so a missing tool stops the commit and names the path to set.
 common="$(git rev-parse --path-format=absolute --git-common-dir)"
-cli="${SCM_CLI:-$(dirname "$common")/../nidarium-scm/bin/scm.js}"
-if [ ! -f "$cli" ]; then
-  echo "scm: commit-msg hook skipped because the scm CLI was not found (set SCM_CLI)." >&2
-  exit 0
+sibling="$(dirname "$(dirname "$common")")/nidarium-scm/bin/scm.js"
+configured="$(git config --path scm.cliPath 2>/dev/null)"
+cli=""
+for candidate in "$SCM_CLI" "$configured" "$sibling" "$(command -v scm 2>/dev/null)"; do
+  if [ -n "$candidate" ] && [ -f "$candidate" ]; then
+    cli="$candidate"
+    break
+  fi
+done
+if [ -z "$cli" ]; then
+  echo "scm: the commit-msg check did not run: the scm CLI was not found." >&2
+  echo "scm: set it for this clone, with your own path:" >&2
+  echo "scm:   git config --local scm.cliPath \"$sibling\"" >&2
+  echo "scm: or for this shell: SCM_CLI=/path/to/nidarium-scm/bin/scm.js" >&2
+  echo "scm: tried SCM_CLI, scm.cliPath, $sibling and scm on PATH." >&2
+  exit 1
 fi
 exec node "$cli" hook commit-msg "$@"

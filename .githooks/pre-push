@@ -1,10 +1,55 @@
 #!/bin/sh
 # Installed by "scm hooks install". Runs the shared source-control policy checks.
-# Resolution: $SCM_CLI, then a nidarium-scm checkout next to the main clone (also from linked worktrees). A missing tool is reported, not silent.
+# Resolution: $SCM_CLI, then scm.cliPath from this clone's config, then a
+# nidarium-scm checkout next to the main clone (also from linked worktrees), then
+# scm on PATH. A commit whose message is never checked is a commit that broke the
+# policy unseen, so a missing tool stops the commit and names the path to set.
 common="$(git rev-parse --path-format=absolute --git-common-dir)"
-cli="${SCM_CLI:-$(dirname "$common")/../nidarium-scm/bin/scm.js}"
-if [ ! -f "$cli" ]; then
-  echo "scm: pre-push hook skipped because the scm CLI was not found (set SCM_CLI)." >&2
-  exit 0
+sibling="$(dirname "$(dirname "$common")")/nidarium-scm/bin/scm.js"
+configured="$(git config --path scm.cliPath 2>/dev/null)"
+cli=""
+for candidate in "$SCM_CLI" "$configured" "$sibling" "$(command -v scm 2>/dev/null)"; do
+  if [ -n "$candidate" ] && [ -f "$candidate" ]; then
+    cli="$candidate"
+    break
+  fi
+done
+if [ -z "$cli" ]; then
+  echo "scm: the pre-push check did not run: the scm CLI was not found." >&2
+  echo "scm: set it for this clone, with your own path:" >&2
+  echo "scm:   git config --local scm.cliPath \"$sibling\"" >&2
+  echo "scm: or for this shell: SCM_CLI=/path/to/nidarium-scm/bin/scm.js" >&2
+  echo "scm: tried SCM_CLI, scm.cliPath, $sibling and scm on PATH." >&2
+  exit 1
+fi
+# A pre-push hook the repository already had runs after the checks.
+root="$(git rev-parse --show-toplevel)"
+local="$root/.githooks/pre-push.local"
+if [ -f "$local" ]; then
+  refs="$(mktemp)"
+  cat > "$refs"
+  if ! node "$cli" hook pre-push < "$refs"; then
+    rm -f "$refs"
+    exit 1
+  fi
+  # The kept hook is bash whether this shim runs the file or not, so the
+  # check sits before both paths: a missing bash must not reach the hook as
+  # a bare 127.
+  if ! command -v bash >/dev/null 2>&1; then
+    echo "scm: the pre-push check did not run: bash was not found on PATH." >&2
+    echo "scm: the repository keeps its own hook at $local, and it needs bash." >&2
+    rm -f "$refs"
+    exit 1
+  fi
+  if [ -x "$local" ]; then
+    "$local" < "$refs"
+  else
+    # /bin/sh is dash on Debian and Ubuntu, and dash stops on bash syntax,
+    # so run it with bash, not sh.
+    bash "$local" < "$refs"
+  fi
+  code=$?
+  rm -f "$refs"
+  exit $code
 fi
 exec node "$cli" hook pre-push "$@"

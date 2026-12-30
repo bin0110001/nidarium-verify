@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/project-config.schema.json
+
+targets:
+  - claude
+  - codex
+  - cursor
+
+skills:
+  - name: affected-verification
+    source: ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-verify.git//skills/affected-verification
+    branch: a95acd360d8245611feea1e9d8315798c856c903
+  - name: documentation-adoption
+    source: ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-documentation.git//skills/documentation-adoption
+    branch: 75fe262127df5126b212f0b50cbb57d0018a9e20
+  - name: documentation-maintenance
+    source: ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-documentation.git//skills/documentation-maintenance
+    branch: 75fe262127df5126b212f0b50cbb57d0018a9e20
+  - name: documentation-reconciliation
+    source: ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-documentation.git//skills/documentation-reconciliation
+    branch: 75fe262127df5126b212f0b50cbb57d0018a9e20
+  - name: readme-maintenance
+    source: ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-documentation.git//skills/readme-maintenance
+    branch: 75fe262127df5126b212f0b50cbb57d0018a9e20
+  - name: nidarium-dispatch
+    source: ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-dispatch.git//skills/nidarium-dispatch
+    branch: dffe049aac919366deedfc428c7559aef83b8754
+  - name: nidarium-model-gateway
+    source: ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-model-gateway.git//skills/nidarium-model-gateway
+    branch: 0a979f2088875a709e9ea240c962356b5df55e2b
+
+ignore:
+  - .DS_Store
+  - .git/
+  - __pycache__/
+
+audit:
+  block_threshold: CRITICAL

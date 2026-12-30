@@ -1,0 +1,43 @@
+version: 1
+
+# Python backend with pytest, Node frontend with node --test, and explicit
+# mappings for templates that imports cannot reveal. Review the globs before
+# use. Scope: the files named by the tests globs below.
+selection:
+  default_mode: affected
+  granularity: test_file
+
+execution:
+  timeout_seconds: 600
+  max_output_bytes: 200000
+
+components:
+  - id: backend
+    adapter: pytest
+    source:
+      - backend/**/*.py
+    tests:
+      - tests/test_*.py
+    python_roots:
+      - backend
+
+  - id: frontend
+    adapter: node
+    source:
+      - webapp/static/**
+    tests:
+      - tests/*-ui-test.js
+
+mappings:
+  - changed:
+      - webapp/templates/**
+    include:
+      - tests/*-ui-test.js
+
+full_suite_triggers:
+  - pyproject.toml
+  - requirements*.txt
+  - package.json
+
+fixtures:
+  - tests/fixtures/**

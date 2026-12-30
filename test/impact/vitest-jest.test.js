@@ -88,6 +88,7 @@ test('A missing runner tool reports incomplete execution', (t) => {
   assert.equal(result.status, 5, result.stdout || result.stderr);
   const evidence = JSON.parse(result.stdout);
   assert.equal(evidence.verification_status, 'incomplete');
+  assert.deepEqual(evidence.execution.components[0].tool, {name: 'vitest', version: null, source: 'missing'});
   assert.match(evidence.execution.components[0].reason, /vitest is not installed in node_modules/);
 });
 

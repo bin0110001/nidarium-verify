@@ -188,3 +188,18 @@ test('a zero exit cannot hide missing, duplicate, or unsafe TAP summary totals',
  }
  assert.equal(summarizeNodeSuite({status: 0, tap: complete.replaceAll('\n', '\r\n')}).failed, false);
 });
+
+test('known runner errors are named and keep the suite failed', () => {
+  const summary = summarizeNodeSuite({status: 1, tap: tap({tests: 3, pass: 0, fail: 3, cancelled: 0, skipped: 0},
+    entry('boom', 'uncaughtException', 'x'), entry('late', 'unhandledRejection', 'y'), entry('hook', 'hookFailed', 'z'))});
+  assert.equal(summary.failed, true);
+  assert.deepEqual(summary.runnerErrors.map((item) => item.type), ['uncaughtException', 'unhandledRejection', 'hookFailed']);
+  assert.match(summary.detail, /runner errors: boom \(uncaughtException: an exception escaped the test\)/);
+});
+
+test('an ordinary assertion failure and a cancellation are not runner errors', () => {
+  const summary = summarizeNodeSuite({status: 1, tap: tap({tests: 2, pass: 0, fail: 1, cancelled: 1, skipped: 0},
+    entry('plain', 'testCodeFailure', 'a'), entry('slow', 'testTimeoutFailure', 't'))});
+  assert.deepEqual(summary.runnerErrors, []);
+  assert.deepEqual(summary.cancelledTests, ['slow']);
+});

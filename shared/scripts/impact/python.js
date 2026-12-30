@@ -8,14 +8,14 @@ const SCRIPT = fileURLToPath(new URL('./python-deps.py', import.meta.url));
 const PYTHON_EXTENSIONS = ['.py', '.pyi'];
 const cache = new Map();
 
-function candidate(command, args = []) {
+function candidate(command, args = [], source) {
   try {
     const output = execFileSync(command, [...args, '-c', 'import sys; print(sys.version.split()[0])'], {
       encoding: 'utf8',
       timeout: 10000,
       stdio: ['ignore', 'pipe', 'ignore']
     }).trim();
-    return {command, args, version: output};
+    return {command, args, version: output, source};
   } catch {
     return null;
   }
@@ -25,10 +25,10 @@ export function findPython({root = process.cwd(), config = null, env = process.e
   const key = `${path.resolve(root)}\0${JSON.stringify(config?.execution?.python ?? null)}\0${env.NIDARIUM_VERIFY_PYTHON ?? ''}`;
   if (cache.has(key)) return cache.get(key);
   let found = null;
-  if (env.NIDARIUM_VERIFY_PYTHON) found = candidate(env.NIDARIUM_VERIFY_PYTHON);
+  if (env.NIDARIUM_VERIFY_PYTHON) found = candidate(env.NIDARIUM_VERIFY_PYTHON, [], 'environment');
   if (!found && config?.execution?.python) {
     const [command, ...args] = config.execution.python;
-    found = candidate(command, args);
+    found = candidate(command, args, 'config');
   }
   if (!found) {
     const venvs = [
@@ -39,14 +39,14 @@ export function findPython({root = process.cwd(), config = null, env = process.e
     ];
     for (const executable of venvs) {
       if (fs.existsSync(executable)) {
-        found = candidate(executable);
+        found = candidate(executable, [], 'worktree');
         if (found) break;
       }
     }
   }
   if (!found) {
     for (const entry of [['python3', []], ['python', []], ['py', ['-3']]]) {
-      found = candidate(entry[0], entry[1]);
+      found = candidate(entry[0], entry[1], 'host');
       if (found) break;
     }
   }
@@ -99,8 +99,8 @@ export function scanPythonFallback(text) {
   return {imports: specifiers.map((module) => [module, 0]), dynamic};
 }
 
-export function parsePythonSources({root, files, sources = null, config = null, env = process.env}) {
-  const interpreter = findPython({root, config, env});
+export function parsePythonSources({root, toolRoot = root, files, sources = null, config = null, env = process.env}) {
+  const interpreter = findPython({root: toolRoot, config, env});
   if (!interpreter) {
     return {available: false, interpreter: null, files: {}, reason: 'Python interpreter was not found'};
   }

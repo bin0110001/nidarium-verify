@@ -2,22 +2,34 @@
 
 Private, unpublished local extraction prototype for concrete verification utilities from Nidarium. This is a library slice, not a standalone verification service or release gate.
 
-## Test impact analysis (0.30.0)
+## Test impact analysis (0.74.0)
 
-The package now includes a standalone deterministic impact engine and the `nidarium-verify` CLI. It detects Git changes, selects affected tests from dependency and explicit evidence, runs Node test, pytest, Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit or configured command groups locally, and writes content-bound evidence. Adapters record failed test names where the tool prints them, so a failed full-suite test can become a regression case with a review date. It needs no LLM, external service or database.
+The package now includes a standalone deterministic impact engine and the `nidarium-verify` CLI. It detects Git changes, selects affected tests from dependency and explicit evidence, runs Node test, pytest, Vitest, Jest, Playwright, .NET, Rust Cargo, Godot/GdUnit or configured command groups locally, and writes content-bound evidence. Adapters record failed test names where the tool prints them, so a failed full-suite test can become a regression case with a review date. It needs no LLM, external service or database. Staged runs and `pre-commit` write `.nidarium-verify/evidence-staged.json` by default, so they do not replace delivery evidence in `.nidarium-verify/evidence.json`. Staged Godot runs import the disposable snapshot before GdUnit4, so projects that ignore `.godot/` work without staging a generated class cache. Staged evidence records each executed component's resolved tool identity (`name`, `version`, `source`); tools and installed dependencies outside the Git index still come from the host or worktree. Provider declarations state each adapter's staged support and its inputs from the staged snapshot or the host, using a closed token list; staged planning and runs ignore worktree local selection state, projects can declare expected tool versions in `tool_versions` for standard tools, per-component `component:<id>` tools and `static:<id>` checks, with optional `version_command` probes; `doctor` and runs check them, `doctor` warns when resolved tools or the Python toolchain differ from recorded evidence, `verify-evidence --strict-tools` rejects any evidence on tool or Python toolchain drift, and `plan --staged` and `doctor` report selected adapters without staged support. Real-tool staged tests run Vitest, Jest, Playwright, pytest, .NET, Cargo and Godot when the tools are installed, and skip with a reason when they are missing. `npm run test:real-tools` installs pinned tools and runs them; see [real-tool test setup](docs/test-impact-adapters.md#real-tool-test-setup-0660).
 
 ```sh
 nidarium-verify init
 nidarium-verify doctor
 nidarium-verify plan --working-tree
+nidarium-verify plan --staged
+nidarium-verify run --staged
+nidarium-verify pre-commit
+nidarium-verify hook status
 nidarium-verify run --working-tree
 nidarium-verify run --base origin/main
 nidarium-verify explain --file webapp/db.py
+nidarium-verify syntax --working-tree
+nidarium-verify syntax --staged
+nidarium-verify static --staged
+nidarium-verify static --working-tree
+nidarium-verify static --plan --working-tree
+nidarium-verify syntax --baseline baseline.json --working-tree
+nidarium-verify static --baseline baseline.json --working-tree
+nidarium-verify providers --format json
 nidarium-verify regression add --test tests/price.test.js --evidence .nidarium-verify/evidence.json
 nidarium-verify regression confirm --test tests/price.test.js --days 90
 ```
 
-Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-impact-adapters.md), [evidence](docs/test-impact-evidence.md), [CI migration](docs/test-impact-ci-migration.md), [reconciliation](docs/test-impact-reconciliation.md), the [agent skill](skills/affected-verification/SKILL.md) and the [Nidarium example](examples/nidarium/README.md). Documentation upkeep uses the external [documentation skills](docs/documentation-skills.md) from the sibling `nidarium-documentation` suite. Nidarium Pilot 1 is recorded in the Nidarium repository with a green 2,421-test baseline and no missed affected test. Tomefoundry/BookGenerator, a large Python repository and live GitHub status reporting are not done.
+Read the [analysis guide](docs/test-impact-analysis.md), [adapters](docs/test-impact-adapters.md), [evidence](docs/test-impact-evidence.md), [CI migration](docs/test-impact-ci-migration.md), [reconciliation](docs/test-impact-reconciliation.md), the [agent skill](skills/affected-verification/SKILL.md), the [Nidarium example](examples/nidarium/README.md) and the [Python and mixed-language example](examples/python-mixed/README.md). Documentation upkeep uses the external [documentation skills](docs/documentation-skills.md) from the sibling `nidarium-documentation` suite. Nidarium Pilot 1 is recorded in the Nidarium repository with a green 2,421-test baseline and no missed affected test. Tomefoundry/BookGenerator, a large Python repository and live GitHub status reporting are not done.
 
 ## Current slices
 

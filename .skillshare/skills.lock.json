@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "skills": {
+    "affected-verification": {
+      "source": "ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-verify.git//skills/affected-verification",
+      "commit": "a95acd360d8245611feea1e9d8315798c856c903",
+      "tree_hash": "ebfbb82039d2a763c52299a2500b4a370e12baa2"
+    },
+    "documentation-adoption": {
+      "source": "ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-documentation.git//skills/documentation-adoption",
+      "commit": "75fe262127df5126b212f0b50cbb57d0018a9e20",
+      "tree_hash": "4ed9d023e3cd79f60142eee19313f6e3c73dfdf1"
+    },
+    "documentation-maintenance": {
+      "source": "ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-documentation.git//skills/documentation-maintenance",
+      "commit": "75fe262127df5126b212f0b50cbb57d0018a9e20",
+      "tree_hash": "f1f2be2478571f455aec342567e572cdefe5af00"
+    },
+    "documentation-reconciliation": {
+      "source": "ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-documentation.git//skills/documentation-reconciliation",
+      "commit": "75fe262127df5126b212f0b50cbb57d0018a9e20",
+      "tree_hash": "34300b29e088fa043a3d94a0cdf9bc80c1771eab"
+    },
+    "nidarium-dispatch": {
+      "source": "ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-dispatch.git//skills/nidarium-dispatch",
+      "commit": "dffe049aac919366deedfc428c7559aef83b8754",
+      "tree_hash": "dea074ccf5a6330149d8bc2e2b9785011317af4d"
+    },
+    "nidarium-model-gateway": {
+      "source": "ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-model-gateway.git//skills/nidarium-model-gateway",
+      "commit": "0a979f2088875a709e9ea240c962356b5df55e2b",
+      "tree_hash": "af00f9d768889672dfaccd924642419cdfbb21e8"
+    },
+    "readme-maintenance": {
+      "source": "ssh://dispatch-homelab/var/home/ksmith/skill-sources/nidarium-documentation.git//skills/readme-maintenance",
+      "commit": "75fe262127df5126b212f0b50cbb57d0018a9e20",
+      "tree_hash": "3717696c01a9d152a41ad39f60af09ab02c80206"
+    }
+  }
+}
