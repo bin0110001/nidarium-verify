@@ -1,6 +1,6 @@
 {
   "name": "@nidarium/verify",
-  "version": "0.74.0",
+  "version": "0.75.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -22,6 +22,7 @@
     "./impact/representation/v1": "./shared/scripts/impact/representation.js",
     "./in-flight/v1": "./shared/scripts/in-flight.js",
     "./outcomes/v1": "./shared/scripts/outcomes.js",
+    "./fixture-evidence/v1": "./shared/scripts/fixture-evidence.js",
     "./gate-pair/v1": "./shared/scripts/gate-pair.js"
   },
   "files": [
