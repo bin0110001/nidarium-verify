@@ -1,5 +1,7 @@
 # Architecture and authority
 
+The fixture index follows up to six relative import edges from the caller's pinned file set. The index only narrows discovery. A bounded syntax walk must find an assertion and a call to one supplied provider. Dynamic dispatch, ambiguous providers and exhausted trace budgets cannot establish a match.
+
 The fixture evidence provider reads supplied test and helper source as data. For complex providers it returns an anchored Node test filter to the caller's isolated runner. The caller owns the revision, permitted modules, baseline, capacity, isolation and all promotion decisions. Verify neither reconstructs credentials nor runs test code during extraction.
 
 The [in-flight verifier](in-flight.md) maintains a per-instance map of active gates. It uses trusted-profile/v1 to derive the required gates on every submission. Host authorization, immutable snapshots and execution remain consumer responsibilities. Completed work leaves the map.
