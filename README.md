@@ -2,7 +2,7 @@
 
 Private, unpublished local extraction prototype for concrete verification utilities from Nidarium. This is a library slice, not a standalone verification service or release gate.
 
-## Test impact analysis (0.75.0)
+## Test impact analysis (0.76.0)
 
 [Node fixture evidence](docs/capabilities.md) links tests to injected providers and checks isolated replays through a caller-supplied runner.
 

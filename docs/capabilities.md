@@ -1,6 +1,6 @@
 # Current capabilities
 
-`fixture-evidence/v1` discovers Node test examples using a caller-supplied ESTree parser. It resolves bounded JSON builders and provider methods, including options objects. For richer dependency injection it can select an existing named test for two clean replays. Only a single complete pass on both attempts documents a match for that example. Failures and incomplete runs require investigation.
+`fixture-evidence/v1` discovers Node test examples using a caller-supplied ESTree parser. It resolves bounded JSON builders and provider methods, including options objects. It traces calls through relative imports, local fixtures and statically selected service methods. A file import alone cannot select a case. For richer dependency injection it can select an existing named test for two clean replays. Up to four distinct named cases can share one requirement, baseline and provider. Each must pass twice for the group to match. Failures and incomplete runs require investigation.
 
 [Active gate sharing v1](in-flight.md) shares running checks for independently authorized, identical immutable inputs. The host supplies approved definitions, execution handles and freshness limits. Results are local to each request.
 
